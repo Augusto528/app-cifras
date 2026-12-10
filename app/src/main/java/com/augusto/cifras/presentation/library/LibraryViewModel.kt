@@ -13,17 +13,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class LibrarySort { TITLE, ARTIST, RECENT }
-
-data class LibraryFilters(
-    val query: String = "",
-    val favoritesOnly: Boolean = false,
-    val artist: String? = null,
-    val sort: LibrarySort = LibrarySort.TITLE,
-) {
-    val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null
-}
-
 data class LibraryUiState(
     val isLoading: Boolean = true,
     val filters: LibraryFilters = LibraryFilters(),
@@ -41,7 +30,7 @@ class LibraryViewModel(private val repository: SongRepository) : ViewModel() {
             LibraryUiState(
                 isLoading = false,
                 filters = f,
-                songs = filter(songs, f),
+                songs = LibrarySearch.filter(songs, f),
                 artists = songs.map { it.artist.trim() }.filter { it.isNotEmpty() }
                     .distinctBy { TextNormalizer.normalize(it) }
                     .sortedBy { TextNormalizer.normalize(it) },
@@ -61,31 +50,5 @@ class LibraryViewModel(private val repository: SongRepository) : ViewModel() {
 
     fun toggleFavorite(song: SongSummary) {
         viewModelScope.launch { repository.setFavorite(song.id, !song.isFavorite) }
-    }
-
-    companion object {
-        /**
-         * Pesquisa: cada palavra digitada precisa aparecer no título, no artista ou na letra.
-         * Resultados com a busca no título vêm primeiro.
-         */
-        fun filter(songs: List<SongSummary>, f: LibraryFilters): List<SongSummary> {
-            val words = TextNormalizer.normalize(f.query).split(' ').filter { it.isNotEmpty() }
-            val artistKey = f.artist?.let(TextNormalizer::normalize)
-            val filtered = songs.filter { song ->
-                (!f.favoritesOnly || song.isFavorite) &&
-                    (artistKey == null || TextNormalizer.normalize(song.artist) == artistKey) &&
-                    words.all { w -> song.searchText.contains(w) || TextNormalizer.normalize(song.title).contains(w) }
-            }
-            val sorted = when (f.sort) {
-                LibrarySort.TITLE -> filtered.sortedBy { TextNormalizer.normalize(it.title) }
-                LibrarySort.ARTIST -> filtered.sortedWith(
-                    compareBy({ TextNormalizer.normalize(it.artist).ifEmpty { "￿" } }, { TextNormalizer.normalize(it.title) })
-                )
-                LibrarySort.RECENT -> filtered.sortedByDescending { it.updatedAt }
-            }
-            if (words.isEmpty()) return sorted
-            val q = TextNormalizer.normalize(f.query)
-            return sorted.sortedBy { if (TextNormalizer.normalize(it.title).contains(q)) 0 else 1 }
-        }
     }
 }

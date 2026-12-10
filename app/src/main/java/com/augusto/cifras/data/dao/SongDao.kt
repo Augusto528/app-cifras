@@ -43,6 +43,9 @@ interface SongDao {
     @Query("UPDATE songs SET scroll_speed = :speed WHERE id = :id")
     suspend fun setScrollSpeed(id: String, speed: Float?)
 
+    @Query("SELECT * FROM songs ORDER BY title COLLATE NOCASE")
+    suspend fun getAll(): List<SongEntity>
+
     @Query("SELECT COUNT(*) FROM songs")
     suspend fun count(): Int
 }

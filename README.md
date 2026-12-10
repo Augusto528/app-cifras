@@ -24,7 +24,7 @@ roda os testes e publica o APK a cada envio para `main`.
 app/src/main/java/com/augusto/cifras/
 ├── data/          banco Room, entidades, DAOs, repositórios
 ├── domain/        modelo da música e da cifra, regras musicais (acordes, notas)
-├── importer/      leitura de cifras em texto e, no futuro, outras fontes
+├── importer/      leitura de cifras em texto e fontes por link (SourceRegistry)
 ├── navigation/    rotas e NavHost
 ├── presentation/  telas e componentes Compose
 └── settings/      preferências (a partir da Etapa 3)
@@ -40,11 +40,21 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 
 - [x] Etapa 0: projeto e build automático do APK
 - [x] Etapa 1: estrutura, navegação, banco Room e cadastro de músicas
-- [ ] Etapa 2: visualizador, edição e transposição
-- [ ] Etapa 3: repertórios, favoritos e pesquisa
-- [ ] Etapa 4: rolagem automática e modo palco
-- [ ] Etapa 5: importação por texto, compartilhamento e URL
-- [ ] Etapa 6: backup, restauração, testes e otimização para tablets
+- [x] Etapa 2: visualizador, edição e transposição
+- [x] Etapa 3: repertórios, favoritos e pesquisa
+- [x] Etapa 4: rolagem automática e modo palco
+- [x] Etapa 5: importação por texto, compartilhamento e URL
+- [x] Etapa 6: backup, restauração, testes e otimização para tablets
+
+## Como usar
+
+- **Adicionar música:** "Nova música" para digitar, ou "Importar" para colar uma cifra copiada.
+- **Do Cifra Club:** no navegador, Compartilhar → Cifras; depois copie a cifra no site e cole no app.
+  O Cifra Club não oferece API oficial, então o app nunca baixa as páginas sozinho.
+- **Tocar:** na cifra, ajuste tom, fonte e rolagem na barra de baixo; "Modo palco" deixa só a cifra
+  em tela cheia, com a tela sempre ligada.
+- **Repertórios:** no topo da biblioteca; "Tocar em sequência" passa de uma música para a outra.
+- **Backup:** Configurações → Backup e restauração. Formato em [docs/backup-format.md](docs/backup-format.md).
 
 ## Testes
 

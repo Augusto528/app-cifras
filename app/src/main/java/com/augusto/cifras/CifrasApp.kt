@@ -2,6 +2,7 @@ package com.augusto.cifras
 
 import android.app.Application
 import android.content.Context
+import com.augusto.cifras.data.backup.BackupRepository
 import com.augusto.cifras.data.db.AppDatabase
 import com.augusto.cifras.data.repository.RoomSetlistRepository
 import com.augusto.cifras.data.repository.RoomSongRepository
@@ -37,6 +38,13 @@ class AppContainer(private val context: Context) {
     val setlistRepository: SetlistRepository by lazy { RoomSetlistRepository(database.setlistDao()) }
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(context) }
+
+    val backupRepository: BackupRepository by lazy {
+        val version = runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull()
+        BackupRepository(database, version)
+    }
 
     /** Tarefas rápidas ao abrir o app, como completar dados de versões antigas. */
     suspend fun runMaintenance() {

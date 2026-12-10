@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -182,16 +184,26 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
 
                 Text("Prévia", style = MaterialTheme.typography.titleSmall)
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                        .padding(16.dp)
-                ) {
-                    ChordSheet(PREVIEW, fontSize = settings.sheetFontSize)
-                }
+                PreviewBox(settings.sheetFontSize)
+
+                HorizontalDivider()
+                SettingGroup("Backup e restauração")
+                BackupSection()
+                Spacer(Modifier.height(32.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun PreviewBox(fontSize: Float) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+            .padding(16.dp)
+    ) {
+        ChordSheet(PREVIEW, fontSize = fontSize)
     }
 }
 

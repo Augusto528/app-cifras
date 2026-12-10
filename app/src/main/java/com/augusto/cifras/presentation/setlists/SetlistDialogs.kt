@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.augusto.cifras.domain.model.Setlist
 import com.augusto.cifras.domain.model.SongSummary
 import com.augusto.cifras.presentation.library.LibraryFilters
-import com.augusto.cifras.presentation.library.LibraryViewModel
+import com.augusto.cifras.presentation.library.LibrarySearch
 
 /** Diálogo simples para dar nome a um repertório (criar ou renomear). */
 @Composable
@@ -72,7 +72,7 @@ fun SongPickerDialog(
 ) {
     var query by remember { mutableStateOf("") }
     val selected = remember { mutableStateListOf<String>() }
-    val visible = LibraryViewModel.filter(library, LibraryFilters(query = query))
+    val visible = LibrarySearch.filter(library, LibraryFilters(query = query))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Adicionar músicas") },

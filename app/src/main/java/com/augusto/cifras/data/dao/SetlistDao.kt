@@ -33,6 +33,18 @@ interface SetlistDao {
     @Insert
     suspend fun insertSetlist(setlist: SetlistEntity)
 
+    @androidx.room.Upsert
+    suspend fun upsertSetlist(setlist: SetlistEntity)
+
+    @Query("SELECT * FROM setlists ORDER BY name COLLATE NOCASE")
+    suspend fun getAll(): List<SetlistEntity>
+
+    @Query("SELECT * FROM setlist_songs ORDER BY setlist_id, position, entry_id")
+    suspend fun getAllEntries(): List<SetlistSongEntity>
+
+    @Query("DELETE FROM setlist_songs WHERE setlist_id = :setlistId")
+    suspend fun deleteEntriesOf(setlistId: String)
+
     @Query("UPDATE setlists SET name = :name, updated_at = :now WHERE id = :id")
     suspend fun rename(id: String, name: String, now: Long)
 
