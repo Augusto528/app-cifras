@@ -1,0 +1,173 @@
+package com.augusto.cifras.presentation.importflow
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.augusto.cifras.domain.model.Song
+import com.augusto.cifras.domain.model.SongContent
+import com.augusto.cifras.domain.model.SongSummary
+import com.augusto.cifras.domain.music.TextNormalizer
+import com.augusto.cifras.domain.repository.SongRepository
+import com.augusto.cifras.importer.ImportDraft
+import com.augusto.cifras.importer.source.SourceRegistry
+import com.augusto.cifras.importer.source.UrlMatch
+import com.augusto.cifras.importer.text.ChordSheetTextParser
+import com.augusto.cifras.importer.text.TextImporter
+import com.augusto.cifras.presentation.editor.SongEditorViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+enum class ImportMode { TEXT, LINK }
+
+data class ImportUiState(
+    val mode: ImportMode = ImportMode.TEXT,
+    val pastedText: String = "",
+    val url: String = "",
+    val urlMatch: UrlMatch? = null,
+    /** Preenchido depois de "Ler cifra": a tela mostra a prévia editável. */
+    val draft: ImportDraft? = null,
+    val preview: SongContent = SongContent.EMPTY,
+    val titleError: String? = null,
+    val keyError: String? = null,
+    /** Música já existente com o mesmo título e artista; pede confirmação. */
+    val duplicate: SongSummary? = null,
+    val savedId: String? = null,
+)
+
+class ImportViewModel(
+    private val songs: SongRepository,
+    sharedText: String?,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(ImportUiState())
+    val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
+
+    private val library = songs.observeSummaries()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        if (!sharedText.isNullOrBlank()) receiveShared(sharedText)
+    }
+
+    /**
+     * Texto vindo do compartilhamento do Android. Um link (com ou sem título junto) abre o
+     * modo Link; um texto maior é tratado como cifra e já vai para a prévia.
+     */
+    private fun receiveShared(text: String) {
+        val url = SourceRegistry.findUrl(text)
+        val withoutUrl = url?.let { text.replace(it, "") }?.trim() ?: text.trim()
+        if (url != null && withoutUrl.lines().size <= 2) {
+            onModeChange(ImportMode.LINK)
+            onUrlChange(url)
+        } else {
+            _uiState.update { it.copy(mode = ImportMode.TEXT, pastedText = text) }
+            readText()
+        }
+    }
+
+    fun onModeChange(mode: ImportMode) = _uiState.update { it.copy(mode = mode) }
+    fun onPastedTextChange(v: String) = _uiState.update { it.copy(pastedText = v) }
+
+    fun onUrlChange(v: String) {
+        val match = SourceRegistry.findUrl(v)?.let(SourceRegistry::match) ?: SourceRegistry.match(v)
+        _uiState.update { it.copy(url = v, urlMatch = match) }
+    }
+
+    /** Texto colado depois de abrir um link: vira cifra, mantendo título e artista do endereço. */
+    fun pasteForLink(text: String) {
+        _uiState.update { it.copy(mode = ImportMode.TEXT, pastedText = text) }
+        readText()
+    }
+
+    fun readText() {
+        val state = _uiState.value
+        if (state.pastedText.isBlank()) return
+        val fromUrl = state.urlMatch?.draft
+        val imported = TextImporter.import(state.pastedText, sourceUrl = fromUrl?.sourceUrl)
+        val draft = imported.copy(
+            title = imported.title.ifBlank { fromUrl?.title.orEmpty() },
+            artist = imported.artist.ifBlank { fromUrl?.artist.orEmpty() },
+        )
+        setDraft(draft)
+    }
+
+    fun backToInput() = _uiState.update { it.copy(draft = null, titleError = null, keyError = null) }
+
+    fun editDraft(block: ImportDraft.() -> ImportDraft) {
+        val current = _uiState.value.draft ?: return
+        setDraft(current.block())
+    }
+
+    private fun setDraft(draft: ImportDraft) {
+        _uiState.update {
+            it.copy(
+                draft = draft,
+                preview = ChordSheetTextParser.parse(draft.body).content,
+                titleError = null,
+                keyError = null,
+            )
+        }
+    }
+
+    /** Primeiro passo de salvar: confere dados e duplicatas. */
+    fun save() {
+        val draft = _uiState.value.draft ?: return
+        val titleError = if (draft.title.isBlank()) "Informe o título" else null
+        val keyError = if (draft.key.isNotBlank() && !SongEditorViewModel.isValidKey(draft.key)) "Use um tom como C, F#, Bb ou Am" else null
+        if (titleError != null || keyError != null) {
+            _uiState.update { it.copy(titleError = titleError, keyError = keyError) }
+            return
+        }
+        val existing = findDuplicate(draft)
+        if (existing != null) {
+            _uiState.update { it.copy(duplicate = existing) }
+        } else {
+            persist(replaceId = null)
+        }
+    }
+
+    fun dismissDuplicate() = _uiState.update { it.copy(duplicate = null) }
+    fun replaceDuplicate() = _uiState.value.duplicate?.let { persist(replaceId = it.id) }
+    fun saveAsNew() = persist(replaceId = null)
+
+    private fun findDuplicate(draft: ImportDraft): SongSummary? {
+        val title = TextNormalizer.normalize(draft.title)
+        val artist = TextNormalizer.normalize(draft.artist)
+        return library.value.firstOrNull {
+            TextNormalizer.normalize(it.title) == title && TextNormalizer.normalize(it.artist) == artist
+        }
+    }
+
+    private fun persist(replaceId: String?) {
+        val draft = _uiState.value.draft ?: return
+        _uiState.update { it.copy(duplicate = null) }
+        viewModelScope.launch {
+            val now = clock()
+            val previous = replaceId?.let { songs.getSong(it) }
+            val parsed = ChordSheetTextParser.parse(draft.body)
+            val song = Song(
+                id = previous?.id ?: UUID.randomUUID().toString(),
+                title = draft.title.trim(),
+                artist = draft.artist.trim(),
+                originalKey = draft.key.trim().ifEmpty { parsed.key },
+                tuning = draft.tuning.trim().ifEmpty { null },
+                capo = draft.capo.coerceIn(0, 12),
+                content = parsed.content,
+                createdAt = previous?.createdAt ?: now,
+                updatedAt = now,
+                isFavorite = previous?.isFavorite ?: false,
+                transposeSteps = 0,
+                scrollSpeed = previous?.scrollSpeed,
+            )
+            songs.save(song)
+            _uiState.update { it.copy(savedId = song.id) }
+        }
+    }
+}

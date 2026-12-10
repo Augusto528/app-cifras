@@ -1,0 +1,39 @@
+package com.augusto.cifras.importer.source
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class SourceRegistryTest {
+
+    @Test
+    fun cifraClubUrlGivesTitleAndArtist() {
+        val match = SourceRegistry.match("https://www.cifraclub.com.br/joao-gilberto/o-pato/")!!
+        assertEquals(CifraClubSource, match.source)
+        assertEquals("O Pato", match.draft.title)
+        assertEquals("Joao Gilberto", match.draft.artist)
+        assertFalse(match.source.supportsDirectImport)
+    }
+
+    @Test
+    fun cifraClubPrintUrl() {
+        val match = SourceRegistry.match("https://m.cifraclub.com.br/tom-jobim/garota-de-ipanema/imprimir.html")!!
+        assertEquals("Garota de Ipanema", match.draft.title)
+        assertEquals("Tom Jobim", match.draft.artist)
+    }
+
+    @Test
+    fun otherSitesUseGenericSource() {
+        assertEquals(GenericWebSource, SourceRegistry.match("https://exemplo.com/musica")!!.source)
+    }
+
+    @Test
+    fun findsUrlInsideSharedText() {
+        assertEquals(
+            "https://www.cifraclub.com.br/joao-gilberto/o-pato/",
+            SourceRegistry.findUrl("O Pato - João Gilberto https://www.cifraclub.com.br/joao-gilberto/o-pato/"),
+        )
+        assertNull(SourceRegistry.findUrl("sem link aqui"))
+    }
+}

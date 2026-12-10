@@ -1,0 +1,58 @@
+package com.augusto.cifras.importer.source
+
+import com.augusto.cifras.importer.ImportDraft
+import java.net.URI
+
+/**
+ * Cifra Club. Não há API pública ou mecanismo oficial de integração para terceiros, então o
+ * app não baixa nem lê as páginas do site. O endereço serve só para preencher título e artista,
+ * e a cifra é trazida pelo próprio usuário, copiando o texto no navegador.
+ */
+object CifraClubSource : ChordSheetSource {
+    override val name = "Cifra Club"
+    override val supportsDirectImport = false
+
+    override fun matches(uri: URI): Boolean =
+        uri.host?.lowercase()?.let { it == "cifraclub.com.br" || it.endsWith(".cifraclub.com.br") || it.endsWith("cifraclub.com") } == true
+
+    override fun draftFromUrl(uri: URI): ImportDraft {
+        // Formato: /artista/musica/ (às vezes seguido de "imprimir.html", "#tabs=..." etc.)
+        val parts = uri.path.orEmpty().split('/').filter { it.isNotBlank() && !it.contains('.') }
+        val artist = parts.getOrNull(0)?.let(::slugToTitle).orEmpty()
+        val title = parts.getOrNull(1)?.let(::slugToTitle).orEmpty()
+        return ImportDraft(title = title, artist = artist, sourceUrl = uri.toString())
+    }
+
+    override val manualSteps = listOf(
+        "Toque em \"Abrir no navegador\".",
+        "No site, toque e segure no início da cifra e arraste a seleção até o fim.",
+        "Toque em \"Copiar\" e volte para este app.",
+        "Toque em \"Colar da área de transferência\" e depois em \"Ler cifra\".",
+    )
+}
+
+/** Qualquer outro site: sem download automático, mesmo fluxo de copiar e colar. */
+object GenericWebSource : ChordSheetSource {
+    override val name = "Site"
+    override val supportsDirectImport = false
+    override fun matches(uri: URI) = true
+    override fun draftFromUrl(uri: URI) = ImportDraft(sourceUrl = uri.toString())
+    override val manualSteps = listOf(
+        "Toque em \"Abrir no navegador\".",
+        "Selecione a cifra na página e toque em \"Copiar\".",
+        "Volte para este app e toque em \"Colar da área de transferência\".",
+    )
+}
+
+/** "joao-gilberto" vira "Joao Gilberto". Acentos não estão no endereço; o usuário pode corrigir na prévia. */
+internal fun slugToTitle(slug: String): String =
+    java.net.URLDecoder.decode(slug, "UTF-8")
+        .replace('-', ' ')
+        .trim()
+        .split(Regex("\\s+"))
+        .joinToString(" ") { word ->
+            if (word.lowercase() in SMALL_WORDS) word.lowercase() else word.replaceFirstChar { it.uppercaseChar() }
+        }
+        .replaceFirstChar { it.uppercaseChar() }
+
+private val SMALL_WORDS = setOf("de", "da", "do", "das", "dos", "e", "o", "a", "os", "as", "em", "no", "na")

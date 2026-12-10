@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.FilterChip
@@ -72,6 +73,7 @@ fun LibraryScreen(
     onEditSong: (String) -> Unit,
     onOpenSetlists: () -> Unit,
     onOpenSettings: () -> Unit,
+    onImport: () -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -85,6 +87,10 @@ fun LibraryScreen(
             TopAppBar(
                 title = { Text("Cifras") },
                 actions = {
+                    TextButton(onClick = onImport) {
+                        Icon(Icons.Filled.Download, contentDescription = null)
+                        Text("Importar", modifier = Modifier.padding(start = 6.dp))
+                    }
                     TextButton(onClick = onOpenSetlists) {
                         Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
                         Text("Repertórios", modifier = Modifier.padding(start = 6.dp))
@@ -133,7 +139,7 @@ fun LibraryScreen(
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                state.totalCount == 0 -> EmptyLibrary(onAddSong)
+                state.totalCount == 0 -> EmptyLibrary(onAddSong, onImport)
                 state.songs.isEmpty() -> Column(
                     Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -243,7 +249,7 @@ private fun SongCard(
 }
 
 @Composable
-private fun EmptyLibrary(onAddSong: () -> Unit) {
+private fun EmptyLibrary(onAddSong: () -> Unit, onImport: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
@@ -265,7 +271,10 @@ private fun EmptyLibrary(onAddSong: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
-        TextButton(onClick = onAddSong, modifier = Modifier.padding(top = 16.dp)) { Text("Adicionar música") }
+        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(onClick = onAddSong) { Text("Digitar uma cifra") }
+            TextButton(onClick = onImport) { Text("Importar (colar ou link)") }
+        }
     }
 }
 

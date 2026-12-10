@@ -28,3 +28,7 @@ data class SetlistDetailRoute(val setlistId: String)
 
 @Serializable
 data object SettingsRoute
+
+/** Importação de cifra. [sharedText] vem do compartilhamento do Android (link ou texto). */
+@Serializable
+data class ImportRoute(val sharedText: String? = null)

@@ -1,11 +1,13 @@
 package com.augusto.cifras.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.augusto.cifras.presentation.editor.SongEditorScreen
+import com.augusto.cifras.presentation.importflow.ImportScreen
 import com.augusto.cifras.presentation.library.LibraryScreen
 import com.augusto.cifras.presentation.setlists.SetlistDetailScreen
 import com.augusto.cifras.presentation.setlists.SetlistsScreen
@@ -13,8 +15,18 @@ import com.augusto.cifras.presentation.settings.SettingsScreen
 import com.augusto.cifras.presentation.viewer.SongViewerScreen
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(
+    sharedText: String? = null,
+    onSharedTextConsumed: () -> Unit = {},
+) {
     val navController = rememberNavController()
+    // Conteúdo compartilhado por outro app (por exemplo, o navegador) abre a importação.
+    LaunchedEffect(sharedText) {
+        if (!sharedText.isNullOrBlank()) {
+            navController.navigate(ImportRoute(sharedText))
+            onSharedTextConsumed()
+        }
+    }
     NavHost(navController = navController, startDestination = LibraryRoute) {
         composable<LibraryRoute> {
             LibraryScreen(
@@ -23,6 +35,7 @@ fun AppNavHost() {
                 onEditSong = { id -> navController.navigate(SongEditorRoute(id)) },
                 onOpenSetlists = { navController.navigate(SetlistsRoute) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
+                onImport = { navController.navigate(ImportRoute()) },
             )
         }
         composable<SongViewerRoute> { entry ->
@@ -66,6 +79,18 @@ fun AppNavHost() {
                 onBack = { navController.popBackStack() },
                 onPlay = { songId, index ->
                     navController.navigate(SongViewerRoute(songId, route.setlistId, index))
+                },
+            )
+        }
+        composable<ImportRoute> { entry ->
+            val route = entry.toRoute<ImportRoute>()
+            ImportScreen(
+                sharedText = route.sharedText,
+                onBack = { navController.popBackStack() },
+                onSaved = { id ->
+                    navController.navigate(SongViewerRoute(id)) {
+                        popUpTo<ImportRoute> { inclusive = true }
+                    }
                 },
             )
         }
