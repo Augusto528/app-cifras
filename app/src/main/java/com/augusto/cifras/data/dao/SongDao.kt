@@ -1,0 +1,36 @@
+package com.augusto.cifras.data.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.augusto.cifras.data.entity.SongEntity
+import com.augusto.cifras.data.entity.SongSummaryRow
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SongDao {
+
+    @Query(
+        "SELECT id, title, artist, original_key, is_favorite, updated_at FROM songs " +
+            "ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE"
+    )
+    fun observeSummaries(): Flow<List<SongSummaryRow>>
+
+    @Query("SELECT * FROM songs WHERE id = :id")
+    suspend fun getById(id: String): SongEntity?
+
+    @Query("SELECT * FROM songs WHERE id = :id")
+    fun observeById(id: String): Flow<SongEntity?>
+
+    @Upsert
+    suspend fun upsert(song: SongEntity)
+
+    @Query("DELETE FROM songs WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE songs SET is_favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: String, favorite: Boolean)
+
+    @Query("SELECT COUNT(*) FROM songs")
+    suspend fun count(): Int
+}

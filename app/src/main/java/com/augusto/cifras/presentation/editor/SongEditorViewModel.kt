@@ -1,0 +1,138 @@
+package com.augusto.cifras.presentation.editor
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.augusto.cifras.domain.model.Song
+import com.augusto.cifras.domain.music.Note
+import com.augusto.cifras.domain.repository.SongRepository
+import com.augusto.cifras.importer.text.ChordSheetFormatter
+import com.augusto.cifras.importer.text.ChordSheetTextParser
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+data class SongEditorUiState(
+    val isLoading: Boolean = true,
+    val isNew: Boolean = true,
+    val title: String = "",
+    val artist: String = "",
+    val originalKey: String = "",
+    val capo: String = "",
+    val tuning: String = "",
+    val body: String = "",
+    val titleError: String? = null,
+    val keyError: String? = null,
+    val capoError: String? = null,
+    val hasChanges: Boolean = false,
+    val isSaving: Boolean = false,
+    /** Verdadeiro depois de salvar ou excluir: a tela deve fechar. */
+    val finished: Boolean = false,
+    val notFound: Boolean = false,
+)
+
+class SongEditorViewModel(
+    private val repository: SongRepository,
+    private val songId: String?,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(SongEditorUiState())
+    val uiState: StateFlow<SongEditorUiState> = _uiState.asStateFlow()
+
+    private var original: Song? = null
+
+    init {
+        if (songId == null) {
+            _uiState.value = SongEditorUiState(isLoading = false, isNew = true)
+        } else {
+            viewModelScope.launch {
+                val song = repository.getSong(songId)
+                original = song
+                _uiState.value = if (song == null) {
+                    SongEditorUiState(isLoading = false, notFound = true)
+                } else {
+                    SongEditorUiState(
+                        isLoading = false,
+                        isNew = false,
+                        title = song.title,
+                        artist = song.artist,
+                        originalKey = song.originalKey.orEmpty(),
+                        capo = if (song.capo > 0) song.capo.toString() else "",
+                        tuning = song.tuning.orEmpty(),
+                        body = ChordSheetFormatter.format(song.content),
+                    )
+                }
+            }
+        }
+    }
+
+    fun onTitleChange(v: String) = edit { copy(title = v, titleError = null) }
+    fun onArtistChange(v: String) = edit { copy(artist = v) }
+    fun onKeyChange(v: String) = edit { copy(originalKey = v, keyError = null) }
+    fun onCapoChange(v: String) = edit { copy(capo = v.filter(Char::isDigit).take(2), capoError = null) }
+    fun onTuningChange(v: String) = edit { copy(tuning = v) }
+    fun onBodyChange(v: String) = edit { copy(body = v) }
+
+    private inline fun edit(crossinline block: SongEditorUiState.() -> SongEditorUiState) {
+        _uiState.update { it.block().copy(hasChanges = true) }
+    }
+
+    fun save() {
+        val state = _uiState.value
+        if (state.isSaving) return
+
+        val parsed = ChordSheetTextParser.parse(state.body)
+        val key = state.originalKey.trim().ifEmpty { parsed.key.orEmpty() }
+        val capo = state.capo.toIntOrNull() ?: parsed.capo ?: 0
+
+        val titleError = if (state.title.isBlank()) "Informe o título" else null
+        val keyError = if (key.isNotEmpty() && !isValidKey(key)) "Use um tom como C, F#, Bb ou Am" else null
+        val capoError = if (capo !in 0..12) "Use um valor de 0 a 12" else null
+        if (titleError != null || keyError != null || capoError != null) {
+            _uiState.update { it.copy(titleError = titleError, keyError = keyError, capoError = capoError) }
+            return
+        }
+
+        _uiState.update { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            val now = clock()
+            val base = original
+            val song = Song(
+                id = base?.id ?: UUID.randomUUID().toString(),
+                title = state.title.trim(),
+                artist = state.artist.trim(),
+                originalKey = key.ifEmpty { null },
+                tuning = state.tuning.trim().ifEmpty { parsed.tuning },
+                capo = capo,
+                content = parsed.content,
+                createdAt = base?.createdAt ?: now,
+                updatedAt = now,
+                isFavorite = base?.isFavorite ?: false,
+                transposeSteps = base?.transposeSteps ?: 0,
+                scrollSpeed = base?.scrollSpeed,
+            )
+            repository.save(song)
+            _uiState.update { it.copy(isSaving = false, hasChanges = false, finished = true) }
+        }
+    }
+
+    fun delete() {
+        val id = original?.id ?: return
+        viewModelScope.launch {
+            repository.delete(id)
+            _uiState.update { it.copy(hasChanges = false, finished = true) }
+        }
+    }
+
+    companion object {
+        /** Tom: uma nota, opcionalmente seguida de "m" (menor). */
+        fun isValidKey(key: String): Boolean {
+            val k = key.trim()
+            val note = if (k.endsWith("m") && k.length > 1) k.dropLast(1) else k
+            return Note.parse(note) != null
+        }
+    }
+}
