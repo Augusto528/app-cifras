@@ -1,6 +1,8 @@
 package com.augusto.cifras.presentation.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -8,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -15,6 +18,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.augusto.cifras.domain.model.ChordLyricLine
@@ -25,11 +30,19 @@ import com.augusto.cifras.domain.model.SongContent
 import com.augusto.cifras.domain.model.TabLine
 import com.augusto.cifras.importer.text.ChordSheetFormatter
 import com.augusto.cifras.presentation.theme.LocalSheetColors
+import com.augusto.cifras.presentation.theme.LocalSheetFont
 import com.augusto.cifras.presentation.theme.SheetColors
+import com.augusto.cifras.presentation.theme.fontFamily
 import com.augusto.cifras.settings.ChordStyle
+import com.augusto.cifras.settings.SheetFont
 
 /**
- * Desenha a cifra com fonte monoespaçada: cada acorde fica exatamente sobre a sílaba onde cai.
+ * Desenha a cifra com o acorde exatamente sobre o trecho da letra onde ele cai.
+ *
+ * - Fontes monoespaçadas: acordes e letra em duas linhas alinhadas por coluna.
+ * - Fontes proporcionais: cada segmento (acorde + trecho da letra) vira uma coluna; o acorde
+ *   fica sobre o primeiro caractere do seu trecho, independente da largura das letras.
+ *
  * Não quebra linhas, para não desalinhar acordes; quem chama decide se há rolagem horizontal.
  */
 @Composable
@@ -37,69 +50,112 @@ fun ChordSheet(
     content: SongContent,
     fontSize: Float,
     modifier: Modifier = Modifier,
+    font: SheetFont = LocalSheetFont.current,
 ) {
     val colors = LocalSheetColors.current
+    val family = font.fontFamily()
     val base = TextStyle(
-        fontFamily = FontFamily.Monospace,
+        fontFamily = family,
         fontSize = fontSize.sp,
         lineHeight = 1.25.em,
         color = MaterialTheme.colorScheme.onBackground,
     )
-    val chordStyle = base.copy(color = colors.chord, fontWeight = FontWeight.Bold)
-    val labelStyle = base.copy(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = (fontSize * 0.85f).sp,
-        color = colors.sectionLabel,
+    val styles = SheetStyles(
+        base = base,
+        chord = base.copy(color = colors.chord, fontWeight = FontWeight.Bold),
+        label = base.copy(
+            fontFamily = FontFamily.Default,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = (fontSize * 0.85f).sp,
+            color = colors.sectionLabel,
+        ),
+        // Tablatura sempre monoespaçada, para as casas ficarem alinhadas.
+        tab = base.copy(
+            fontFamily = if (font.monospace) family else SheetFont.ROBOTO_MONO.fontFamily(),
+            color = colors.tab,
+        ),
+        monospace = font.monospace,
     )
+    val sectionGap = with(LocalDensity.current) { (fontSize * 1.1f).sp.toDp() }
 
     Column(modifier) {
         content.sections.forEachIndexed { index, section ->
-            if (index > 0) Spacer(Modifier.height((fontSize * 1.1f).dpFromSp()))
-            SectionBlock(section, base, chordStyle, labelStyle, colors)
+            if (index > 0) Spacer(Modifier.height(sectionGap))
+            SectionBlock(section, styles, colors)
         }
     }
 }
 
+private data class SheetStyles(
+    val base: TextStyle,
+    val chord: TextStyle,
+    val label: TextStyle,
+    val tab: TextStyle,
+    val monospace: Boolean,
+)
+
 @Composable
-private fun SectionBlock(
-    section: Section,
-    base: TextStyle,
-    chordStyle: TextStyle,
-    labelStyle: TextStyle,
-    colors: SheetColors,
-) {
+private fun SectionBlock(section: Section, styles: SheetStyles, colors: SheetColors) {
     section.label?.let {
         Text(
             text = if (section.type == SectionType.CHORUS) it.uppercase() else it,
-            style = labelStyle,
-            modifier = Modifier.padding(bottom = 2.sp.dpFromSp()),
+            style = styles.label,
+            modifier = Modifier.padding(bottom = 2.dp),
         )
     }
     for (line in section.lines) {
         when (line) {
-            is TabLine -> Text(line.text, style = base.copy(color = colors.tab), softWrap = false)
-            is CommentLine -> Text(line.text, style = base.copy(fontStyle = FontStyle.Italic), softWrap = false)
-            is ChordLyricLine -> {
-                val rows = ChordSheetFormatter.formatLine(line)
-                if (line.hasChords) {
-                    Text(chordRow(rows[0], colors), style = chordStyle, softWrap = false)
-                    rows.getOrNull(1)?.let { Text(it, style = base, softWrap = false) }
-                } else {
+            is TabLine -> Text(line.text, style = styles.tab, softWrap = false)
+            is CommentLine -> Text(line.text, style = styles.base.copy(fontStyle = FontStyle.Italic), softWrap = false)
+            is ChordLyricLine -> when {
+                !line.hasChords -> {
                     // Linha vazia ocupa a altura de uma linha para manter o espaçamento.
-                    Text(rows[0].ifEmpty { " " }, style = base, softWrap = false)
+                    val text = line.segments.joinToString("") { it.lyric }.trimEnd()
+                    Text(text.ifEmpty { " " }, style = styles.base, softWrap = false)
                 }
+                styles.monospace -> MonospaceChordLine(line, styles, colors)
+                else -> ProportionalChordLine(line, styles, colors)
             }
         }
     }
 }
 
 @Composable
-private fun Float.dpFromSp() = with(androidx.compose.ui.platform.LocalDensity.current) { this@dpFromSp.sp.toDp() }
+private fun MonospaceChordLine(line: ChordLyricLine, styles: SheetStyles, colors: SheetColors) {
+    val rows = ChordSheetFormatter.formatLine(line)
+    Text(chordRow(rows[0], colors), style = styles.chord, softWrap = false)
+    rows.getOrNull(1)?.let { Text(it, style = styles.base, softWrap = false) }
+}
 
 @Composable
-private fun androidx.compose.ui.unit.TextUnit.dpFromSp() =
-    with(androidx.compose.ui.platform.LocalDensity.current) { this@dpFromSp.toDp() }
+private fun ProportionalChordLine(line: ChordLyricLine, styles: SheetStyles, colors: SheetColors) {
+    val hasLyrics = line.hasLyrics
+    val gap: Dp = with(LocalDensity.current) { (styles.base.fontSize.value * 0.4f).sp.toDp() }
+    Row {
+        for (segment in line.segments) {
+            Column {
+                val chord = segment.chord
+                if (chord != null) {
+                    val highlight = colors.chordStyle == ChordStyle.HIGHLIGHT
+                    Text(
+                        chord,
+                        style = styles.chord,
+                        softWrap = false,
+                        modifier = Modifier
+                            .then(if (highlight) Modifier.background(colors.chordHighlight) else Modifier)
+                            .padding(end = gap),
+                    )
+                } else {
+                    Text("", style = styles.chord, softWrap = false)
+                }
+                if (hasLyrics) {
+                    // Em linhas só de acordes, o espaçamento vem do próprio acorde.
+                    Text(segment.lyric, style = styles.base, softWrap = false)
+                }
+            }
+        }
+    }
+}
 
 /** Linha de acordes; no estilo "marcado", cada acorde ganha um fundo colorido. */
 private fun chordRow(text: String, colors: SheetColors): AnnotatedString {

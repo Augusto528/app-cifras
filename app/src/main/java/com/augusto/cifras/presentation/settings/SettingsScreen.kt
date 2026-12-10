@@ -55,6 +55,8 @@ import com.augusto.cifras.settings.AppSettings
 import com.augusto.cifras.settings.ChordStyle
 import com.augusto.cifras.settings.PaletteColor
 import com.augusto.cifras.settings.ThemeMode
+import com.augusto.cifras.settings.SheetFont
+import com.augusto.cifras.presentation.theme.fontFamily
 import kotlinx.coroutines.launch
 
 private val PREVIEW: SongContent = ChordSheetTextParser.parse(
@@ -124,6 +126,14 @@ fun SettingsScreen(onBack: () -> Unit) {
                         ColorPalette(selected = settings.chordColor, dark = dark) { c ->
                             scope.launch { repo.setChordColor(c) }
                         }
+                    }
+                }
+                Option("Fonte da cifra") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Monoespaçadas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FontChips(SheetFont.entries.filter { it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
+                        Text("Proporcionais", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FontChips(SheetFont.entries.filter { !it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
                     }
                 }
                 Option("Estilo dos acordes") {
@@ -204,6 +214,25 @@ private fun PreviewBox(fontSize: Float) {
             .padding(16.dp)
     ) {
         ChordSheet(PREVIEW, fontSize = fontSize)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FontChips(fonts: List<SheetFont>, selected: SheetFont, onSelect: (SheetFont) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        fonts.forEach { f ->
+            FilterChip(
+                selected = f == selected,
+                onClick = { onSelect(f) },
+                label = {
+                    Text(
+                        f.label + if (f == SheetFont.ROBOTO_MONO) " (padrão)" else "",
+                        fontFamily = f.fontFamily(),
+                    )
+                },
+            )
+        }
     }
 }
 

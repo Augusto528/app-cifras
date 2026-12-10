@@ -56,7 +56,7 @@ fun CifrasTheme(
             tab = if (dark) Color(0xFFDDDDDD) else Color(0xFF3B3B3B),
         )
     }
-    CompositionLocalProvider(LocalSheetColors provides sheetColors) {
+    CompositionLocalProvider(LocalSheetColors provides sheetColors, LocalSheetFont provides settings.sheetFont) {
         MaterialTheme(colorScheme = colorScheme, content = content)
     }
 }

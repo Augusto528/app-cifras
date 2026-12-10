@@ -16,6 +16,29 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** Como o acorde é destacado na cifra. */
 enum class ChordStyle { COLOR, HIGHLIGHT }
 
+/**
+ * Fontes da cifra, todas embutidas no app. As monoespaçadas alinham acordes por coluna; nas
+ * proporcionais, cada acorde é posicionado sobre o trecho da letra onde começa.
+ */
+enum class SheetFont(val label: String, val monospace: Boolean) {
+    ROBOTO_MONO("Roboto Mono", true),
+    JETBRAINS_MONO("JetBrains Mono", true),
+    IBM_PLEX_MONO("IBM Plex Mono", true),
+    SOURCE_CODE_PRO("Source Code Pro", true),
+    COURIER_PRIME("Courier Prime", true),
+    UBUNTU_MONO("Ubuntu Mono", true),
+    FIRA_MONO("Fira Mono", true),
+    SPACE_MONO("Space Mono", true),
+    INCONSOLATA("Inconsolata", true),
+    NOTO_SANS_MONO("Noto Sans Mono", true),
+    DM_MONO("DM Mono", true),
+    RED_HAT_MONO("Red Hat Mono", true),
+    MI_SANS("MiSans", false),
+    ROBOTO("Roboto", false),
+    INTER("Inter", false),
+    NUNITO("Nunito", false),
+}
+
 /** Paleta de cores disponíveis para o destaque do app e dos acordes. */
 enum class PaletteColor(val label: String, val argb: Long) {
     ORANGE("Laranja", 0xFFE8590C),
@@ -38,6 +61,7 @@ data class AppSettings(
     val chordStyle: ChordStyle = ChordStyle.COLOR,
     /** Velocidade padrão da rolagem automática, de 1 (lenta) a 20 (rápida). */
     val defaultScrollSpeed: Float = DEFAULT_SCROLL_SPEED,
+    val sheetFont: SheetFont = SheetFont.ROBOTO_MONO,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
@@ -63,6 +87,7 @@ class SettingsRepository(private val context: Context) {
         val CHORD_COLOR = stringPreferencesKey("chord_color")
         val CHORD_STYLE = stringPreferencesKey("chord_style")
         val SCROLL_SPEED = floatPreferencesKey("default_scroll_speed")
+        val SHEET_FONT = stringPreferencesKey("sheet_font")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -74,6 +99,7 @@ class SettingsRepository(private val context: Context) {
             chordColor = enumOrNull<PaletteColor>(prefs[Keys.CHORD_COLOR]),
             chordStyle = enumOrNull<ChordStyle>(prefs[Keys.CHORD_STYLE]) ?: ChordStyle.COLOR,
             defaultScrollSpeed = prefs[Keys.SCROLL_SPEED] ?: AppSettings.DEFAULT_SCROLL_SPEED,
+            sheetFont = enumOrNull<SheetFont>(prefs[Keys.SHEET_FONT]) ?: SheetFont.ROBOTO_MONO,
         )
     }
 
@@ -90,6 +116,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setAccidentalPreference(value: AccidentalPreference) = put(Keys.ACCIDENTALS, value.name)
+    suspend fun setSheetFont(value: SheetFont) = put(Keys.SHEET_FONT, value.name)
     suspend fun setThemeMode(value: ThemeMode) = put(Keys.THEME, value.name)
     suspend fun setAccentColor(value: PaletteColor) = put(Keys.ACCENT, value.name)
     suspend fun setChordStyle(value: ChordStyle) = put(Keys.CHORD_STYLE, value.name)
