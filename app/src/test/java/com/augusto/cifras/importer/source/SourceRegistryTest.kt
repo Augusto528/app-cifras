@@ -36,4 +36,10 @@ class SourceRegistryTest {
         )
         assertNull(SourceRegistry.findUrl("sem link aqui"))
     }
+
+    @Test
+    fun cifraClubOpensPrintVersion() {
+        val uri = java.net.URI("https://m.cifraclub.com.br/joao-gilberto/o-pato/#instrument=guitar")
+        assertEquals("https://www.cifraclub.com.br/joao-gilberto/o-pato/imprimir.html", CifraClubSource.browserUrl(uri))
+    }
 }

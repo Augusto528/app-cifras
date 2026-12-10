@@ -3,6 +3,15 @@
 
     <!-- Sem permissão de INTERNET: o app funciona 100% offline. -->
 
+    <!-- Para achar o navegador padrão e abrir links nele (Android 11+). -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:name=".CifrasApp"
         android:allowBackup="true"

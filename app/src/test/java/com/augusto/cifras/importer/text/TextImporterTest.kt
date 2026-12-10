@@ -52,4 +52,26 @@ class TextImporterTest {
         val draft = TextImporter.import("Cifra Club\nO Pato\nJoão Gilberto\n\nG\nletra")
         assertEquals("O Pato", draft.title)
     }
+
+    @Test
+    fun wholePageCopyDropsMenus() {
+        val page = """
+            Entrar
+            Buscar
+            Cifras
+            Escolas
+            Acordes
+            O Pato
+            João Gilberto
+            Tom: G
+            [Intro] G7M  E7(9)
+            G7M              E7(9)
+            O pato vinha cantando alegremente
+        """.trimIndent()
+        val draft = TextImporter.import(page)
+        assertEquals("O Pato", draft.title)
+        assertEquals("João Gilberto", draft.artist)
+        assertEquals("G", draft.key)
+        assertTrue(!draft.body.contains("Escolas"))
+    }
 }

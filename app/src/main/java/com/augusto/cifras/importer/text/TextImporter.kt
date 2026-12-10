@@ -21,7 +21,7 @@ object TextImporter {
             .lines()
             .filterNot { NOISE.matches(it) }
             .joinToString("\n")
-        val parsed = ChordSheetTextParser.parse(cleaned, detectHeader = true)
+        val parsed = ChordSheetTextParser.parse(dropPageJunk(cleaned), detectHeader = true)
         val (title, artist) = when (parsed.headerLines.size) {
             0 -> "" to ""
             1 -> splitTitleArtist(parsed.headerLines[0])
@@ -36,6 +36,26 @@ object TextImporter {
             body = ChordSheetFormatter.format(parsed.content),
             sourceUrl = sourceUrl,
         )
+    }
+
+    /**
+     * Quando a página inteira é copiada ("Selecionar tudo"), antes da cifra vêm menus, botões
+     * e avisos. Se houver muitas linhas antes do primeiro acorde, seção ou "Tom:", elas são
+     * descartadas, exceto as duas primeiras linhas curtas logo acima (título e artista).
+     */
+    internal fun dropPageJunk(text: String): String {
+        val lines = text.lines()
+        val firstMusic = lines.indexOfFirst { line ->
+            ChordSheetTextParser.isChordLine(line) ||
+                Regex("^\\s*\\[[^\\]]{1,40}]").containsMatchIn(line) ||
+                Regex("^\\s*tom\\s*:", RegexOption.IGNORE_CASE).containsMatchIn(line)
+        }
+        if (firstMusic <= 0) return text
+        val before = lines.subList(0, firstMusic).filter { it.isNotBlank() }
+        if (before.size <= 3) return text
+        // Mantém só as duas últimas linhas não vazias antes da música, se forem curtas.
+        val header = before.takeLast(2).filter { it.trim().length <= 60 }
+        return (header + "" + lines.subList(firstMusic, lines.size)).joinToString("\n")
     }
 
     /** "Título - Artista" numa linha só. */

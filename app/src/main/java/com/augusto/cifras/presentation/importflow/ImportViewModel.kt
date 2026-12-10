@@ -38,6 +38,8 @@ data class ImportUiState(
     /** Música já existente com o mesmo título e artista; pede confirmação. */
     val duplicate: SongSummary? = null,
     val savedId: String? = null,
+    /** Aviso para o usuário quando o texto não pôde ser usado. */
+    val inputMessage: String? = null,
 )
 
 class ImportViewModel(
@@ -62,8 +64,9 @@ class ImportViewModel(
      */
     private fun receiveShared(text: String) {
         val url = SourceRegistry.findUrl(text)
-        val withoutUrl = url?.let { text.replace(it, "") }?.trim() ?: text.trim()
-        if (url != null && withoutUrl.lines().size <= 2) {
+        if (url != null) {
+            // Sites e apps mandam junto com o link só um trecho de prévia da música, não a cifra
+            // inteira. Por isso, com um link, o caminho é sempre o modo Link.
             onModeChange(ImportMode.LINK)
             onUrlChange(url)
         } else {
@@ -72,8 +75,29 @@ class ImportViewModel(
         }
     }
 
+    /**
+     * Texto vindo da área de transferência. Se for só um link, vai para o modo Link;
+     * se for uma cifra, vai direto para a prévia.
+     */
+    fun paste(text: String?) {
+        val clean = text?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            _uiState.update { it.copy(inputMessage = "A área de transferência está vazia. Copie a cifra primeiro.") }
+            return
+        }
+        val url = SourceRegistry.findUrl(clean)
+        if (url != null && clean.lines().count { it.isNotBlank() } <= 3) {
+            _uiState.update { it.copy(inputMessage = "Você copiou um link, não a cifra. Abra-o no navegador e copie o texto da música.") }
+            onModeChange(ImportMode.LINK)
+            onUrlChange(url)
+            return
+        }
+        _uiState.update { it.copy(mode = ImportMode.TEXT, pastedText = clean, inputMessage = null) }
+        readText()
+    }
+
     fun onModeChange(mode: ImportMode) = _uiState.update { it.copy(mode = mode) }
-    fun onPastedTextChange(v: String) = _uiState.update { it.copy(pastedText = v) }
+    fun onPastedTextChange(v: String) = _uiState.update { it.copy(pastedText = v, inputMessage = null) }
 
     fun onUrlChange(v: String) {
         val match = SourceRegistry.findUrl(v)?.let(SourceRegistry::match) ?: SourceRegistry.match(v)
@@ -81,16 +105,19 @@ class ImportViewModel(
     }
 
     /** Texto colado depois de abrir um link: vira cifra, mantendo título e artista do endereço. */
-    fun pasteForLink(text: String) {
-        _uiState.update { it.copy(mode = ImportMode.TEXT, pastedText = text) }
-        readText()
-    }
+    fun pasteForLink(text: String?) = paste(text)
 
     fun readText() {
         val state = _uiState.value
         if (state.pastedText.isBlank()) return
         val fromUrl = state.urlMatch?.draft
         val imported = TextImporter.import(state.pastedText, sourceUrl = fromUrl?.sourceUrl)
+        if (ChordSheetTextParser.parse(imported.body).content.isEmpty) {
+            _uiState.update {
+                it.copy(inputMessage = "Não encontrei acordes nem letra nesse texto. Confira se copiou a cifra inteira.")
+            }
+            return
+        }
         val draft = imported.copy(
             title = imported.title.ifBlank { fromUrl?.title.orEmpty() },
             artist = imported.artist.ifBlank { fromUrl?.artist.orEmpty() },
@@ -112,6 +139,7 @@ class ImportViewModel(
                 preview = ChordSheetTextParser.parse(draft.body).content,
                 titleError = null,
                 keyError = null,
+                inputMessage = null,
             )
         }
     }

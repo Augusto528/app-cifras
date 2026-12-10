@@ -23,11 +23,18 @@ object CifraClubSource : ChordSheetSource {
         return ImportDraft(title = title, artist = artist, sourceUrl = uri.toString())
     }
 
+    /** A versão para impressão mostra a cifra inteira, sem menus, e é mais fácil de copiar. */
+    override fun browserUrl(uri: URI): String {
+        val parts = uri.path.orEmpty().split('/').filter { it.isNotBlank() && !it.contains('.') }
+        return if (parts.size >= 2) "https://www.cifraclub.com.br/${parts[0]}/${parts[1]}/imprimir.html"
+        else uri.toString()
+    }
+
     override val manualSteps = listOf(
-        "Toque em \"Abrir no navegador\".",
-        "No site, toque e segure no início da cifra e arraste a seleção até o fim.",
-        "Toque em \"Copiar\" e volte para este app.",
-        "Toque em \"Colar da área de transferência\" e depois em \"Ler cifra\".",
+        "Toque em \"Abrir no navegador\". Abre a versão para impressão, com a cifra inteira.",
+        "Na página, toque e segure numa palavra, escolha \"Selecionar tudo\" e depois \"Copiar\".",
+        "Volte para este app e toque em \"Colar da área de transferência\".",
+        "Confira a prévia e toque em \"Salvar na biblioteca\".",
     )
 }
 

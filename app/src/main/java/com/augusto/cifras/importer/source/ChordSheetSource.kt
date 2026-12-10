@@ -22,6 +22,9 @@ interface ChordSheetSource {
     /** O que dá para saber só pelo endereço, sem acessar a internet (por exemplo, título e artista). */
     fun draftFromUrl(uri: URI): ImportDraft
 
+    /** Endereço a abrir no navegador para o usuário copiar a cifra (por exemplo, a versão para impressão). */
+    fun browserUrl(uri: URI): String = uri.toString()
+
     /** Instruções para trazer a cifra manualmente. */
     val manualSteps: List<String>
 }

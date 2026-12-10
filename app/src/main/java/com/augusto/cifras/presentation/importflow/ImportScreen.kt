@@ -161,6 +161,12 @@ private fun InputStep(
             )
         }
 
+        state.inputMessage?.let { msg ->
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Text(msg, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onErrorContainer)
+            }
+        }
+
         when (state.mode) {
             ImportMode.TEXT -> {
                 Text(
@@ -169,11 +175,7 @@ private fun InputStep(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = {
-                        val text = readClipboard()
-                        if (text.isNullOrBlank()) toast(context, "A área de transferência está vazia.")
-                        else viewModel.onPastedTextChange(text)
-                    }) {
+                    OutlinedButton(onClick = { viewModel.paste(readClipboard()) }) {
                         Icon(Icons.Filled.ContentPaste, contentDescription = null)
                         Text("Colar da área de transferência", modifier = Modifier.padding(start = 6.dp))
                     }
@@ -218,15 +220,14 @@ private fun InputStep(
                             )
                             match.source.manualSteps.forEachIndexed { i, step -> Text("${i + 1}. $step") }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                                OutlinedButton(onClick = { openUrl(match.url) }) {
+                                OutlinedButton(onClick = {
+                                    val uri = runCatching { java.net.URI(match.url) }.getOrNull()
+                                    openUrl(uri?.let(match.source::browserUrl) ?: match.url)
+                                }) {
                                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                                     Text("Abrir no navegador", modifier = Modifier.padding(start = 6.dp))
                                 }
-                                Button(onClick = {
-                                    val text = readClipboard()
-                                    if (text.isNullOrBlank() || text.trim() == match.url) toast(context, "Copie a cifra no site primeiro.")
-                                    else viewModel.pasteForLink(text)
-                                }) {
+                                Button(onClick = { viewModel.pasteForLink(readClipboard()) }) {
                                     Icon(Icons.Filled.ContentPaste, contentDescription = null)
                                     Text("Colar da área de transferência", modifier = Modifier.padding(start = 6.dp))
                                 }
@@ -358,10 +359,20 @@ private fun readClipboard(context: Context): String? {
     return clip.getItemAt(0).coerceToText(context)?.toString()
 }
 
+/**
+ * Abre o endereço no navegador padrão, e não no app do próprio site (por exemplo, o app do
+ * Cifra Club), onde não dá para copiar a cifra.
+ */
 private fun openInBrowser(context: Context, url: String) {
-    runCatching {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }.onFailure { toast(context, "Não foi possível abrir o navegador.") }
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val browser = context.packageManager
+        .resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://")), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
+        ?.activityInfo?.packageName
+        ?.takeIf { it != "android" } // "android" é o seletor de apps, não um navegador
+    if (browser != null) intent.setPackage(browser)
+    runCatching { context.startActivity(intent) }
+        .recoverCatching { context.startActivity(intent.setPackage(null)) }
+        .onFailure { toast(context, "Não foi possível abrir o navegador.") }
 }
 
 private fun toast(context: Context, message: String) {
