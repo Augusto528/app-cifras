@@ -1,0 +1,54 @@
+name: Gerar chave de assinatura
+
+# Rode UMA única vez, pelo botão "Run workflow" na aba Actions.
+# Gera uma chave nova e entrega os três valores a copiar para os segredos do repositório
+# num arquivo .zip que só você (dono do repositório privado) consegue baixar.
+# O arquivo é apagado automaticamente depois de 1 dia.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Digite SIM para gerar uma chave nova'
+        required: true
+        default: ''
+
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    if: github.event.inputs.confirmar == 'SIM'
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Gerar chave
+        run: |
+          set -e
+          mkdir chave
+          SENHA=$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 32)
+          keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias cifras \
+            -keyalg RSA -keysize 2048 -validity 12000 \
+            -storepass "$SENHA" -keypass "$SENHA" \
+            -dname "CN=Cifras, O=Uso pessoal, C=BR"
+          base64 -w0 release.jks > chave/1-KEYSTORE_BASE64.txt
+          printf '%s' "$SENHA" > chave/2-KEYSTORE_PASSWORD.txt
+          printf 'cifras' > chave/3-KEY_ALIAS.txt
+          cp release.jks chave/release-guarde-em-local-seguro.jks
+          cat > chave/LEIA-ME.txt <<'TXT'
+          Cada arquivo numerado vira um segredo do repositório com o MESMO nome
+          (sem o número e sem o .txt):
+            1-KEYSTORE_BASE64.txt   ->  KEYSTORE_BASE64
+            2-KEYSTORE_PASSWORD.txt ->  KEYSTORE_PASSWORD
+            3-KEY_ALIAS.txt         ->  KEY_ALIAS
+          Copie o conteúdo inteiro de cada arquivo, sem espaços ou linhas a mais.
+          Guarde este .zip num lugar seguro (por exemplo, seu Google Drive):
+          sem essa chave não dá para atualizar o app sem desinstalar.
+          TXT
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: chave-de-assinatura
+          path: chave/
+          retention-days: 1

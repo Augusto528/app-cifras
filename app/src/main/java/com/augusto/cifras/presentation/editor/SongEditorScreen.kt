@@ -64,6 +64,8 @@ e a letra na linha de baixo
 fun SongEditorScreen(
     songId: String?,
     onClose: () -> Unit,
+    onSaved: (String) -> Unit,
+    onDeleted: () -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SongEditorViewModel = viewModel(
@@ -74,7 +76,8 @@ fun SongEditorScreen(
     var confirmDiscard by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    LaunchedEffect(state.finished) { if (state.finished) onClose() }
+    LaunchedEffect(state.savedId) { state.savedId?.let(onSaved) }
+    LaunchedEffect(state.deleted) { if (state.deleted) onDeleted() }
 
     val tryClose = { if (state.hasChanges) confirmDiscard = true else onClose() }
     BackHandler(enabled = state.hasChanges) { confirmDiscard = true }

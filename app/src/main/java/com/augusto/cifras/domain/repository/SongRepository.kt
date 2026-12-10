@@ -11,4 +11,5 @@ interface SongRepository {
     suspend fun save(song: Song)
     suspend fun delete(id: String)
     suspend fun setFavorite(id: String, favorite: Boolean)
+    suspend fun setTransposeSteps(id: String, steps: Int)
 }

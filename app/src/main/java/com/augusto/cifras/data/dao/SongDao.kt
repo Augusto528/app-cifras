@@ -31,6 +31,9 @@ interface SongDao {
     @Query("UPDATE songs SET is_favorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: String, favorite: Boolean)
 
+    @Query("UPDATE songs SET transpose_steps = :steps WHERE id = :id")
+    suspend fun setTransposeSteps(id: String, steps: Int)
+
     @Query("SELECT COUNT(*) FROM songs")
     suspend fun count(): Int
 }

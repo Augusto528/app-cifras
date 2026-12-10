@@ -28,8 +28,10 @@ data class SongEditorUiState(
     val capoError: String? = null,
     val hasChanges: Boolean = false,
     val isSaving: Boolean = false,
-    /** Verdadeiro depois de salvar ou excluir: a tela deve fechar. */
-    val finished: Boolean = false,
+    /** Id da música depois de salva: a tela deve fechar. */
+    val savedId: String? = null,
+    /** Verdadeiro depois de excluir. */
+    val deleted: Boolean = false,
     val notFound: Boolean = false,
 )
 
@@ -115,7 +117,7 @@ class SongEditorViewModel(
                 scrollSpeed = base?.scrollSpeed,
             )
             repository.save(song)
-            _uiState.update { it.copy(isSaving = false, hasChanges = false, finished = true) }
+            _uiState.update { it.copy(isSaving = false, hasChanges = false, savedId = song.id) }
         }
     }
 
@@ -123,7 +125,7 @@ class SongEditorViewModel(
         val id = original?.id ?: return
         viewModelScope.launch {
             repository.delete(id)
-            _uiState.update { it.copy(hasChanges = false, finished = true) }
+            _uiState.update { it.copy(hasChanges = false, deleted = true) }
         }
     }
 

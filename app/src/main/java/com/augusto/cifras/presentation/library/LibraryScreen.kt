@@ -62,6 +62,7 @@ import com.augusto.cifras.domain.model.SongSummary
 fun LibraryScreen(
     onAddSong: () -> Unit,
     onOpenSong: (String) -> Unit,
+    onEditSong: (String) -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -122,6 +123,7 @@ fun LibraryScreen(
                         SongCard(
                             song = song,
                             onClick = { onOpenSong(song.id) },
+                            onEdit = { onEditSong(song.id) },
                             onDelete = { pendingDelete = song },
                         )
                     }
@@ -147,7 +149,7 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun SongCard(song: SongSummary, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun SongCard(song: SongSummary, onClick: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -197,7 +199,7 @@ private fun SongCard(song: SongSummary, onClick: () -> Unit, onDelete: () -> Uni
                     Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Editar") }, onClick = { menuOpen = false; onClick() })
+                    DropdownMenuItem(text = { Text("Editar") }, onClick = { menuOpen = false; onEdit() })
                     DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
                 }
             }

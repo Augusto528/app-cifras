@@ -23,6 +23,8 @@ class RoomSongRepository(private val dao: SongDao) : SongRepository {
     override suspend fun delete(id: String) = dao.deleteById(id)
 
     override suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
+
+    override suspend fun setTransposeSteps(id: String, steps: Int) = dao.setTransposeSteps(id, steps)
 }
 
 internal fun SongEntity.toDomain() = Song(

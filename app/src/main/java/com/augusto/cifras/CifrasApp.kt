@@ -5,6 +5,7 @@ import android.content.Context
 import com.augusto.cifras.data.db.AppDatabase
 import com.augusto.cifras.data.repository.RoomSongRepository
 import com.augusto.cifras.domain.repository.SongRepository
+import com.augusto.cifras.settings.SettingsRepository
 
 class CifrasApp : Application() {
     lateinit var container: AppContainer
@@ -17,10 +18,12 @@ class CifrasApp : Application() {
 }
 
 /** Injeção de dependências manual: um único lugar cria e compartilha as dependências. */
-class AppContainer(context: Context) {
+class AppContainer(private val context: Context) {
     private val database: AppDatabase by lazy { AppDatabase.build(context) }
 
     val songRepository: SongRepository by lazy { RoomSongRepository(database.songDao()) }
+
+    val settingsRepository: SettingsRepository by lazy { SettingsRepository(context) }
 }
 
 val Context.appContainer: AppContainer
