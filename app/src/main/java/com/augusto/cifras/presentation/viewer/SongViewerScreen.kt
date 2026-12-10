@@ -71,6 +71,7 @@ import com.augusto.cifras.appContainer
 import com.augusto.cifras.domain.music.AccidentalPreference
 import com.augusto.cifras.presentation.components.ChordSheet
 import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
+import com.augusto.cifras.presentation.theme.LocalSheetColors
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -217,7 +218,12 @@ fun SongViewerScreen(
 
 /** Área rolável com as informações e a cifra. */
 @Composable
-private fun SheetArea(state: SongViewerUiState, scrollState: ScrollState, contentPadding: Modifier) {
+private fun SheetArea(
+    state: SongViewerUiState,
+    scrollState: ScrollState,
+    contentPadding: Modifier,
+    showInfo: Boolean = true,
+) {
     val song = state.song ?: return
     Column(
         Modifier
@@ -226,7 +232,7 @@ private fun SheetArea(state: SongViewerUiState, scrollState: ScrollState, conten
             .horizontalScroll(rememberScrollState())
             .then(contentPadding)
     ) {
-        SongInfo(state)
+        if (showInfo) SongInfo(state)
         if (song.content.isEmpty) {
             Text(
                 "Esta música ainda não tem cifra. Toque no lápis para escrever.",
@@ -282,16 +288,49 @@ private fun StageMode(
             }
     ) {
         Column(Modifier.fillMaxSize()) {
-            Text(
-                listOfNotNull(song.title, song.artist.takeIf { it.isNotBlank() }).joinToString("  ·  "),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 20.dp),
-            )
-            SheetArea(state, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp))
+            // Cabeçalho fixo: nome centralizado e tom no canto direito, sempre visíveis.
+            Box(Modifier.fillMaxWidth().padding(start = 40.dp, end = 24.dp, top = 16.dp)) {
+                Column(
+                    Modifier.align(Alignment.Center).padding(horizontal = 140.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (song.artist.isNotBlank()) {
+                        Text(
+                            song.artist,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End) {
+                    state.displayedKey?.let { key ->
+                        Text(
+                            "Tom: $key",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = LocalSheetColors.current.chord,
+                        )
+                    }
+                    if (song.capo > 0) {
+                        Text(
+                            "Capo ${song.capo}ª casa",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            SheetArea(state, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false)
         }
 
         AnimatedVisibility(
