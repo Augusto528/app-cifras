@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.augusto.cifras.presentation.chords.ChordDictionaryScreen
 import com.augusto.cifras.presentation.editor.SongEditorScreen
 import com.augusto.cifras.presentation.importflow.ImportScreen
 import com.augusto.cifras.presentation.importflow.WebImportScreen
@@ -37,6 +38,7 @@ fun AppNavHost(
                 onOpenSetlists = { navController.navigate(SetlistsRoute) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onImport = { navController.navigate(ImportRoute()) },
+                onOpenChords = { navController.navigate(ChordDictionaryRoute) },
             )
         }
         composable<SongViewerRoute> { entry ->
@@ -108,6 +110,9 @@ fun AppNavHost(
                     }
                 },
             )
+        }
+        composable<ChordDictionaryRoute> {
+            ChordDictionaryScreen(onBack = { navController.popBackStack() })
         }
         composable<SettingsRoute> {
             SettingsScreen(onBack = { navController.popBackStack() })

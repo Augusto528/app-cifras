@@ -13,6 +13,8 @@ import com.augusto.cifras.domain.music.Transposer
 import com.augusto.cifras.domain.repository.SetlistRepository
 import com.augusto.cifras.domain.repository.SongRepository
 import com.augusto.cifras.settings.AppSettings
+import com.augusto.cifras.settings.ChordInstrument
+import com.augusto.cifras.domain.chords.SongChords
 import com.augusto.cifras.settings.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -39,6 +41,8 @@ data class SongViewerUiState(
     val setlist: SetlistPosition? = null,
     /** Velocidade de rolagem desta música (ou a padrão), de 1 a 20. */
     val scrollSpeed: Float = AppSettings.DEFAULT_SCROLL_SPEED,
+    /** Acordes da música no tom exibido, na ordem em que aparecem. */
+    val chords: List<String> = emptyList(),
 )
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
@@ -87,10 +91,12 @@ class SongViewerViewModel(
             } else {
                 val steps = Transposer.normalizeSteps(song.transposeSteps)
                 val flats = preferFlats(song, steps, settings.accidentalPreference)
+                val content = Transposer.transposeContent(song.content, steps, flats)
                 SongViewerUiState(
                     isLoading = false,
                     song = song,
-                    content = Transposer.transposeContent(song.content, steps, flats),
+                    content = content,
+                    chords = SongChords.of(content),
                     transposeSteps = steps,
                     displayedKey = Transposer.transposeKey(song.originalKey, steps, settings.accidentalPreference)
                         ?: song.originalKey,
@@ -166,6 +172,11 @@ class SongViewerViewModel(
     fun toggleFavorite() {
         val song = uiState.value.song ?: return
         viewModelScope.launch { songs.setFavorite(song.id, !song.isFavorite) }
+    }
+
+    /** Só é chamado fora do modo palco. */
+    fun setChordInstrument(instrument: ChordInstrument) {
+        viewModelScope.launch { settingsRepository.setChordInstrument(instrument) }
     }
 
     fun cycleAccidentals() {

@@ -39,6 +39,12 @@ enum class SheetFont(val label: String, val monospace: Boolean) {
     NUNITO("Nunito", false),
 }
 
+/** Instrumento dos diagramas do dicionário de acordes (um de cada vez). */
+enum class ChordInstrument(val label: String) {
+    VIOLAO("Violão"),
+    TECLADO("Teclado"),
+}
+
 /** Paleta de cores disponíveis para o destaque do app e dos acordes. */
 enum class PaletteColor(val label: String, val argb: Long) {
     ORANGE("Laranja", 0xFFE8590C),
@@ -62,6 +68,7 @@ data class AppSettings(
     /** Velocidade padrão da rolagem automática, de 1 (lenta) a 20 (rápida). */
     val defaultScrollSpeed: Float = DEFAULT_SCROLL_SPEED,
     val sheetFont: SheetFont = SheetFont.ROBOTO_MONO,
+    val chordInstrument: ChordInstrument = ChordInstrument.VIOLAO,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
@@ -88,6 +95,7 @@ class SettingsRepository(private val context: Context) {
         val CHORD_STYLE = stringPreferencesKey("chord_style")
         val SCROLL_SPEED = floatPreferencesKey("default_scroll_speed")
         val SHEET_FONT = stringPreferencesKey("sheet_font")
+        val CHORD_INSTRUMENT = stringPreferencesKey("chord_instrument")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -100,6 +108,7 @@ class SettingsRepository(private val context: Context) {
             chordStyle = enumOrNull<ChordStyle>(prefs[Keys.CHORD_STYLE]) ?: ChordStyle.COLOR,
             defaultScrollSpeed = prefs[Keys.SCROLL_SPEED] ?: AppSettings.DEFAULT_SCROLL_SPEED,
             sheetFont = enumOrNull<SheetFont>(prefs[Keys.SHEET_FONT]) ?: SheetFont.ROBOTO_MONO,
+            chordInstrument = enumOrNull<ChordInstrument>(prefs[Keys.CHORD_INSTRUMENT]) ?: ChordInstrument.VIOLAO,
         )
     }
 
@@ -117,6 +126,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAccidentalPreference(value: AccidentalPreference) = put(Keys.ACCIDENTALS, value.name)
     suspend fun setSheetFont(value: SheetFont) = put(Keys.SHEET_FONT, value.name)
+    suspend fun setChordInstrument(value: ChordInstrument) = put(Keys.CHORD_INSTRUMENT, value.name)
     suspend fun setThemeMode(value: ThemeMode) = put(Keys.THEME, value.name)
     suspend fun setAccentColor(value: PaletteColor) = put(Keys.ACCENT, value.name)
     suspend fun setChordStyle(value: ChordStyle) = put(Keys.CHORD_STYLE, value.name)

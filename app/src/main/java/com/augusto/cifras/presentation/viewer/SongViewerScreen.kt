@@ -11,6 +11,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,6 +70,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
 import com.augusto.cifras.domain.music.AccidentalPreference
+import com.augusto.cifras.presentation.chords.ChordDialog
+import com.augusto.cifras.presentation.chords.ChordStrip
 import com.augusto.cifras.presentation.components.ChordSheet
 import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
 import kotlinx.coroutines.delay
@@ -103,6 +106,7 @@ fun SongViewerScreen(
     val song = state.song
 
     var addingToSetlist by remember { mutableStateOf(false) }
+    var openChord by rememberSaveable { mutableStateOf<String?>(null) }
     var stageMode by rememberSaveable { mutableStateOf(false) }
     var scrolling by remember { mutableStateOf(false) }
 
@@ -132,7 +136,12 @@ fun SongViewerScreen(
             onPrevious = viewModel::previous,
             onNext = viewModel::next,
             onExit = { stageMode = false },
+            onChordClick = { openChord = it },
         )
+        // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
+        openChord?.let { symbol ->
+            ChordDialog(symbol, state.settings.chordInstrument, onInstrumentChange = null, onDismiss = { openChord = null })
+        }
         return
     }
 
@@ -200,9 +209,21 @@ fun SongViewerScreen(
             when {
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.notFound || song == null -> Text("Esta música não existe mais.", Modifier.align(Alignment.Center))
-                else -> SheetArea(state, verticalScroll, Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+                else -> Column(Modifier.fillMaxSize()) {
+                    ChordStrip(state.chords, onChordClick = { openChord = it }, modifier = Modifier.padding(top = 4.dp))
+                    SheetArea(state, verticalScroll, Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+                }
             }
         }
+    }
+
+    openChord?.let { symbol ->
+        ChordDialog(
+            symbol = symbol,
+            instrument = state.settings.chordInstrument,
+            onInstrumentChange = viewModel::setChordInstrument,
+            onDismiss = { openChord = null },
+        )
     }
 
     if (addingToSetlist) {
@@ -265,6 +286,7 @@ private fun StageMode(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onExit: () -> Unit,
+    onChordClick: (String) -> Unit,
 ) {
     val song = state.song ?: return
     var controlsVisible by remember { mutableStateOf(true) }
@@ -331,6 +353,12 @@ private fun StageMode(
                     }
                 }
             }
+            ChordStrip(
+                state.chords,
+                onChordClick = onChordClick,
+                modifier = Modifier.padding(top = 8.dp),
+                contentPadding = PaddingValues(horizontal = 40.dp),
+            )
             SheetArea(state, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false)
         }
 

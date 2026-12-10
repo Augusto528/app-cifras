@@ -1,0 +1,166 @@
+package com.augusto.cifras.presentation.chords
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.augusto.cifras.domain.chords.ChordFormulas
+import com.augusto.cifras.domain.chords.GuitarVoicer
+import com.augusto.cifras.domain.chords.KeyboardVoicer
+import com.augusto.cifras.domain.music.Accidental
+import com.augusto.cifras.domain.music.ChordParser
+import com.augusto.cifras.domain.music.Note
+import com.augusto.cifras.settings.ChordInstrument
+
+/** Faixa com os acordes da música; um toque abre o diagrama. */
+@Composable
+fun ChordStrip(
+    chords: List<String>,
+    onChordClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+) {
+    if (chords.isEmpty()) return
+    LazyRow(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        items(chords) { symbol ->
+            SuggestionChip(
+                onClick = { onChordClick(symbol) },
+                label = { Text(symbol, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
+            )
+        }
+    }
+}
+
+/** Escolha do instrumento do dicionário. Nunca aparece no modo palco. */
+@Composable
+fun InstrumentSelector(selected: ChordInstrument, onSelect: (ChordInstrument) -> Unit, modifier: Modifier = Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier) {
+        ChordInstrument.entries.forEachIndexed { i, instrument ->
+            SegmentedButton(
+                selected = instrument == selected,
+                onClick = { onSelect(instrument) },
+                shape = SegmentedButtonDefaults.itemShape(i, ChordInstrument.entries.size),
+            ) { Text(instrument.label) }
+        }
+    }
+}
+
+/**
+ * Diagrama de um acorde no instrumento escolhido. No violão, setas trocam entre os desenhos
+ * gerados (do mais simples ao mais alto no braço).
+ */
+@Composable
+fun ChordDiagram(symbol: String, instrument: ChordInstrument, modifier: Modifier = Modifier) {
+    val chord = remember(symbol) { ChordParser.parse(symbol.trim()) }
+    val formula = remember(chord) { chord?.let { ChordFormulas.of(it) } }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (chord == null || formula == null) {
+            Text("Acorde não reconhecido.", color = MaterialTheme.colorScheme.error)
+            return@Column
+        }
+        val flats = chord.root.accidental == Accidental.FLAT || chord.bass?.accidental == Accidental.FLAT ||
+            chord.root.semitone == 5 || (chord.isMinor && chord.root.semitone in setOf(0, 2, 5, 7))
+        val names = (listOfNotNull(formula.bass) + formula.intervals.map { (formula.root + it) % 12 })
+            .distinct()
+            .joinToString("  ") { Note.fromSemitone(it, flats).toString() }
+
+        when (instrument) {
+            ChordInstrument.VIOLAO -> {
+                val voicings = remember(formula) { GuitarVoicer.voicings(formula) }
+                var index by rememberSaveable(symbol) { mutableIntStateOf(0) }
+                if (voicings.isEmpty()) {
+                    Text("Não encontrei um desenho tocável para este acorde.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    val v = voicings[index.coerceIn(voicings.indices)]
+                    GuitarChordDiagram(v, Modifier.padding(horizontal = 24.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { index-- }, enabled = index > 0) {
+                            Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Desenho anterior")
+                        }
+                        Text("${index + 1} de ${voicings.size}", style = MaterialTheme.typography.labelLarge)
+                        IconButton(onClick = { index++ }, enabled = index < voicings.lastIndex) {
+                            Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Próximo desenho")
+                        }
+                    }
+                }
+            }
+            ChordInstrument.TECLADO -> {
+                val v = remember(formula) { KeyboardVoicer.voicing(formula) }
+                KeyboardChordDiagram(v, Modifier.padding(vertical = 16.dp))
+                if (v.bassNote != null) {
+                    Text(
+                        "Baixo em destaque de outra cor (mão esquerda).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Text(
+            "Notas: $names",
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+}
+
+/**
+ * Janela com o diagrama de um acorde. [onInstrumentChange] nulo (modo palco) esconde a troca de
+ * instrumento: o palco segue a escolha feita fora dele.
+ */
+@Composable
+fun ChordDialog(
+    symbol: String,
+    instrument: ChordInstrument,
+    onInstrumentChange: ((ChordInstrument) -> Unit)?,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+        title = {
+            Text(symbol, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (onInstrumentChange != null) {
+                    InstrumentSelector(instrument, onInstrumentChange, Modifier.padding(bottom = 16.dp))
+                }
+                ChordDiagram(symbol, instrument, Modifier.fillMaxWidth())
+            }
+        },
+    )
+}

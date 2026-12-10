@@ -56,6 +56,11 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Tocar:** na cifra, ajuste tom, fonte e rolagem na barra de baixo; "Modo palco" deixa só a cifra
   em tela cheia, com a tela sempre ligada.
 - **Repertórios:** no topo da biblioteca; "Tocar em sequência" passa de uma música para a outra.
+- **Acordes:** a faixa no topo da cifra mostra os acordes no tom atual; toque num deles para ver o
+  diagrama. O instrumento (violão ou teclado) é escolhido em Configurações, na janela do acorde ou no
+  botão "Acordes" da biblioteca, que também consulta qualquer acorde. O modo palco segue essa escolha.
+  Os desenhos são gerados no próprio app, sem tabela baixada.
+- **Fonte da cifra:** Configurações → Cifra. Licenças das fontes em [docs/fontes.md](docs/fontes.md).
 - **Backup:** Configurações → Backup e restauração. Formato em [docs/backup-format.md](docs/backup-format.md).
 
 ## Testes

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.FilterChip
@@ -74,6 +75,7 @@ fun LibraryScreen(
     onOpenSetlists: () -> Unit,
     onOpenSettings: () -> Unit,
     onImport: () -> Unit,
+    onOpenChords: () -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -94,6 +96,10 @@ fun LibraryScreen(
                     TextButton(onClick = onOpenSetlists) {
                         Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
                         Text("Repertórios", modifier = Modifier.padding(start = 6.dp))
+                    }
+                    TextButton(onClick = onOpenChords) {
+                        Icon(Icons.Filled.MusicNote, contentDescription = null)
+                        Text("Acordes", modifier = Modifier.padding(start = 6.dp))
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "Configurações")

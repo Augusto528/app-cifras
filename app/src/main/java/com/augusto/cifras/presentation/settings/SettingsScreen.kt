@@ -49,6 +49,7 @@ import com.augusto.cifras.appContainer
 import com.augusto.cifras.domain.model.SongContent
 import com.augusto.cifras.domain.music.AccidentalPreference
 import com.augusto.cifras.importer.text.ChordSheetTextParser
+import com.augusto.cifras.presentation.chords.InstrumentSelector
 import com.augusto.cifras.presentation.components.ChordSheet
 import com.augusto.cifras.presentation.theme.color
 import com.augusto.cifras.settings.AppSettings
@@ -195,6 +196,19 @@ fun SettingsScreen(onBack: () -> Unit) {
 
                 Text("Prévia", style = MaterialTheme.typography.titleSmall)
                 PreviewBox(settings.sheetFontSize)
+
+                HorizontalDivider()
+                SettingGroup("Dicionário de acordes")
+                Option("Instrumento dos diagramas") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        InstrumentSelector(settings.chordInstrument, { scope.launch { repo.setChordInstrument(it) } })
+                        Text(
+                            "Vale para a faixa de acordes da cifra e para o modo palco.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
 
                 HorizontalDivider()
                 SettingGroup("Backup e restauração")
