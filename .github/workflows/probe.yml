@@ -1,0 +1,12 @@
+name: probe
+on: push
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          g() { echo "$1: $(curl -sL https://dl.google.com/android/maven2/$1/maven-metadata.xml | grep -oE '<version>[^<]*' | sed 's/<version>//' | grep -vE 'alpha|beta|rc|dev' | tail -3 | tr '\n' ' ')"; }
+          for p in com/android/tools/build/gradle androidx/compose/compose-bom androidx/room/room-runtime androidx/navigation/navigation-compose androidx/lifecycle/lifecycle-runtime-compose androidx/activity/activity-compose androidx/datastore/datastore-preferences androidx/core/core-ktx androidx/compose/material3/adaptive/adaptive androidx/compose/material3/material3-window-size-class androidx/sqlite/sqlite-bundled; do g $p; done
+          echo "ksp: $(curl -sL https://repo.maven.apache.org/maven2/com/google/devtools/ksp/symbol-processing-api/maven-metadata.xml | grep -oE '<version>[^<]*' | tail -6 | tr '\n' ' ')"
+          echo "kotlin compose plugin: $(curl -sL https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/plugin/compose/org.jetbrains.kotlin.plugin.compose.gradle.plugin/maven-metadata.xml | grep -oE '<release>[^<]*')"
+          ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools; java -version 2>&1 | head -1
