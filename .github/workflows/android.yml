@@ -56,6 +56,11 @@ jobs:
           path: cifras-*.apk
 
       - uses: actions/upload-artifact@v5
+        with:
+          name: room-schemas
+          path: app/schemas/
+
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: test-reports
