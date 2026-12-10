@@ -25,4 +25,6 @@ data class SongSummary(
     val originalKey: String?,
     val isFavorite: Boolean,
     val updatedAt: Long,
+    /** Título, artista e letra normalizados para pesquisa. */
+    val searchText: String = "",
 )

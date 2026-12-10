@@ -1,0 +1,18 @@
+package com.augusto.cifras.domain.repository
+
+import com.augusto.cifras.domain.model.Setlist
+import com.augusto.cifras.domain.model.SetlistEntry
+import kotlinx.coroutines.flow.Flow
+
+interface SetlistRepository {
+    fun observeSetlists(): Flow<List<Setlist>>
+    /** Nome do repertório, ou nulo se ele não existe mais. */
+    fun observeName(id: String): Flow<String?>
+    fun observeEntries(setlistId: String): Flow<List<SetlistEntry>>
+    suspend fun create(name: String): String
+    suspend fun rename(id: String, name: String)
+    suspend fun delete(id: String)
+    suspend fun addSongs(setlistId: String, songIds: List<String>)
+    suspend fun removeEntry(setlistId: String, entryId: Long)
+    suspend fun reorder(setlistId: String, orderedEntryIds: List<Long>)
+}

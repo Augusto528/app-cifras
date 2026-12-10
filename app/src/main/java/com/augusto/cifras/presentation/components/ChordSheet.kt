@@ -8,7 +8,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +25,8 @@ import com.augusto.cifras.domain.model.SongContent
 import com.augusto.cifras.domain.model.TabLine
 import com.augusto.cifras.importer.text.ChordSheetFormatter
 import com.augusto.cifras.presentation.theme.LocalSheetColors
+import com.augusto.cifras.presentation.theme.SheetColors
+import com.augusto.cifras.settings.ChordStyle
 
 /**
  * Desenha a cifra com fonte monoespaçada: cada acorde fica exatamente sobre a sílaba onde cai.
@@ -51,7 +56,7 @@ fun ChordSheet(
     Column(modifier) {
         content.sections.forEachIndexed { index, section ->
             if (index > 0) Spacer(Modifier.height((fontSize * 1.1f).dpFromSp()))
-            SectionBlock(section, base, chordStyle, labelStyle, colors.tab)
+            SectionBlock(section, base, chordStyle, labelStyle, colors)
         }
     }
 }
@@ -62,7 +67,7 @@ private fun SectionBlock(
     base: TextStyle,
     chordStyle: TextStyle,
     labelStyle: TextStyle,
-    tabColor: androidx.compose.ui.graphics.Color,
+    colors: SheetColors,
 ) {
     section.label?.let {
         Text(
@@ -73,12 +78,12 @@ private fun SectionBlock(
     }
     for (line in section.lines) {
         when (line) {
-            is TabLine -> Text(line.text, style = base.copy(color = tabColor), softWrap = false)
+            is TabLine -> Text(line.text, style = base.copy(color = colors.tab), softWrap = false)
             is CommentLine -> Text(line.text, style = base.copy(fontStyle = FontStyle.Italic), softWrap = false)
             is ChordLyricLine -> {
                 val rows = ChordSheetFormatter.formatLine(line)
                 if (line.hasChords) {
-                    Text(rows[0], style = chordStyle, softWrap = false)
+                    Text(chordRow(rows[0], colors), style = chordStyle, softWrap = false)
                     rows.getOrNull(1)?.let { Text(it, style = base, softWrap = false) }
                 } else {
                     // Linha vazia ocupa a altura de uma linha para manter o espaçamento.
@@ -95,3 +100,14 @@ private fun Float.dpFromSp() = with(androidx.compose.ui.platform.LocalDensity.cu
 @Composable
 private fun androidx.compose.ui.unit.TextUnit.dpFromSp() =
     with(androidx.compose.ui.platform.LocalDensity.current) { this@dpFromSp.toDp() }
+
+/** Linha de acordes; no estilo "marcado", cada acorde ganha um fundo colorido. */
+private fun chordRow(text: String, colors: SheetColors): AnnotatedString {
+    if (colors.chordStyle != ChordStyle.HIGHLIGHT) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        Regex("\\S+").findAll(text).forEach { m ->
+            addStyle(SpanStyle(background = colors.chordHighlight), m.range.first, m.range.last + 1)
+        }
+    }
+}

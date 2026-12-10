@@ -1,0 +1,57 @@
+package com.augusto.cifras.data.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "setlists")
+data class SetlistEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+)
+
+/** Uma música dentro de um repertório. A mesma música pode aparecer mais de uma vez. */
+@Entity(
+    tableName = "setlist_songs",
+    foreignKeys = [
+        ForeignKey(
+            entity = SetlistEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["setlist_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = SongEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["song_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("setlist_id"), Index("song_id")],
+)
+data class SetlistSongEntity(
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "entry_id") val entryId: Long = 0,
+    @ColumnInfo(name = "setlist_id") val setlistId: String,
+    @ColumnInfo(name = "song_id") val songId: String,
+    val position: Int,
+)
+
+data class SetlistSummaryRow(
+    val id: String,
+    val name: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "song_count") val songCount: Int,
+)
+
+data class SetlistEntryRow(
+    @ColumnInfo(name = "entry_id") val entryId: Long,
+    val position: Int,
+    @ColumnInfo(name = "song_id") val songId: String,
+    val title: String,
+    val artist: String,
+    @ColumnInfo(name = "original_key") val originalKey: String?,
+)

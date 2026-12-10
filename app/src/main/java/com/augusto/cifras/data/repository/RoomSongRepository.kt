@@ -5,6 +5,7 @@ import com.augusto.cifras.data.entity.SongEntity
 import com.augusto.cifras.data.entity.SongSummaryRow
 import com.augusto.cifras.domain.model.Song
 import com.augusto.cifras.domain.model.SongSummary
+import com.augusto.cifras.domain.music.SearchIndex
 import com.augusto.cifras.domain.repository.SongRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -25,6 +26,14 @@ class RoomSongRepository(private val dao: SongDao) : SongRepository {
     override suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
 
     override suspend fun setTransposeSteps(id: String, steps: Int) = dao.setTransposeSteps(id, steps)
+
+    /** Preenche o texto de pesquisa de músicas salvas antes de ele existir (versão 1 do banco). */
+    suspend fun backfillSearchText() {
+        for (entity in dao.songsWithoutSearchText()) {
+            val song = entity.toDomain()
+            dao.setSearchText(song.id, SearchIndex.build(song.title, song.artist, song.content))
+        }
+    }
 }
 
 internal fun SongEntity.toDomain() = Song(
@@ -55,6 +64,7 @@ internal fun Song.toEntity() = SongEntity(
     isFavorite = isFavorite,
     transposeSteps = transposeSteps,
     scrollSpeed = scrollSpeed,
+    searchText = SearchIndex.build(title, artist, content),
 )
 
 internal fun SongSummaryRow.toDomain() = SongSummary(
@@ -64,4 +74,5 @@ internal fun SongSummaryRow.toDomain() = SongSummary(
     originalKey = originalKey,
     isFavorite = isFavorite,
     updatedAt = updatedAt,
+    searchText = searchText,
 )

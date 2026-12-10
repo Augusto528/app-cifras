@@ -7,50 +7,80 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import com.augusto.cifras.settings.AppSettings
+import com.augusto.cifras.settings.ChordStyle
+import com.augusto.cifras.settings.PaletteColor
+import com.augusto.cifras.settings.ThemeMode
 
-private val Orange = Color(0xFFE8590C)
-private val OrangeLight = Color(0xFFFF8A4C)
-
-private val LightColors = lightColorScheme(
-    primary = Orange,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFDBCB),
-    onPrimaryContainer = Color(0xFF360F00),
-    secondary = Color(0xFF77574A),
-    background = Color(0xFFFFFBFF),
-    surface = Color(0xFFFFFBFF),
-)
-
-private val DarkColors = darkColorScheme(
-    primary = OrangeLight,
-    onPrimary = Color(0xFF581E00),
-    primaryContainer = Color(0xFF7C2E00),
-    onPrimaryContainer = Color(0xFFFFDBCB),
-    secondary = Color(0xFFE7BEAD),
-    background = Color(0xFF141212),
-    surface = Color(0xFF141212),
-)
-
-/** Cores específicas da cifra, separadas do esquema Material. */
+/** Cores e estilo específicos da cifra, separados do esquema Material. */
 @Immutable
-data class SheetColors(val chord: Color, val sectionLabel: Color, val tab: Color)
+data class SheetColors(
+    val chord: Color,
+    val chordHighlight: Color,
+    val chordStyle: ChordStyle,
+    val sectionLabel: Color,
+    val tab: Color,
+)
 
-private val LightSheetColors = SheetColors(chord = Orange, sectionLabel = Color(0xFF5F5E5E), tab = Color(0xFF3B3B3B))
-private val DarkSheetColors = SheetColors(chord = OrangeLight, sectionLabel = Color(0xFFBDBABA), tab = Color(0xFFDDDDDD))
+val LocalSheetColors = staticCompositionLocalOf {
+    SheetColors(Color(0xFFE8590C), Color(0x33E8590C), ChordStyle.COLOR, Color.Gray, Color.DarkGray)
+}
 
-val LocalSheetColors = staticCompositionLocalOf { LightSheetColors }
+fun PaletteColor.color(dark: Boolean): Color {
+    val base = Color(argb)
+    return if (dark) lerp(base, Color.White, 0.35f) else base
+}
 
 @Composable
 fun CifrasTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    settings: AppSettings = AppSettings(),
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalSheetColors provides if (darkTheme) DarkSheetColors else LightSheetColors) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
-            content = content,
+    val dark = when (settings.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val colorScheme = remember(dark, settings.accentColor) { buildScheme(settings.accentColor, dark) }
+    val sheetColors = remember(dark, settings.effectiveChordColor, settings.chordStyle) {
+        val chord = settings.effectiveChordColor.color(dark)
+        SheetColors(
+            chord = chord,
+            chordHighlight = chord.copy(alpha = if (dark) 0.28f else 0.16f),
+            chordStyle = settings.chordStyle,
+            sectionLabel = if (dark) Color(0xFFBDBABA) else Color(0xFF5F5E5E),
+            tab = if (dark) Color(0xFFDDDDDD) else Color(0xFF3B3B3B),
         )
     }
+    CompositionLocalProvider(LocalSheetColors provides sheetColors) {
+        MaterialTheme(colorScheme = colorScheme, content = content)
+    }
+}
+
+private fun buildScheme(accent: PaletteColor, dark: Boolean) = if (dark) {
+    val primary = accent.color(dark = true)
+    darkColorScheme(
+        primary = primary,
+        onPrimary = lerp(Color(accent.argb), Color.Black, 0.6f),
+        primaryContainer = lerp(Color(accent.argb), Color.Black, 0.45f),
+        onPrimaryContainer = lerp(Color(accent.argb), Color.White, 0.8f),
+        secondaryContainer = lerp(Color(accent.argb), Color(0xFF2A2828), 0.75f),
+        background = Color(0xFF141212),
+        surface = Color(0xFF141212),
+    )
+} else {
+    val primary = Color(accent.argb)
+    lightColorScheme(
+        primary = primary,
+        onPrimary = Color.White,
+        primaryContainer = lerp(primary, Color.White, 0.8f),
+        onPrimaryContainer = lerp(primary, Color.Black, 0.7f),
+        secondaryContainer = lerp(primary, Color.White, 0.88f),
+        background = Color(0xFFFFFBFF),
+        surface = Color(0xFFFFFBFF),
+    )
 }

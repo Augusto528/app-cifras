@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -53,18 +62,33 @@ import com.augusto.cifras.presentation.components.ChordSheet
 @Composable
 fun SongViewerScreen(
     songId: String,
+    setlistId: String?,
+    startIndex: Int,
     onBack: () -> Unit,
-    onEdit: () -> Unit,
+    onEdit: (String) -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SongViewerViewModel = viewModel(
-        key = "viewer-$songId",
+        key = "viewer-$songId-$setlistId-$startIndex",
         factory = viewModelFactory {
-            initializer { SongViewerViewModel(songId, container.songRepository, container.settingsRepository) }
+            initializer {
+                SongViewerViewModel(
+                    initialSongId = songId,
+                    setlistId = setlistId,
+                    startIndex = startIndex,
+                    songs = container.songRepository,
+                    setlists = container.setlistRepository,
+                    settingsRepository = container.settingsRepository,
+                )
+            }
         },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val allSetlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     val song = state.song
+    var addingToSetlist by remember { mutableStateOf(false) }
+    // Ao trocar de música no repertório, volta ao topo.
+    val verticalScroll = remember(song?.id) { ScrollState(0) }
 
     Scaffold(
         topBar = {
@@ -101,7 +125,10 @@ fun SongViewerScreen(
                                 tint = if (song.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        IconButton(onClick = onEdit) {
+                        IconButton(onClick = { addingToSetlist = true }) {
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
+                        }
+                        IconButton(onClick = { onEdit(song.id) }) {
                             Icon(Icons.Filled.Edit, contentDescription = "Editar cifra")
                         }
                     }
@@ -109,7 +136,10 @@ fun SongViewerScreen(
             )
         },
         bottomBar = {
-            if (song != null) {
+            if (song != null) Column {
+                state.setlist?.let { pos ->
+                    SetlistBar(pos, onPrevious = viewModel::previous, onNext = viewModel::next)
+                }
                 ViewerControls(
                     state = state,
                     onTranspose = viewModel::transposeBy,
@@ -131,7 +161,7 @@ fun SongViewerScreen(
                 else -> Column(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(verticalScroll)
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 24.dp, vertical = 16.dp)
                 ) {
@@ -150,6 +180,45 @@ fun SongViewerScreen(
                         )
                     }
                 }
+            }
+        }
+    }
+
+    if (addingToSetlist) {
+        AddToSetlistDialog(
+            setlists = allSetlists,
+            onDismiss = { addingToSetlist = false },
+            onPick = { id -> viewModel.addToSetlist(id); addingToSetlist = false },
+            onCreate = { name -> viewModel.createSetlistWith(name); addingToSetlist = false },
+        )
+    }
+}
+
+@Composable
+private fun SetlistBar(pos: SetlistPosition, onPrevious: () -> Unit, onNext: () -> Unit) {
+    Column {
+        HorizontalDivider()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onPrevious, enabled = pos.hasPrevious) {
+                Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = null)
+                Text("Anterior")
+            }
+            Text(
+                "${pos.name}  ·  ${pos.index + 1} de ${pos.total}",
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            TextButton(onClick = onNext, enabled = pos.hasNext) {
+                Text("Próxima")
+                Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = null)
             }
         }
     }

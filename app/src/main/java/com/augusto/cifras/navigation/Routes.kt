@@ -9,5 +9,22 @@ data object LibraryRoute
 @Serializable
 data class SongEditorRoute(val songId: String? = null)
 
+/**
+ * Visualização de uma música. Com [setlistId], a tela navega pelas músicas do repertório
+ * a partir da posição [startIndex].
+ */
 @Serializable
-data class SongViewerRoute(val songId: String)
+data class SongViewerRoute(
+    val songId: String,
+    val setlistId: String? = null,
+    val startIndex: Int = 0,
+)
+
+@Serializable
+data object SetlistsRoute
+
+@Serializable
+data class SetlistDetailRoute(val setlistId: String)
+
+@Serializable
+data object SettingsRoute

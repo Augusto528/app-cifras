@@ -143,6 +143,8 @@ class ChordSheetTextParserTest {
             "A2/C#  E/G#  Cº  Bm7(b5)  E7(9-)  Am(7M)  Dsus4/F#",
             "G  D/F#  Em7  C9  (2x)",
             "| Am  F  | C  G |",
+            // Acordes de "O Pato" que apareciam como letra.
+            "A7  D7(9)  D7(9-)  G7M  E7(9)  D7M/F#",
         ).forEach { assertTrue(it, ChordSheetTextParser.isChordLine(it)) }
     }
 }

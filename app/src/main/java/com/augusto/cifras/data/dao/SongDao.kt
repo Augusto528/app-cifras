@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 interface SongDao {
 
     @Query(
-        "SELECT id, title, artist, original_key, is_favorite, updated_at FROM songs " +
+        "SELECT id, title, artist, original_key, is_favorite, updated_at, search_text FROM songs " +
             "ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE"
     )
     fun observeSummaries(): Flow<List<SongSummaryRow>>
@@ -33,6 +33,12 @@ interface SongDao {
 
     @Query("UPDATE songs SET transpose_steps = :steps WHERE id = :id")
     suspend fun setTransposeSteps(id: String, steps: Int)
+
+    @Query("SELECT * FROM songs WHERE search_text = ''")
+    suspend fun songsWithoutSearchText(): List<SongEntity>
+
+    @Query("UPDATE songs SET search_text = :text WHERE id = :id")
+    suspend fun setSearchText(id: String, text: String)
 
     @Query("SELECT COUNT(*) FROM songs")
     suspend fun count(): Int

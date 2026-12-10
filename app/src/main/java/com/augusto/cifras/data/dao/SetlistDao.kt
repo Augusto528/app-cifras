@@ -1,0 +1,69 @@
+package com.augusto.cifras.data.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Transaction
+import com.augusto.cifras.data.entity.SetlistEntity
+import com.augusto.cifras.data.entity.SetlistEntryRow
+import com.augusto.cifras.data.entity.SetlistSongEntity
+import com.augusto.cifras.data.entity.SetlistSummaryRow
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface SetlistDao {
+
+    @Query(
+        "SELECT s.id, s.name, s.updated_at, COUNT(e.entry_id) AS song_count FROM setlists s " +
+            "LEFT JOIN setlist_songs e ON e.setlist_id = s.id " +
+            "GROUP BY s.id ORDER BY s.name COLLATE NOCASE"
+    )
+    fun observeSummaries(): Flow<List<SetlistSummaryRow>>
+
+    @Query("SELECT * FROM setlists WHERE id = :id")
+    fun observeById(id: String): Flow<SetlistEntity?>
+
+    @Query(
+        "SELECT e.entry_id, e.position, s.id AS song_id, s.title, s.artist, s.original_key " +
+            "FROM setlist_songs e JOIN songs s ON s.id = e.song_id " +
+            "WHERE e.setlist_id = :setlistId ORDER BY e.position, e.entry_id"
+    )
+    fun observeEntries(setlistId: String): Flow<List<SetlistEntryRow>>
+
+    @Insert
+    suspend fun insertSetlist(setlist: SetlistEntity)
+
+    @Query("UPDATE setlists SET name = :name, updated_at = :now WHERE id = :id")
+    suspend fun rename(id: String, name: String, now: Long)
+
+    @Query("UPDATE setlists SET updated_at = :now WHERE id = :id")
+    suspend fun touch(id: String, now: Long)
+
+    @Query("DELETE FROM setlists WHERE id = :id")
+    suspend fun deleteSetlist(id: String)
+
+    @Query("SELECT MAX(position) FROM setlist_songs WHERE setlist_id = :setlistId")
+    suspend fun maxPosition(setlistId: String): Int?
+
+    @Insert
+    suspend fun insertEntries(entries: List<SetlistSongEntity>)
+
+    @Query("DELETE FROM setlist_songs WHERE entry_id = :entryId")
+    suspend fun deleteEntry(entryId: Long)
+
+    @Query("UPDATE setlist_songs SET position = :position WHERE entry_id = :entryId")
+    suspend fun setPosition(entryId: Long, position: Int)
+
+    @Transaction
+    suspend fun addSongs(setlistId: String, songIds: List<String>, now: Long) {
+        val start = (maxPosition(setlistId) ?: -1) + 1
+        insertEntries(songIds.mapIndexed { i, songId -> SetlistSongEntity(setlistId = setlistId, songId = songId, position = start + i) })
+        touch(setlistId, now)
+    }
+
+    @Transaction
+    suspend fun reorder(setlistId: String, orderedEntryIds: List<Long>, now: Long) {
+        orderedEntryIds.forEachIndexed { index, entryId -> setPosition(entryId, index) }
+        touch(setlistId, now)
+    }
+}

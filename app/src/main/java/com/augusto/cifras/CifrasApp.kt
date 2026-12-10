@@ -3,9 +3,15 @@ package com.augusto.cifras
 import android.app.Application
 import android.content.Context
 import com.augusto.cifras.data.db.AppDatabase
+import com.augusto.cifras.data.repository.RoomSetlistRepository
 import com.augusto.cifras.data.repository.RoomSongRepository
+import com.augusto.cifras.domain.repository.SetlistRepository
 import com.augusto.cifras.domain.repository.SongRepository
 import com.augusto.cifras.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class CifrasApp : Application() {
     lateinit var container: AppContainer
@@ -14,16 +20,28 @@ class CifrasApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.applicationScope.launch { container.runMaintenance() }
     }
 }
 
 /** Injeção de dependências manual: um único lugar cria e compartilha as dependências. */
 class AppContainer(private val context: Context) {
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     private val database: AppDatabase by lazy { AppDatabase.build(context) }
 
-    val songRepository: SongRepository by lazy { RoomSongRepository(database.songDao()) }
+    private val roomSongRepository by lazy { RoomSongRepository(database.songDao()) }
+
+    val songRepository: SongRepository get() = roomSongRepository
+
+    val setlistRepository: SetlistRepository by lazy { RoomSetlistRepository(database.setlistDao()) }
 
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(context) }
+
+    /** Tarefas rápidas ao abrir o app, como completar dados de versões antigas. */
+    suspend fun runMaintenance() {
+        runCatching { roomSongRepository.backfillSearchText() }
+    }
 }
 
 val Context.appContainer: AppContainer

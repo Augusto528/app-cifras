@@ -55,10 +55,8 @@ jobs:
           name: cifras-apk
           path: cifras-*.apk
 
-      - uses: actions/upload-artifact@v5
-        with:
-          name: room-schemas
-          path: app/schemas/
+      - name: Mostrar esquema do banco
+        run: find app/schemas -name '*.json' -print -exec cat {} \;
 
       - uses: actions/upload-artifact@v5
         if: always()

@@ -2,16 +2,27 @@ package com.augusto.cifras.presentation.viewer
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.augusto.cifras.domain.model.ChordLyricLine
+import com.augusto.cifras.domain.model.Setlist
+import com.augusto.cifras.domain.model.SetlistEntry
 import com.augusto.cifras.domain.model.Song
 import com.augusto.cifras.domain.model.SongContent
 import com.augusto.cifras.domain.music.AccidentalPreference
+import com.augusto.cifras.domain.music.ChordParser
 import com.augusto.cifras.domain.music.Transposer
+import com.augusto.cifras.domain.repository.SetlistRepository
 import com.augusto.cifras.domain.repository.SongRepository
 import com.augusto.cifras.settings.AppSettings
 import com.augusto.cifras.settings.SettingsRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -24,18 +35,53 @@ data class SongViewerUiState(
     val transposeSteps: Int = 0,
     val displayedKey: String? = null,
     val settings: AppSettings = AppSettings(),
+    /** Preenchido quando a música é tocada dentro de um repertório. */
+    val setlist: SetlistPosition? = null,
 )
 
+data class SetlistPosition(val name: String, val index: Int, val total: Int) {
+    val hasPrevious: Boolean get() = index > 0
+    val hasNext: Boolean get() = index < total - 1
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class SongViewerViewModel(
-    private val songId: String,
+    initialSongId: String,
+    private val setlistId: String?,
+    startIndex: Int,
     private val songs: SongRepository,
+    private val setlists: SetlistRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
+    private val entries: Flow<List<SetlistEntry>> =
+        if (setlistId == null) flowOf(emptyList()) else setlists.observeEntries(setlistId)
+    private val setlistName: Flow<String?> =
+        if (setlistId == null) flowOf(null) else setlists.observeName(setlistId)
+
+    private val index = MutableStateFlow(startIndex)
+
+    /** Música atual: a da rota, ou a da posição atual no repertório. */
+    private val currentSongId: Flow<String> = combine(entries, index) { list, i ->
+        list.getOrNull(i)?.songId ?: initialSongId
+    }
+
+    private val position: Flow<SetlistPosition?> = combine(setlistName, entries, index) { name, list, i ->
+        if (setlistId == null || name == null || list.isEmpty()) null
+        else SetlistPosition(name, i.coerceIn(0, list.lastIndex), list.size)
+    }
+
+    val allSetlists: StateFlow<List<Setlist>> = setlists.observeSetlists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val uiState: StateFlow<SongViewerUiState> =
-        combine(songs.observeSong(songId), settingsRepository.settings) { song, settings ->
+        combine(
+            currentSongId.flatMapLatest { id -> songs.observeSong(id) },
+            settingsRepository.settings,
+            position,
+        ) { song, settings, pos ->
             if (song == null) {
-                SongViewerUiState(isLoading = false, notFound = true, settings = settings)
+                SongViewerUiState(isLoading = false, notFound = true, settings = settings, setlist = pos)
             } else {
                 val steps = Transposer.normalizeSteps(song.transposeSteps)
                 val flats = preferFlats(song, steps, settings.accidentalPreference)
@@ -47,9 +93,33 @@ class SongViewerViewModel(
                     displayedKey = Transposer.transposeKey(song.originalKey, steps, settings.accidentalPreference)
                         ?: song.originalKey,
                     settings = settings,
+                    setlist = pos,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongViewerUiState())
+
+    fun next() {
+        val pos = uiState.value.setlist ?: return
+        if (pos.hasNext) index.value = pos.index + 1
+    }
+
+    fun previous() {
+        val pos = uiState.value.setlist ?: return
+        if (pos.hasPrevious) index.value = pos.index - 1
+    }
+
+    fun addToSetlist(targetSetlistId: String) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { setlists.addSongs(targetSetlistId, listOf(song.id)) }
+    }
+
+    fun createSetlistWith(name: String) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch {
+            val id = setlists.create(name)
+            setlists.addSongs(id, listOf(song.id))
+        }
+    }
 
     /** Sem tom informado, usa a preferência ou o primeiro acorde da música para decidir a grafia. */
     private fun preferFlats(song: Song, steps: Int, pref: AccidentalPreference): Boolean {
@@ -60,9 +130,9 @@ class SongViewerViewModel(
     private fun firstChordAsKey(content: SongContent): String? =
         content.sections.asSequence()
             .flatMap { it.lines.asSequence() }
-            .filterIsInstance<com.augusto.cifras.domain.model.ChordLyricLine>()
+            .filterIsInstance<ChordLyricLine>()
             .flatMap { it.segments.asSequence() }
-            .mapNotNull { com.augusto.cifras.domain.music.ChordParser.parse(it.chord) }
+            .mapNotNull { ChordParser.parse(it.chord) }
             .firstOrNull()
             ?.let { it.root.toString() + if (it.isMinor) "m" else "" }
 
@@ -74,7 +144,8 @@ class SongViewerViewModel(
     fun resetTranspose() = setSteps(0)
 
     private fun setSteps(steps: Int) {
-        viewModelScope.launch { songs.setTransposeSteps(songId, steps) }
+        val id = uiState.value.song?.id ?: return
+        viewModelScope.launch { songs.setTransposeSteps(id, steps) }
     }
 
     fun changeFontSize(delta: Float) {

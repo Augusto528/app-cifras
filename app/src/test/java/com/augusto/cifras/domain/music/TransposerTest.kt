@@ -50,6 +50,8 @@ class TransposerTest {
         assertEquals("(2x)", t("(2x)", 2))
         assertEquals("B7(9)", t("A7(9)", 2))
         assertEquals("(B7(9))", t("(A7(9))", 2))
+        assertEquals("E7(9-)", t("D7(9-)", 2))
+        assertEquals("E7M/G#", t("D7M/F#", 2))
     }
 
     @Test

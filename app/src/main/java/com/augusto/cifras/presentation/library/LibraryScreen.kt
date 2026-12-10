@@ -21,6 +21,13 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +70,8 @@ fun LibraryScreen(
     onAddSong: () -> Unit,
     onOpenSong: (String) -> Unit,
     onEditSong: (String) -> Unit,
+    onOpenSetlists: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -72,7 +81,20 @@ fun LibraryScreen(
     var pendingDelete by remember { mutableStateOf<SongSummary?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Cifras") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Cifras") },
+                actions = {
+                    TextButton(onClick = onOpenSetlists) {
+                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
+                        Text("Repertórios", modifier = Modifier.padding(start = 6.dp))
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Configurações")
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = onAddSong,
@@ -87,15 +109,15 @@ fun LibraryScreen(
                 .fillMaxSize()
         ) {
             OutlinedTextField(
-                value = state.query,
+                value = state.filters.query,
                 onValueChange = viewModel::onQueryChange,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Pesquisar por título ou artista") },
+                placeholder = { Text("Pesquisar por título, artista ou trecho da letra") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 trailingIcon = {
-                    if (state.query.isNotEmpty()) {
+                    if (state.filters.query.isNotEmpty()) {
                         IconButton(onClick = { viewModel.onQueryChange("") }) {
                             Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa")
                         }
@@ -103,14 +125,22 @@ fun LibraryScreen(
                 },
                 singleLine = true,
             )
+            if (state.totalCount > 0) {
+                FilterBar(state, viewModel)
+            }
 
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
                 state.totalCount == 0 -> EmptyLibrary(onAddSong)
-                state.songs.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Nenhuma música encontrada para \"${state.query}\".")
+                state.songs.isEmpty() -> Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text("Nenhuma música encontrada com esses filtros.")
+                    TextButton(onClick = viewModel::clearFilters) { Text("Limpar filtros") }
                 }
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 320.dp),
@@ -124,6 +154,7 @@ fun LibraryScreen(
                             song = song,
                             onClick = { onOpenSong(song.id) },
                             onEdit = { onEditSong(song.id) },
+                            onToggleFavorite = { viewModel.toggleFavorite(song) },
                             onDelete = { pendingDelete = song },
                         )
                     }
@@ -149,7 +180,13 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun SongCard(song: SongSummary, onClick: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun SongCard(
+    song: SongSummary,
+    onClick: () -> Unit,
+    onEdit: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onDelete: () -> Unit,
+) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -172,14 +209,12 @@ private fun SongCard(song: SongSummary, onClick: () -> Unit, onEdit: () -> Unit,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (song.isFavorite) {
+            IconButton(onClick = onToggleFavorite) {
                 Icon(
-                    Icons.Filled.Star,
-                    contentDescription = "Favorita",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = if (song.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+                    tint = if (song.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 )
-                Spacer(Modifier.width(8.dp))
             }
             song.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
                 Surface(
@@ -231,5 +266,70 @@ private fun EmptyLibrary(onAddSong: () -> Unit) {
             modifier = Modifier.padding(top = 8.dp),
         )
         TextButton(onClick = onAddSong, modifier = Modifier.padding(top = 16.dp)) { Text("Adicionar música") }
+    }
+}
+
+@Composable
+private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
+    val f = state.filters
+    var artistMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            selected = f.favoritesOnly,
+            onClick = viewModel::toggleFavoritesOnly,
+            label = { Text("Favoritas") },
+            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+        Box {
+            FilterChip(
+                selected = f.artist != null,
+                onClick = { artistMenu = true },
+                label = { Text(f.artist ?: "Artista") },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            )
+            DropdownMenu(expanded = artistMenu, onDismissRequest = { artistMenu = false }) {
+                DropdownMenuItem(text = { Text("Todos os artistas") }, onClick = { viewModel.setArtist(null); artistMenu = false })
+                state.artists.forEach { artist ->
+                    DropdownMenuItem(text = { Text(artist) }, onClick = { viewModel.setArtist(artist); artistMenu = false })
+                }
+            }
+        }
+        Box {
+            FilterChip(
+                selected = false,
+                onClick = { sortMenu = true },
+                label = {
+                    Text(
+                        "Ordem: " + when (f.sort) {
+                            LibrarySort.TITLE -> "título"
+                            LibrarySort.ARTIST -> "artista"
+                            LibrarySort.RECENT -> "recentes"
+                        }
+                    )
+                },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            )
+            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                DropdownMenuItem(text = { Text("Título") }, onClick = { viewModel.setSort(LibrarySort.TITLE); sortMenu = false })
+                DropdownMenuItem(text = { Text("Artista") }, onClick = { viewModel.setSort(LibrarySort.ARTIST); sortMenu = false })
+                DropdownMenuItem(text = { Text("Editadas recentemente") }, onClick = { viewModel.setSort(LibrarySort.RECENT); sortMenu = false })
+            }
+        }
+        if (f.isActive) {
+            TextButton(onClick = viewModel::clearFilters) { Text("Limpar") }
+        }
+        Text(
+            "${state.songs.size} de ${state.totalCount}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

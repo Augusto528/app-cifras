@@ -1,0 +1,222 @@
+package com.augusto.cifras.presentation.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.augusto.cifras.appContainer
+import com.augusto.cifras.domain.model.SongContent
+import com.augusto.cifras.domain.music.AccidentalPreference
+import com.augusto.cifras.importer.text.ChordSheetTextParser
+import com.augusto.cifras.presentation.components.ChordSheet
+import com.augusto.cifras.presentation.theme.color
+import com.augusto.cifras.settings.AppSettings
+import com.augusto.cifras.settings.ChordStyle
+import com.augusto.cifras.settings.PaletteColor
+import com.augusto.cifras.settings.ThemeMode
+import kotlinx.coroutines.launch
+
+private val PREVIEW: SongContent = ChordSheetTextParser.parse(
+    "[Refrão]\nG          D/F#      Em7\nEssa é a prévia da cifra\nC9                D4   D\nCom acordes sobre a letra"
+).content
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(onBack: () -> Unit) {
+    val repo = LocalContext.current.appContainer.settingsRepository
+    val settings by repo.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val scope = rememberCoroutineScope()
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Configurações") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 900.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                SettingGroup("Aparência")
+                Option("Tema") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeMode.entries.forEach { mode ->
+                            FilterChip(
+                                selected = settings.themeMode == mode,
+                                onClick = { scope.launch { repo.setThemeMode(mode) } },
+                                label = {
+                                    Text(when (mode) {
+                                        ThemeMode.SYSTEM -> "Igual ao sistema"
+                                        ThemeMode.LIGHT -> "Claro"
+                                        ThemeMode.DARK -> "Escuro"
+                                    })
+                                },
+                            )
+                        }
+                    }
+                }
+                Option("Cor de destaque do app") {
+                    ColorPalette(selected = settings.accentColor, dark = dark) { c ->
+                        scope.launch { repo.setAccentColor(c) }
+                    }
+                }
+
+                HorizontalDivider()
+                SettingGroup("Cifra")
+                Option("Cor dos acordes") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = settings.chordColor == null,
+                            onClick = { scope.launch { repo.setChordColor(null) } },
+                            label = { Text("Mesma cor de destaque") },
+                        )
+                        ColorPalette(selected = settings.chordColor, dark = dark) { c ->
+                            scope.launch { repo.setChordColor(c) }
+                        }
+                    }
+                }
+                Option("Estilo dos acordes") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = settings.chordStyle == ChordStyle.COLOR,
+                            onClick = { scope.launch { repo.setChordStyle(ChordStyle.COLOR) } },
+                            label = { Text("Só colorido") },
+                        )
+                        FilterChip(
+                            selected = settings.chordStyle == ChordStyle.HIGHLIGHT,
+                            onClick = { scope.launch { repo.setChordStyle(ChordStyle.HIGHLIGHT) } },
+                            label = { Text("Com fundo marcado") },
+                        )
+                    }
+                }
+                Option("Tamanho da fonte da cifra: ${settings.sheetFontSize.toInt()}") {
+                    var pending by remember(settings.sheetFontSize) { mutableFloatStateOf(settings.sheetFontSize) }
+                    Slider(
+                        value = pending,
+                        onValueChange = { pending = it },
+                        onValueChangeFinished = { scope.launch { repo.setSheetFontSize(pending) } },
+                        valueRange = AppSettings.MIN_FONT_SIZE..AppSettings.MAX_FONT_SIZE,
+                        steps = ((AppSettings.MAX_FONT_SIZE - AppSettings.MIN_FONT_SIZE) / 2f).toInt() - 1,
+                    )
+                }
+                Option("Sustenidos ou bemóis na transposição") {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AccidentalPreference.entries.forEach { pref ->
+                            FilterChip(
+                                selected = settings.accidentalPreference == pref,
+                                onClick = { scope.launch { repo.setAccidentalPreference(pref) } },
+                                label = {
+                                    Text(when (pref) {
+                                        AccidentalPreference.AUTO -> "Automático pelo tom"
+                                        AccidentalPreference.SHARPS -> "Sempre sustenido (♯)"
+                                        AccidentalPreference.FLATS -> "Sempre bemol (♭)"
+                                    })
+                                },
+                            )
+                        }
+                    }
+                }
+
+                Text("Prévia", style = MaterialTheme.typography.titleSmall)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+                        .padding(16.dp)
+                ) {
+                    ChordSheet(PREVIEW, fontSize = settings.sheetFontSize)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingGroup(title: String) {
+    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+}
+
+@Composable
+private fun Option(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        content()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ColorPalette(selected: PaletteColor?, dark: Boolean, onSelect: (PaletteColor) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PaletteColor.entries.forEach { c ->
+            val isSelected = c == selected
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier
+                        .size(44.dp)
+                        .background(c.color(dark), CircleShape)
+                        .then(
+                            if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape)
+                            else Modifier
+                        )
+                        .clickable { onSelect(c) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
+                }
+                Text(c.label, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
