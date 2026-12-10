@@ -32,3 +32,7 @@ data object SettingsRoute
 /** Importação de cifra. [sharedText] vem do compartilhamento do Android (link ou texto). */
 @Serializable
 data class ImportRoute(val sharedText: String? = null)
+
+/** Navegador do app para buscar uma música no site e importá-la. */
+@Serializable
+data class WebImportRoute(val url: String)

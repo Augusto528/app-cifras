@@ -56,6 +56,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
 import com.augusto.cifras.importer.ImportDraft
+import com.augusto.cifras.importer.source.CifraClubSource
+import androidx.compose.material.icons.filled.Search
 import com.augusto.cifras.presentation.components.ChordSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +65,7 @@ import com.augusto.cifras.presentation.components.ChordSheet
 fun ImportScreen(
     sharedText: String?,
     onBack: () -> Unit,
+    onBrowse: (String) -> Unit,
     onSaved: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -103,7 +106,12 @@ fun ImportScreen(
         ) {
             val draft = state.draft
             if (draft == null) {
-                InputStep(state, viewModel, readClipboard = { readClipboard(context) }, openUrl = { openInBrowser(context, it) })
+                InputStep(
+                    state, viewModel,
+                    readClipboard = { readClipboard(context) },
+                    openUrl = { openInBrowser(context, it) },
+                    onBrowse = onBrowse,
+                )
             } else {
                 PreviewStep(state, draft, viewModel)
             }
@@ -138,8 +146,8 @@ private fun InputStep(
     viewModel: ImportViewModel,
     readClipboard: () -> String?,
     openUrl: (String) -> Unit,
+    onBrowse: (String) -> Unit,
 ) {
-    val context = LocalContext.current
     Column(
         Modifier
             .widthIn(max = 1000.dp)
@@ -159,6 +167,29 @@ private fun InputStep(
                 onClick = { viewModel.onModeChange(ImportMode.LINK) },
                 label = { Text("Link de um site") },
             )
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Row(
+                Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Buscar no Cifra Club", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Abre o site aqui dentro. Encontre a música e toque em \"Importar esta cifra\".",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Button(onClick = {
+                    val url = state.urlMatch?.takeIf { it.source == CifraClubSource }?.url ?: CIFRA_CLUB_HOME
+                    onBrowse(url)
+                }) {
+                    Icon(Icons.Filled.Search, contentDescription = null)
+                    Text("Buscar", modifier = Modifier.padding(start = 6.dp))
+                }
+            }
         }
 
         state.inputMessage?.let { msg ->
@@ -220,6 +251,12 @@ private fun InputStep(
                             )
                             match.source.manualSteps.forEachIndexed { i, step -> Text("${i + 1}. $step") }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
+                                if (match.source == CifraClubSource) {
+                                    Button(onClick = { onBrowse(match.url) }) {
+                                        Icon(Icons.Filled.Search, contentDescription = null)
+                                        Text("Abrir aqui no app", modifier = Modifier.padding(start = 6.dp))
+                                    }
+                                }
                                 OutlinedButton(onClick = {
                                     val uri = runCatching { java.net.URI(match.url) }.getOrNull()
                                     openUrl(uri?.let(match.source::browserUrl) ?: match.url)
@@ -227,7 +264,7 @@ private fun InputStep(
                                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
                                     Text("Abrir no navegador", modifier = Modifier.padding(start = 6.dp))
                                 }
-                                Button(onClick = { viewModel.pasteForLink(readClipboard()) }) {
+                                OutlinedButton(onClick = { viewModel.pasteForLink(readClipboard()) }) {
                                     Icon(Icons.Filled.ContentPaste, contentDescription = null)
                                     Text("Colar da área de transferência", modifier = Modifier.padding(start = 6.dp))
                                 }

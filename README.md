@@ -49,8 +49,10 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 ## Como usar
 
 - **Adicionar música:** "Nova música" para digitar, ou "Importar" para colar uma cifra copiada.
-- **Do Cifra Club:** no navegador, Compartilhar → Cifras; depois copie a cifra no site e cole no app.
-  O Cifra Club não oferece API oficial, então o app nunca baixa as páginas sozinho.
+- **Do Cifra Club:** Importar → Buscar no Cifra Club abre o site dentro do app; na música, toque em
+  "Importar esta cifra". O texto só é lido quando você toca no botão, como copiar e colar; o app não
+  baixa nada sozinho (o Cifra Club não oferece API oficial). Copiar e colar continua disponível.
+  A internet é usada só nesse navegador; o resto do app funciona offline.
 - **Tocar:** na cifra, ajuste tom, fonte e rolagem na barra de baixo; "Modo palco" deixa só a cifra
   em tela cheia, com a tela sempre ligada.
 - **Repertórios:** no topo da biblioteca; "Tocar em sequência" passa de uma música para a outra.

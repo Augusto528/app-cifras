@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Sem permissão de INTERNET: o app funciona 100% offline. -->
+    <!--
+        Internet só para o navegador de "Buscar no Cifra Club", aberto pelo usuário.
+        Biblioteca, cifras, repertórios e backup funcionam 100% offline.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Para achar o navegador padrão e abrir links nele (Android 11+). -->
     <queries>

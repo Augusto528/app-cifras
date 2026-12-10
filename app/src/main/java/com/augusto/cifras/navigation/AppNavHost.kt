@@ -8,6 +8,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import com.augusto.cifras.presentation.editor.SongEditorScreen
 import com.augusto.cifras.presentation.importflow.ImportScreen
+import com.augusto.cifras.presentation.importflow.WebImportScreen
 import com.augusto.cifras.presentation.library.LibraryScreen
 import com.augusto.cifras.presentation.setlists.SetlistDetailScreen
 import com.augusto.cifras.presentation.setlists.SetlistsScreen
@@ -87,9 +88,23 @@ fun AppNavHost(
             ImportScreen(
                 sharedText = route.sharedText,
                 onBack = { navController.popBackStack() },
+                onBrowse = { url -> navController.navigate(WebImportRoute(url)) },
                 onSaved = { id ->
                     navController.navigate(SongViewerRoute(id)) {
                         popUpTo<ImportRoute> { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable<WebImportRoute> { entry ->
+            val route = entry.toRoute<WebImportRoute>()
+            WebImportScreen(
+                startUrl = route.url,
+                onClose = { navController.popBackStack() },
+                onImported = { text ->
+                    // Abre a prévia com o texto da página, no lugar do navegador e da tela anterior.
+                    navController.navigate(ImportRoute(text)) {
+                        popUpTo<WebImportRoute> { inclusive = true }
                     }
                 },
             )
