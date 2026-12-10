@@ -56,6 +56,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
 import com.augusto.cifras.importer.ImportDraft
+import com.augusto.cifras.domain.music.capitalizeFirst
 import com.augusto.cifras.importer.source.CifraClubSource
 import androidx.compose.material.icons.filled.Search
 import com.augusto.cifras.presentation.components.ChordSheet
@@ -312,7 +313,8 @@ private fun DraftForm(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = draft.title,
-                onValueChange = { v -> viewModel.editDraft { copy(title = v) } },
+                onValueChange = { v -> viewModel.editDraft { copy(title = v.capitalizeFirst()) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 label = { Text("Título *") },
                 isError = state.titleError != null,
                 supportingText = state.titleError?.let { msg -> @Composable { Text(msg) } },
@@ -321,7 +323,8 @@ private fun DraftForm(
             )
             OutlinedTextField(
                 value = draft.artist,
-                onValueChange = { v -> viewModel.editDraft { copy(artist = v) } },
+                onValueChange = { v -> viewModel.editDraft { copy(artist = v.capitalizeFirst()) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 label = { Text("Artista") },
                 singleLine = true,
                 modifier = Modifier.weight(1f),
@@ -330,7 +333,8 @@ private fun DraftForm(
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = draft.key,
-                onValueChange = { v -> viewModel.editDraft { copy(key = v) } },
+                onValueChange = { v -> viewModel.editDraft { copy(key = v.capitalizeFirst()) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 label = { Text("Tom") },
                 isError = state.keyError != null,
                 supportingText = state.keyError?.let { msg -> @Composable { Text(msg) } },
@@ -347,7 +351,8 @@ private fun DraftForm(
             )
             OutlinedTextField(
                 value = draft.tuning,
-                onValueChange = { v -> viewModel.editDraft { copy(tuning = v) } },
+                onValueChange = { v -> viewModel.editDraft { copy(tuning = v.capitalizeFirst()) } },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 label = { Text("Afinação") },
                 placeholder = { Text("Padrão") },
                 singleLine = true,

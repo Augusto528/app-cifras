@@ -162,7 +162,7 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
                 isError = state.titleError != null,
                 supportingText = state.titleError?.let { msg -> @Composable { Text(msg) } },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
@@ -183,7 +183,7 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
                 isError = state.keyError != null,
                 supportingText = state.keyError?.let { msg -> @Composable { Text(msg) } },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false),
                 modifier = Modifier.weight(1f),
             )
             OutlinedTextField(
@@ -202,6 +202,7 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
                 label = { Text("Afinação") },
                 placeholder = { Text("Padrão") },
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.weight(1.4f),
             )
         }

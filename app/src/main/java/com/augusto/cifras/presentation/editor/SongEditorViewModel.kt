@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.domain.model.Song
 import com.augusto.cifras.domain.music.Note
+import com.augusto.cifras.domain.music.capitalizeFirst
 import com.augusto.cifras.domain.repository.SongRepository
 import com.augusto.cifras.importer.text.ChordSheetFormatter
 import com.augusto.cifras.importer.text.ChordSheetTextParser
@@ -71,11 +72,11 @@ class SongEditorViewModel(
         }
     }
 
-    fun onTitleChange(v: String) = edit { copy(title = v, titleError = null) }
-    fun onArtistChange(v: String) = edit { copy(artist = v) }
-    fun onKeyChange(v: String) = edit { copy(originalKey = v, keyError = null) }
+    fun onTitleChange(v: String) = edit { copy(title = v.capitalizeFirst(), titleError = null) }
+    fun onArtistChange(v: String) = edit { copy(artist = v.capitalizeFirst()) }
+    fun onKeyChange(v: String) = edit { copy(originalKey = v.capitalizeFirst(), keyError = null) }
     fun onCapoChange(v: String) = edit { copy(capo = v.filter(Char::isDigit).take(2), capoError = null) }
-    fun onTuningChange(v: String) = edit { copy(tuning = v) }
+    fun onTuningChange(v: String) = edit { copy(tuning = v.capitalizeFirst()) }
     fun onBodyChange(v: String) = edit { copy(body = v) }
 
     private inline fun edit(crossinline block: SongEditorUiState.() -> SongEditorUiState) {

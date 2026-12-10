@@ -71,7 +71,6 @@ import com.augusto.cifras.appContainer
 import com.augusto.cifras.domain.music.AccidentalPreference
 import com.augusto.cifras.presentation.components.ChordSheet
 import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
-import com.augusto.cifras.presentation.theme.LocalSheetColors
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -279,10 +278,11 @@ private fun StageMode(
         }
     }
 
+    // Surface garante a cor do texto certa em cada tema (preto no claro, branco no escuro).
+    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { if (controlsVisible) controlsVisible = false else touch() })
             }
@@ -298,6 +298,7 @@ private fun StageMode(
                         song.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
@@ -315,10 +316,10 @@ private fun StageMode(
                 Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End) {
                     state.displayedKey?.let { key ->
                         Text(
-                            "Tom: $key",
-                            style = MaterialTheme.typography.titleLarge,
+                            key,
+                            style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = LocalSheetColors.current.chord,
+                            color = MaterialTheme.colorScheme.onBackground,
                         )
                     }
                     if (song.capo > 0) {
@@ -371,6 +372,7 @@ private fun StageMode(
                 }
             }
         }
+    }
     }
 }
 

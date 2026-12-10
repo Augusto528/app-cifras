@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.augusto.cifras.domain.model.Setlist
+import com.augusto.cifras.domain.music.capitalizeFirst
 import com.augusto.cifras.domain.model.SongSummary
 import com.augusto.cifras.presentation.library.LibraryFilters
 import com.augusto.cifras.presentation.library.LibrarySearch
@@ -50,7 +51,7 @@ fun SetlistNameDialog(
         text = {
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { name = it.capitalizeFirst() },
                 label = { Text("Nome do repertório") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
