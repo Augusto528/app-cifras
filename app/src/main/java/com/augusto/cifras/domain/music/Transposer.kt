@@ -43,6 +43,11 @@ object Transposer {
         val match = Regex("^([(|*]*)(.*?)([)|*,]*)$").matchEntire(symbol) ?: return symbol
         val (prefix, core, suffix) = match.destructured
         if (core.isEmpty()) return symbol
+        // "(A7(9))": o parêntese final pode pertencer ao acorde.
+        if (suffix.startsWith(")") && ChordParser.parse("$core)") != null) {
+            val chord = ChordParser.parse("$core)")!!
+            return prefix + transposeChord(chord, steps, preferFlats).toString() + suffix.drop(1)
+        }
         val parts = core.split('-')
         val transposed = parts.map { part ->
             ChordParser.parse(part)?.let { transposeChord(it, steps, preferFlats).toString() } ?: return symbol

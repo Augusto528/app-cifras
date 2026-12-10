@@ -39,6 +39,11 @@ object ChordSheetTextParser {
             "bridge|pre[- ]?chorus|instrumental|riff|base|obs(?:ervação|ervacao)?)\\s*:?\\s*$",
         RegexOption.IGNORE_CASE,
     )
+    /** "Intro: G D Em C" ou "Solo - A E": rótulo seguido de acordes na mesma linha. */
+    private val INLINE_HEADER = Regex(
+        "^\\s*(intro(?:dução|ducao)?|solo|riff|final|interlúdio|interludio|instrumental|ponte|refrão|refrao|base|outro)\\s*[:\\-–]\\s*(.+)$",
+        RegexOption.IGNORE_CASE,
+    )
     private val KEY_LINE = Regex("^\\s*tom\\s*:\\s*([A-G][#b♯♭]?m?)\\b.*$", RegexOption.IGNORE_CASE)
     private val CAPO_LINE = Regex(
         "^\\s*capo(?:traste)?\\s*(?:na|no|:)?\\s*(\\d{1,2})\\s*(?:ª|a|º)?\\s*(?:casa|traste)?.*$",
@@ -56,7 +61,7 @@ object ChordSheetTextParser {
      * possíveis título e artista (útil na importação). No editor fica falso para não perder letra.
      */
     fun parse(text: String, detectHeader: Boolean = false): ParsedChordSheet {
-        val rawLines = text.replace("\r\n", "\n").replace('\r', '\n').replace("\t", "    ").split('\n')
+        val rawLines = normalizeText(text).split('\n')
 
         var key: String? = null
         var capo: Int? = null
@@ -108,6 +113,15 @@ object ChordSheetTextParser {
                 }
                 continue
             }
+            val inline = INLINE_HEADER.matchEntire(line)
+            if (inline != null && isChordLine(inline.groupValues[2])) {
+                bodyStarted = true
+                startSection(inline.groupValues[1])
+                val rest = inline.groupValues[2]
+                val padded = " ".repeat(line.length - rest.length) + rest
+                i = consumeLine(padded, rawLines, i, currentLines)
+                continue
+            }
             if (PLAIN_HEADER.matches(line)) {
                 bodyStarted = true
                 startSection(line.trim().trimEnd(':').trim())
@@ -140,6 +154,16 @@ object ChordSheetTextParser {
             headerLines = headerLines,
         )
     }
+
+    /**
+     * Texto copiado de sites e apps costuma trazer espaços "especiais" (sem quebra, finos etc.)
+     * e caracteres invisíveis. Eles são trocados por espaços comuns para não esconder acordes.
+     */
+    fun normalizeText(text: String): String = text
+        .replace("\r\n", "\n").replace('\r', '\n')
+        .replace("\t", "    ")
+        .replace(Regex("[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]"), " ")
+        .replace(Regex("[\u200B-\u200D\u2060\uFEFF]"), "")
 
     /** Interpreta a linha [index] (já em [line]) e, se for de acordes, também a letra seguinte. */
     private fun consumeLine(line: String, rawLines: List<String>, index: Int, out: MutableList<Line>): Int {
@@ -179,6 +203,8 @@ object ChordSheetTextParser {
         for (token in tokens) {
             val cleaned = stripDecorations(token)
             when {
+                // Primeiro o token inteiro: "A7(9)" e "Am(7M)" terminam com parênteses do próprio acorde.
+                ChordParser.isChord(token) -> chords++
                 cleaned.isNotEmpty() && ChordParser.isChord(cleaned) -> chords++
                 CHORD_LINE_EXTRAS.matches(token) -> Unit
                 bracketedChords(token) -> chords++

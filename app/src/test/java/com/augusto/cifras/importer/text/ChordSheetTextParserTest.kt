@@ -119,4 +119,30 @@ class ChordSheetTextParserTest {
         val content = ChordSheetTextParser.parse(sample).content
         assertEquals(content, SongContentJson.decode(SongContentJson.encode(content)))
     }
+
+    @Test
+    fun nonBreakingSpacesFromWebPages() {
+        val nbsp = "\u00A0"
+        val text = "G${nbsp}${nbsp}${nbsp}${nbsp}D/F#${nbsp}${nbsp}Em\nQuando eu olhei pro céu"
+        val line = ChordSheetTextParser.parse(text).content.sections.single().lines.single() as ChordLyricLine
+        assertEquals(listOf("G", "D/F#", "Em"), line.segments.mapNotNull { it.chord })
+    }
+
+    @Test
+    fun inlineHeaderWithChords() {
+        val section = ChordSheetTextParser.parse("Intro: G D Em C").content.sections.single()
+        assertEquals(SectionType.INTRO, section.type)
+        val line = section.lines.single() as ChordLyricLine
+        assertEquals(listOf("G", "D", "Em", "C"), line.segments.mapNotNull { it.chord })
+    }
+
+    @Test
+    fun commonBrazilianChordLines() {
+        listOf(
+            "D4  D  A9  E7/9  C7+  Bb7M(9)  F#m7(11)  G7/13",
+            "A2/C#  E/G#  Cº  Bm7(b5)  E7(9-)  Am(7M)  Dsus4/F#",
+            "G  D/F#  Em7  C9  (2x)",
+            "| Am  F  | C  G |",
+        ).forEach { assertTrue(it, ChordSheetTextParser.isChordLine(it)) }
+    }
 }

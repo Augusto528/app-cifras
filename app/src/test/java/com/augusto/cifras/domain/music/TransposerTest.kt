@@ -48,6 +48,8 @@ class TransposerTest {
         assertEquals("A/C#-D", t("G/B-C", 2))
         assertEquals("|", t("|", 2))
         assertEquals("(2x)", t("(2x)", 2))
+        assertEquals("B7(9)", t("A7(9)", 2))
+        assertEquals("(B7(9))", t("(A7(9))", 2))
     }
 
     @Test
