@@ -13,7 +13,7 @@ val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 android {
     namespace = "com.augusto.cifras"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.augusto.cifras"
