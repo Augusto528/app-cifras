@@ -37,6 +37,8 @@ data class SongViewerUiState(
     val settings: AppSettings = AppSettings(),
     /** Preenchido quando a música é tocada dentro de um repertório. */
     val setlist: SetlistPosition? = null,
+    /** Velocidade de rolagem desta música (ou a padrão), de 1 a 20. */
+    val scrollSpeed: Float = AppSettings.DEFAULT_SCROLL_SPEED,
 )
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
@@ -94,6 +96,7 @@ class SongViewerViewModel(
                         ?: song.originalKey,
                     settings = settings,
                     setlist = pos,
+                    scrollSpeed = song.scrollSpeed ?: settings.defaultScrollSpeed,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongViewerUiState())
@@ -146,6 +149,13 @@ class SongViewerViewModel(
     private fun setSteps(steps: Int) {
         val id = uiState.value.song?.id ?: return
         viewModelScope.launch { songs.setTransposeSteps(id, steps) }
+    }
+
+    fun changeScrollSpeed(delta: Float) {
+        val song = uiState.value.song ?: return
+        val speed = (uiState.value.scrollSpeed + delta)
+            .coerceIn(AppSettings.MIN_SCROLL_SPEED, AppSettings.MAX_SCROLL_SPEED)
+        viewModelScope.launch { songs.setScrollSpeed(song.id, speed) }
     }
 
     fun changeFontSize(delta: Float) {

@@ -27,6 +27,8 @@ class RoomSongRepository(private val dao: SongDao) : SongRepository {
 
     override suspend fun setTransposeSteps(id: String, steps: Int) = dao.setTransposeSteps(id, steps)
 
+    override suspend fun setScrollSpeed(id: String, speed: Float?) = dao.setScrollSpeed(id, speed)
+
     /** Preenche o texto de pesquisa de músicas salvas antes de ele existir (versão 1 do banco). */
     suspend fun backfillSearchText() {
         for (entity in dao.songsWithoutSearchText()) {

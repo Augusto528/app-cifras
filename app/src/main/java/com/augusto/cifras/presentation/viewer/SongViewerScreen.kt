@@ -1,6 +1,12 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,46 +14,53 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.NavigateBefore
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.TextDecrease
 import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.material.icons.automirrored.filled.NavigateBefore
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +70,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
 import com.augusto.cifras.domain.music.AccidentalPreference
 import com.augusto.cifras.presentation.components.ChordSheet
+import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -86,21 +101,47 @@ fun SongViewerScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val allSetlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     val song = state.song
+
     var addingToSetlist by remember { mutableStateOf(false) }
-    // Ao trocar de música no repertório, volta ao topo.
+    var stageMode by rememberSaveable { mutableStateOf(false) }
+    var scrolling by remember { mutableStateOf(false) }
+
+    // Ao trocar de música no repertório, volta ao topo e pausa a rolagem.
     val verticalScroll = remember(song?.id) { ScrollState(0) }
+    LaunchedEffect(song?.id) { scrolling = false }
+
+    AutoScrollEffect(
+        scrollState = verticalScroll,
+        running = scrolling && song != null,
+        speedLevel = state.scrollSpeed,
+        onReachedEnd = { scrolling = false },
+    )
+    KeepScreenOn(enabled = stageMode || scrolling)
+    ImmersiveMode(enabled = stageMode)
+    BackHandler(enabled = stageMode) { stageMode = false }
+
+    if (stageMode && song != null) {
+        StageMode(
+            state = state,
+            scrollState = verticalScroll,
+            scrolling = scrolling,
+            onToggleScroll = { scrolling = !scrolling },
+            onSpeed = viewModel::changeScrollSpeed,
+            onFontSize = viewModel::changeFontSize,
+            onTranspose = viewModel::transposeBy,
+            onPrevious = viewModel::previous,
+            onNext = viewModel::next,
+            onExit = { stageMode = false },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text(
-                            song?.title.orEmpty(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.SemiBold,
-                        )
+                        Text(song?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                         if (!song?.artist.isNullOrBlank()) {
                             Text(
                                 song!!.artist,
@@ -112,12 +153,14 @@ fun SongViewerScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
-                    }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
                 actions = {
                     if (song != null) {
+                        TextButton(onClick = { stageMode = true }) {
+                            Icon(Icons.Filled.Fullscreen, contentDescription = null)
+                            Text("Modo palco", modifier = Modifier.padding(start = 4.dp))
+                        }
                         IconButton(onClick = viewModel::toggleFavorite) {
                             Icon(
                                 if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
@@ -128,7 +171,7 @@ fun SongViewerScreen(
                         IconButton(onClick = { addingToSetlist = true }) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
                         }
-                        IconButton(onClick = { onEdit(song.id) }) {
+                        IconButton(onClick = { scrolling = false; onEdit(song.id) }) {
                             Icon(Icons.Filled.Edit, contentDescription = "Editar cifra")
                         }
                     }
@@ -142,6 +185,9 @@ fun SongViewerScreen(
                 }
                 ViewerControls(
                     state = state,
+                    scrolling = scrolling,
+                    onToggleScroll = { scrolling = !scrolling },
+                    onSpeed = viewModel::changeScrollSpeed,
                     onTranspose = viewModel::transposeBy,
                     onResetTranspose = viewModel::resetTranspose,
                     onFontSize = viewModel::changeFontSize,
@@ -150,36 +196,11 @@ fun SongViewerScreen(
             }
         },
     ) { padding ->
-        Box(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
+        Box(Modifier.padding(padding).fillMaxSize()) {
             when {
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.notFound || song == null -> Text("Esta música não existe mais.", Modifier.align(Alignment.Center))
-                else -> Column(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(verticalScroll)
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                ) {
-                    SongInfo(state)
-                    if (song.content.isEmpty) {
-                        Text(
-                            "Esta música ainda não tem cifra. Toque no lápis para escrever.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 16.dp),
-                        )
-                    } else {
-                        ChordSheet(
-                            content = state.content,
-                            fontSize = state.settings.sheetFontSize,
-                            modifier = Modifier.padding(top = 16.dp, bottom = 48.dp),
-                        )
-                    }
-                }
+                else -> SheetArea(state, verticalScroll, Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
             }
         }
     }
@@ -194,14 +215,161 @@ fun SongViewerScreen(
     }
 }
 
+/** Área rolável com as informações e a cifra. */
+@Composable
+private fun SheetArea(state: SongViewerUiState, scrollState: ScrollState, contentPadding: Modifier) {
+    val song = state.song ?: return
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .horizontalScroll(rememberScrollState())
+            .then(contentPadding)
+    ) {
+        SongInfo(state)
+        if (song.content.isEmpty) {
+            Text(
+                "Esta música ainda não tem cifra. Toque no lápis para escrever.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        } else {
+            ChordSheet(
+                content = state.content,
+                fontSize = state.settings.sheetFontSize,
+                // Espaço no fim para a última linha poder subir até o meio da tela.
+                modifier = Modifier.padding(top = 16.dp, bottom = 320.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Modo palco: tela cheia só com a cifra. Um toque mostra ou esconde os controles, que
+ * somem sozinhos depois de alguns segundos enquanto a rolagem está ligada.
+ */
+@Composable
+private fun StageMode(
+    state: SongViewerUiState,
+    scrollState: ScrollState,
+    scrolling: Boolean,
+    onToggleScroll: () -> Unit,
+    onSpeed: (Float) -> Unit,
+    onFontSize: (Float) -> Unit,
+    onTranspose: (Int) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val song = state.song ?: return
+    var controlsVisible by remember { mutableStateOf(true) }
+    var lastInteraction by remember { mutableStateOf(0L) }
+    fun touch() { controlsVisible = true; lastInteraction = System.nanoTime() }
+
+    LaunchedEffect(controlsVisible, scrolling, lastInteraction) {
+        if (controlsVisible && scrolling) {
+            delay(4_000)
+            controlsVisible = false
+        }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { if (controlsVisible) controlsVisible = false else touch() })
+            }
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Text(
+                listOfNotNull(song.title, song.artist.takeIf { it.isNotBlank() }).joinToString("  ·  "),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 40.dp, end = 40.dp, top = 20.dp),
+            )
+            SheetArea(state, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp))
+        }
+
+        AnimatedVisibility(
+            visible = controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp),
+        ) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onExit) { Icon(Icons.Filled.FullscreenExit, contentDescription = "Sair do modo palco") }
+                    state.setlist?.let { pos ->
+                        IconButton(onClick = { touch(); onPrevious() }, enabled = pos.hasPrevious) {
+                            Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Música anterior")
+                        }
+                        Text("${pos.index + 1}/${pos.total}", style = MaterialTheme.typography.labelLarge)
+                        IconButton(onClick = { touch(); onNext() }, enabled = pos.hasNext) {
+                            Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Próxima música")
+                        }
+                    }
+                    StageDivider()
+                    ScrollControls(state.scrollSpeed, scrolling, onToggle = { touch(); onToggleScroll() }, onSpeed = { touch(); onSpeed(it) })
+                    StageDivider()
+                    IconButton(onClick = { touch(); onTranspose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = "Diminuir meio tom") }
+                    Text(state.displayedKey ?: "Tom", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { touch(); onTranspose(1) }) { Icon(Icons.Filled.Add, contentDescription = "Aumentar meio tom") }
+                    StageDivider()
+                    IconButton(onClick = { touch(); onFontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte") }
+                    IconButton(onClick = { touch(); onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StageDivider() = ControlDivider(8.dp)
+
+/** Separador vertical de altura fixa entre grupos de controles. */
+@Composable
+private fun ControlDivider(horizontal: androidx.compose.ui.unit.Dp = 12.dp) {
+    Box(
+        Modifier
+            .padding(horizontal = horizontal)
+            .width(1.dp)
+            .height(28.dp)
+            .background(MaterialTheme.colorScheme.outlineVariant)
+    )
+}
+
+/** Iniciar ou pausar a rolagem e ajustar a velocidade. */
+@Composable
+private fun ScrollControls(speed: Float, scrolling: Boolean, onToggle: () -> Unit, onSpeed: (Float) -> Unit) {
+    IconButton(onClick = { onSpeed(-1f) }) { Icon(Icons.Filled.Remove, contentDescription = "Rolagem mais lenta") }
+    FilledIconButton(onClick = onToggle) {
+        Icon(
+            if (scrolling) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+            contentDescription = if (scrolling) "Pausar rolagem" else "Iniciar rolagem",
+        )
+    }
+    IconButton(onClick = { onSpeed(1f) }) { Icon(Icons.Filled.Add, contentDescription = "Rolagem mais rápida") }
+    Text("Vel. ${speed.toInt()}", style = MaterialTheme.typography.labelLarge)
+}
+
 @Composable
 private fun SetlistBar(pos: SetlistPosition, onPrevious: () -> Unit, onNext: () -> Unit) {
     Column {
         HorizontalDivider()
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onPrevious, enabled = pos.hasPrevious) {
@@ -247,6 +415,9 @@ private fun SongInfo(state: SongViewerUiState) {
 @Composable
 private fun ViewerControls(
     state: SongViewerUiState,
+    scrolling: Boolean,
+    onToggleScroll: () -> Unit,
+    onSpeed: (Float) -> Unit,
     onTranspose: (Int) -> Unit,
     onResetTranspose: () -> Unit,
     onFontSize: (Float) -> Unit,
@@ -254,63 +425,55 @@ private fun ViewerControls(
 ) {
     Column {
         HorizontalDivider()
-        BottomAppBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
         ) {
-            Row(
-                Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text("Tom", style = MaterialTheme.typography.labelLarge)
-                IconButton(onClick = { onTranspose(-1) }) {
-                    Icon(Icons.Filled.Remove, contentDescription = "Diminuir meio tom")
-                }
-                TextButton(onClick = onResetTranspose, enabled = state.transposeSteps != 0) {
-                    val steps = state.transposeSteps
-                    Text(
-                        (state.displayedKey ?: "") + when {
-                            steps > 0 -> "  (+$steps)"
-                            steps < 0 -> "  ($steps)"
-                            else -> if (state.displayedKey == null) "Original" else ""
-                        },
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                IconButton(onClick = { onTranspose(1) }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Aumentar meio tom")
-                }
+            Text("Rolagem", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 4.dp))
+            ScrollControls(state.scrollSpeed, scrolling, onToggleScroll, onSpeed)
 
-                VerticalDivider(Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
+            ControlDivider()
 
-                AssistChip(
-                    onClick = onCycleAccidentals,
-                    label = {
-                        Text(
-                            when (state.settings.accidentalPreference) {
-                                AccidentalPreference.AUTO -> "♯/♭ automático"
-                                AccidentalPreference.SHARPS -> "Sustenidos ♯"
-                                AccidentalPreference.FLATS -> "Bemóis ♭"
-                            }
-                        )
-                    },
-                )
-
-                VerticalDivider(Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
-
-                IconButton(onClick = { onFontSize(-2f) }) {
-                    Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte")
-                }
+            Text("Tom", style = MaterialTheme.typography.labelLarge)
+            IconButton(onClick = { onTranspose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = "Diminuir meio tom") }
+            TextButton(onClick = onResetTranspose, enabled = state.transposeSteps != 0) {
+                val steps = state.transposeSteps
                 Text(
-                    "${state.settings.sheetFontSize.toInt()}",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.width(28.dp),
+                    (state.displayedKey ?: "") + when {
+                        steps > 0 -> "  (+$steps)"
+                        steps < 0 -> "  ($steps)"
+                        else -> if (state.displayedKey == null) "Original" else ""
+                    },
+                    fontWeight = FontWeight.Bold,
                 )
-                IconButton(onClick = { onFontSize(2f) }) {
-                    Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte")
-                }
             }
+            IconButton(onClick = { onTranspose(1) }) { Icon(Icons.Filled.Add, contentDescription = "Aumentar meio tom") }
+
+            ControlDivider()
+
+            AssistChip(
+                onClick = onCycleAccidentals,
+                label = {
+                    Text(
+                        when (state.settings.accidentalPreference) {
+                            AccidentalPreference.AUTO -> "♯/♭ automático"
+                            AccidentalPreference.SHARPS -> "Sustenidos ♯"
+                            AccidentalPreference.FLATS -> "Bemóis ♭"
+                        }
+                    )
+                },
+            )
+
+            ControlDivider()
+
+            IconButton(onClick = { onFontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte") }
+            Text("${state.settings.sheetFontSize.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(28.dp))
+            IconButton(onClick = { onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
         }
     }
 }

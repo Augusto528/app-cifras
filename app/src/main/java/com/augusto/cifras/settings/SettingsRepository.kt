@@ -36,6 +36,8 @@ data class AppSettings(
     /** Nulo: acordes usam a cor de destaque do app. */
     val chordColor: PaletteColor? = null,
     val chordStyle: ChordStyle = ChordStyle.COLOR,
+    /** Velocidade padrão da rolagem automática, de 1 (lenta) a 20 (rápida). */
+    val defaultScrollSpeed: Float = DEFAULT_SCROLL_SPEED,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
@@ -43,6 +45,9 @@ data class AppSettings(
         const val DEFAULT_FONT_SIZE = 18f
         const val MIN_FONT_SIZE = 12f
         const val MAX_FONT_SIZE = 40f
+        const val DEFAULT_SCROLL_SPEED = 5f
+        const val MIN_SCROLL_SPEED = 1f
+        const val MAX_SCROLL_SPEED = 20f
     }
 }
 
@@ -57,6 +62,7 @@ class SettingsRepository(private val context: Context) {
         val ACCENT = stringPreferencesKey("accent_color")
         val CHORD_COLOR = stringPreferencesKey("chord_color")
         val CHORD_STYLE = stringPreferencesKey("chord_style")
+        val SCROLL_SPEED = floatPreferencesKey("default_scroll_speed")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -67,12 +73,19 @@ class SettingsRepository(private val context: Context) {
             accentColor = enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE,
             chordColor = enumOrNull<PaletteColor>(prefs[Keys.CHORD_COLOR]),
             chordStyle = enumOrNull<ChordStyle>(prefs[Keys.CHORD_STYLE]) ?: ChordStyle.COLOR,
+            defaultScrollSpeed = prefs[Keys.SCROLL_SPEED] ?: AppSettings.DEFAULT_SCROLL_SPEED,
         )
     }
 
     suspend fun setSheetFontSize(size: Float) {
         context.dataStore.edit {
             it[Keys.FONT_SIZE] = size.coerceIn(AppSettings.MIN_FONT_SIZE, AppSettings.MAX_FONT_SIZE)
+        }
+    }
+
+    suspend fun setDefaultScrollSpeed(speed: Float) {
+        context.dataStore.edit {
+            it[Keys.SCROLL_SPEED] = speed.coerceIn(AppSettings.MIN_SCROLL_SPEED, AppSettings.MAX_SCROLL_SPEED)
         }
     }
 

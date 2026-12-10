@@ -148,6 +148,21 @@ fun SettingsScreen(onBack: () -> Unit) {
                         steps = ((AppSettings.MAX_FONT_SIZE - AppSettings.MIN_FONT_SIZE) / 2f).toInt() - 1,
                     )
                 }
+                Option("Velocidade padrão da rolagem: ${settings.defaultScrollSpeed.toInt()}") {
+                    var pendingSpeed by remember(settings.defaultScrollSpeed) { mutableFloatStateOf(settings.defaultScrollSpeed) }
+                    Slider(
+                        value = pendingSpeed,
+                        onValueChange = { pendingSpeed = it },
+                        onValueChangeFinished = { scope.launch { repo.setDefaultScrollSpeed(pendingSpeed) } },
+                        valueRange = AppSettings.MIN_SCROLL_SPEED..AppSettings.MAX_SCROLL_SPEED,
+                        steps = (AppSettings.MAX_SCROLL_SPEED - AppSettings.MIN_SCROLL_SPEED).toInt() - 1,
+                    )
+                    Text(
+                        "Cada música guarda a própria velocidade quando você a ajusta na cifra.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Option("Sustenidos ou bemóis na transposição") {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AccidentalPreference.entries.forEach { pref ->

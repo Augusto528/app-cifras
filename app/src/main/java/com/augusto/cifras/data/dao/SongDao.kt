@@ -40,6 +40,9 @@ interface SongDao {
     @Query("UPDATE songs SET search_text = :text WHERE id = :id")
     suspend fun setSearchText(id: String, text: String)
 
+    @Query("UPDATE songs SET scroll_speed = :speed WHERE id = :id")
+    suspend fun setScrollSpeed(id: String, speed: Float?)
+
     @Query("SELECT COUNT(*) FROM songs")
     suspend fun count(): Int
 }
