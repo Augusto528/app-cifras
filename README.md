@@ -61,7 +61,11 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
   botão "Acordes" da biblioteca, que também consulta qualquer acorde. O modo palco segue essa escolha.
   Os desenhos são gerados no próprio app, sem tabela baixada.
 - **Fonte da cifra:** Configurações → Cifra. Licenças das fontes em [docs/fontes.md](docs/fontes.md).
-- **Backup:** Configurações → Backup e restauração. Formato em [docs/backup-format.md](docs/backup-format.md).
+- **Partituras:** na tela inicial, toque em "Partituras" (ao lado de "Cifras") e importe PDFs pelo
+  botão "+". Elas abrem num leitor próprio, podem ser anotadas com a S Pen e entram nos repertórios
+  junto com as cifras.
+- **Backup:** Configurações → Backup e restauração. O arquivo é um .zip com as músicas, os
+  repertórios e os PDFs das partituras. Formato em [docs/backup-format.md](docs/backup-format.md).
 
 ## Testes
 

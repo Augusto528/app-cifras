@@ -1,7 +1,13 @@
 # Formato do arquivo de backup
 
-O backup é um arquivo JSON (UTF-8) criado em **Configurações → Backup e restauração → Fazer backup**.
-Ele contém todas as músicas, com a cifra estruturada, e todos os repertórios.
+O backup é um arquivo **.zip** criado em **Configurações → Backup e restauração → Fazer backup**.
+Dentro dele ficam:
+
+- `backup.json`: todas as músicas (com a cifra estruturada), os repertórios e os dados das
+  partituras, no formato descrito abaixo (JSON, UTF-8);
+- `scores/<id>.pdf`: o PDF de cada partitura.
+
+Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurados.
 
 ## Estrutura
 
@@ -12,7 +18,8 @@ Ele contém todas as músicas, com a cifra estruturada, e todos os repertórios.
   "exportedAt": 1765411200000,
   "appVersion": "0.1.10",
   "songs": [ ... ],
-  "setlists": [ ... ]
+  "setlists": [ ... ],
+  "scores": [ ... ]
 }
 ```
 
@@ -24,6 +31,7 @@ Ele contém todas as músicas, com a cifra estruturada, e todos os repertórios.
 | `appVersion` | texto ou nulo | Versão do app que gerou o arquivo. |
 | `songs` | lista | Músicas (ver abaixo). |
 | `setlists` | lista | Repertórios (ver abaixo). |
+| `scores` | lista | Partituras em PDF (ver abaixo). Ausente em backups antigos. |
 
 ### Música (`songs[]`)
 
@@ -40,6 +48,11 @@ Ele contém todas as músicas, com a cifra estruturada, e todos os repertórios.
 | `isFavorite` | booleano | Se está nos favoritos. |
 | `transposeSteps` | número | Transposição escolhida, em semitons (-6 a +6). |
 | `scrollSpeed` | número ou nulo | Velocidade de rolagem da música (1 a 20); nulo usa o padrão. |
+| `notes` | texto | Anotações de texto da música. |
+| `ink` | objeto | Anotações à mão (S Pen), por número de colunas (ver "Anotações à mão"). |
+| `bpm` | número ou nulo | Andamento, para o metrônomo. |
+| `durationSeconds` | número ou nulo | Duração da música, para a rolagem automática. |
+| `playCapo` | número ou nulo | Capotraste que você usa ao tocar (nulo = o da cifra). |
 
 ### Cifra estruturada (`content`)
 
@@ -76,7 +89,29 @@ Ele contém todas as músicas, com a cifra estruturada, e todos os repertórios.
 | `id` | texto | Identificador único. |
 | `name` | texto | Nome do repertório. |
 | `createdAt`, `updatedAt` | número | Datas em milissegundos. |
-| `songIds` | lista de texto | Músicas na ordem do repertório (ids de `songs`). |
+| `songIds` | lista de texto | Só as músicas, na ordem do repertório (ids de `songs`). Mantido para versões antigas do app. |
+| `items` | lista de texto | Todos os itens na ordem: `song:<id>` (cifra) ou `score:<id>` (partitura). Quando vazio, vale `songIds`. |
+
+### Partitura (`scores[]`)
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | texto | Identificador único (UUID). O PDF fica em `scores/<id>.pdf` dentro do .zip. |
+| `title` | texto | Título. |
+| `artist` | texto | Compositor ou artista (pode ser vazio). |
+| `pageCount` | número | Número de páginas do PDF. |
+| `createdAt`, `updatedAt` | número | Datas em milissegundos. |
+| `ink` | objeto | Anotações à mão por página: a chave é o número da página a partir de 0. As coordenadas ficam em 1/40 da largura da página. O PDF em si não é alterado. |
+
+### Anotações à mão (`ink`)
+
+```json
+{ "layouts": { "1": [ { "color": 4291767087, "width": 0.12, "points": [1.0, 2.0, 3.5, 2.2], "highlighter": false } ] } }
+```
+
+Cada traço tem a cor (ARGB), a espessura e os pontos `x, y` intercalados. Nas músicas, a chave
+de `layouts` é o número de colunas e a unidade é o tamanho da fonte; nas partituras, a chave é a
+página.
 
 ## Restauração e duplicatas
 

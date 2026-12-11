@@ -206,7 +206,7 @@ fun SongViewerScreen(
             direction < 0 && atStart ->
                 if (pos?.hasPrevious == true) turnSong(-1) else pageToast(context, "Início da música")
             else -> scope.launch {
-                val page = verticalScroll.viewportSize.takeIf { it > 0 } ?: fallbackPagePx
+                val page = verticalScroll.viewportSize.takeIf { it > 0 }?.toFloat() ?: fallbackPagePx
                 verticalScroll.animateScrollBy(direction * page * 0.85f)
             }
         }
