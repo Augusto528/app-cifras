@@ -30,6 +30,9 @@ data class LibraryUiState(
     val artists: List<String> = emptyList(),
     val totalCount: Int = 0,
     val recent: List<SongSummary> = emptyList(),
+    val mostPlayed: List<SongSummary> = emptyList(),
+    /** Número de versões das músicas que têm mais de uma (chave = id da principal). */
+    val versionCounts: Map<String, Int> = emptyMap(),
     /** Pasta aberta; nula = início da biblioteca. */
     val folderId: String? = null,
     /** Caminho do início até a pasta aberta. */
@@ -96,6 +99,8 @@ class LibraryViewModel(
                     .sortedBy { TextNormalizer.normalize(it) },
                 totalCount = src.songs.size,
                 recent = LibrarySearch.recent(src.songs),
+                mostPlayed = LibrarySearch.mostPlayed(src.songs),
+                versionCounts = LibrarySearch.versionCounts(src.songs),
                 folderId = folderId,
                 path = tree.path(folderId),
                 subfolders = tree.children(folderId).map { folder ->

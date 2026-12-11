@@ -29,7 +29,17 @@ data class Song(
      */
     val playCapo: Int? = null,
     val lastOpenedAt: Long? = null,
+    /** Link para ouvir (YouTube etc.); o botão "Ouvir" só aparece com ele e com internet. */
+    val listenUrl: String? = null,
+    val playCount: Int = 0,
+    val lastPlayedAt: Long? = null,
+    /** Id da versão principal quando esta é outra versão da mesma música; nulo na principal. */
+    val versionGroup: String? = null,
+    /** Nome curto da versão ("Acústica", "Meu arranjo"). */
+    val versionName: String? = null,
 ) {
+    /** Grupo de versões a que a música pertence (o id da principal). */
+    val versionRoot: String get() = versionGroup ?: id
     val effectivePlayCapo: Int get() = playCapo ?: capo
 }
 
@@ -44,4 +54,13 @@ data class SongSummary(
     /** Título, artista e letra normalizados para pesquisa. */
     val searchText: String = "",
     val lastOpenedAt: Long? = null,
-)
+    val playCount: Int = 0,
+    val lastPlayedAt: Long? = null,
+    /** Id da versão principal quando esta é outra versão; nulo na principal. */
+    val versionGroup: String? = null,
+    val versionName: String? = null,
+    val listenUrl: String? = null,
+) {
+    val versionRoot: String get() = versionGroup ?: id
+    val isMainVersion: Boolean get() = versionGroup == null
+}

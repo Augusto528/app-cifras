@@ -20,6 +20,8 @@ data class SongViewerRoute(
     val startIndex: Int = 0,
     /** Partitura em PDF, no lugar de [songId]. */
     val scoreId: String? = null,
+    /** Toca a pasta inteira em sequência. */
+    val folderId: String? = null,
 )
 
 /** Lista de repertórios. [create] abre direto a criação de um repertório novo. */

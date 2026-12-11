@@ -49,6 +49,12 @@ data class BackupSong(
     val folderIds: List<String> = emptyList(),
     /** Formato da versão 26, quando cada música ficava numa pasta só. */
     val folderId: String? = null,
+    val listenUrl: String? = null,
+    val playCount: Int = 0,
+    val lastPlayedAt: Long? = null,
+    /** Id da versão principal (outra [BackupSong]) quando esta é uma versão dela. */
+    val versionGroup: String? = null,
+    val versionName: String? = null,
 ) {
     val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
 }
@@ -62,7 +68,8 @@ data class BackupSetlist(
     /** Músicas na ordem do repertório (ids de [BackupSong]). */
     val songIds: List<String> = emptyList(),
     /**
-     * Itens na ordem, com cifras e partituras: "song:<id>" ou "score:<id>". Quando vazio
+     * Itens na ordem, com cifras e partituras: "song:<id>", "score:<id>" ou "sep:<título>"
+     * (separador). Quando vazio
      * (backups antigos), vale [songIds].
      */
     val items: List<String> = emptyList(),
@@ -71,7 +78,14 @@ data class BackupSetlist(
 )
 
 @Serializable
-data class BackupItemKey(val transposeSteps: Int? = null, val playCapo: Int? = null)
+data class BackupItemKey(
+    val transposeSteps: Int? = null,
+    val playCapo: Int? = null,
+    /** Lembrete do item neste repertório. */
+    val note: String? = null,
+    /** Cor do separador. */
+    val color: Long? = null,
+)
 
 @Serializable
 data class BackupScore(
@@ -83,6 +97,8 @@ data class BackupScore(
     val updatedAt: Long = 0,
     val ink: com.augusto.cifras.domain.model.SongInk = com.augusto.cifras.domain.model.SongInk.EMPTY,
     val cropMargins: Boolean = false,
+    val playCount: Int = 0,
+    val lastPlayedAt: Long? = null,
     val folderIds: List<String> = emptyList(),
     val folderId: String? = null,
 ) {
@@ -96,4 +112,5 @@ data class BackupFolder(
     val parentId: String? = null,
     val createdAt: Long = 0,
     val color: Long? = null,
+    val position: Int = 0,
 )

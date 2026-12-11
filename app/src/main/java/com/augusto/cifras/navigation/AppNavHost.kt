@@ -41,6 +41,7 @@ fun AppNavHost(
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onImport = { folder -> navController.navigate(ImportRoute(folderId = folder)) },
                 onOpenChords = { navController.navigate(ChordDictionaryRoute) },
+                onPlayFolder = { id -> navController.navigate(SongViewerRoute(folderId = id)) },
             )
         }
         composable<SongViewerRoute> { entry ->
@@ -50,6 +51,7 @@ fun AppNavHost(
                 scoreId = route.scoreId,
                 setlistId = route.setlistId,
                 startIndex = route.startIndex,
+                folderId = route.folderId,
                 onBack = { navController.popBackStack() },
                 onEdit = { id -> navController.navigate(SongEditorRoute(id)) },
             )

@@ -136,7 +136,7 @@ fun SongEditorScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Excluir música?") },
-            text = { Text("\"${state.title}\" será removida da biblioteca. Essa ação não pode ser desfeita.") },
+            text = { Text("\"${state.title}\" será removida da biblioteca. Logo depois, dá para desfazer.") },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; viewModel.delete() }) { Text("Excluir") }
             },

@@ -20,4 +20,14 @@ interface SongRepository {
     suspend fun setDuration(id: String, seconds: Int?)
     suspend fun setInk(id: String, ink: SongInk)
     suspend fun setNotes(id: String, notes: String)
+    suspend fun setListenUrl(id: String, url: String?)
+    /** Todas as versões do grupo [rootId] (o id da principal), a principal primeiro. */
+    fun observeVersions(rootId: String): Flow<List<Song>>
+    /** Copia a música como nova versão dela (letra, acordes, tom e notas próprios). */
+    suspend fun createVersion(fromId: String, name: String, newId: String, now: Long): Song?
+    suspend fun renameVersion(id: String, name: String?)
+    /** Esta versão passa a ser a que aparece na biblioteca. */
+    suspend fun makeMainVersion(id: String)
+    /** Exclui; se era a principal, outra versão assume o lugar dela. */
+    suspend fun deleteKeepingVersions(id: String)
 }

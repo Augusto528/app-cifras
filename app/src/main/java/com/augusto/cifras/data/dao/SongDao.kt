@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.Flow
 interface SongDao {
 
     @Query(
-        "SELECT id, title, artist, original_key, is_favorite, updated_at, search_text, last_opened_at FROM songs " +
+        "SELECT id, title, artist, original_key, is_favorite, updated_at, search_text, last_opened_at, " +
+            "play_count, last_played_at, version_group, version_name, listen_url FROM songs " +
             "ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE"
     )
     fun observeSummaries(): Flow<List<SongSummaryRow>>
@@ -63,6 +64,26 @@ interface SongDao {
 
     @Query("SELECT * FROM songs ORDER BY title COLLATE NOCASE")
     suspend fun getAll(): List<SongEntity>
+
+    /** Conta uma vez tocada; abrir de novo em menos de 30 minutos não conta outra vez. */
+    @Query(
+        "UPDATE songs SET play_count = play_count + " +
+            "(CASE WHEN last_played_at IS NULL OR last_played_at < :time - 1800000 THEN 1 ELSE 0 END), " +
+            "last_played_at = :time WHERE id = :id"
+    )
+    suspend fun markPlayed(id: String, time: Long)
+
+    @Query("UPDATE songs SET listen_url = :url WHERE id = :id")
+    suspend fun setListenUrl(id: String, url: String?)
+
+    @Query("UPDATE songs SET version_group = :group, version_name = :name WHERE id = :id")
+    suspend fun setVersion(id: String, group: String?, name: String?)
+
+    @Query("SELECT * FROM songs WHERE version_group = :group OR id = :group ORDER BY created_at")
+    suspend fun getVersions(group: String): List<SongEntity>
+
+    @Query("SELECT * FROM songs WHERE version_group = :group OR id = :group ORDER BY created_at")
+    fun observeVersions(group: String): Flow<List<SongEntity>>
 
     @Query("SELECT COUNT(*) FROM songs")
     suspend fun count(): Int

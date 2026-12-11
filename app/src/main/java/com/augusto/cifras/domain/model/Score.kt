@@ -20,4 +20,7 @@ data class Score(
     val lastPage: Int? = null,
     /** Cortar as margens brancas ao mostrar. */
     val cropMargins: Boolean = false,
+    /** Quantas vezes foi aberta para tocar, e quando foi a última. */
+    val playCount: Int = 0,
+    val lastPlayedAt: Long? = null,
 )

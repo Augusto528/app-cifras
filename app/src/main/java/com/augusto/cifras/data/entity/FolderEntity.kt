@@ -15,6 +15,8 @@ data class FolderEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     /** Cor da pasta (ARGB); nula = padrão. */
     val color: Long? = null,
+    /** Ordem escolhida à mão entre as pastas irmãs; 0 = ainda não ordenada (vai por nome). */
+    @ColumnInfo(defaultValue = "0") val position: Int = 0,
 )
 
 /** Cifra dentro de uma pasta. Uma cifra pode estar em várias pastas e continua na biblioteca. */

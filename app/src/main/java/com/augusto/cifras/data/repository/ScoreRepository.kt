@@ -71,7 +71,11 @@ class ScoreRepository(
 
     suspend fun setCropMargins(id: String, crop: Boolean) = dao.setCropMargins(id, crop)
 
-    suspend fun markOpened(id: String) = dao.setLastOpened(id, clock())
+    suspend fun markOpened(id: String) {
+        val now = clock()
+        dao.setLastOpened(id, now)
+        dao.markPlayed(id, now)
+    }
 
     suspend fun getAll(): List<Score> = dao.getAll().map { it.toDomain() }
 
@@ -92,6 +96,6 @@ class ScoreRepository(
 }
 
 internal fun ScoreEntity.toDomain() =
-    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins)
+    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt)
 internal fun Score.toEntity() =
-    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins)
+    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt)

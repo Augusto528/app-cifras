@@ -1,5 +1,15 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.presentation.components.ExportDialog
+import com.augusto.cifras.presentation.components.rememberOnline
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Numbers
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Headphones
 import com.augusto.cifras.presentation.setlists.DuplicateAddDialog
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -130,10 +140,11 @@ fun SongViewerScreen(
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
     scoreId: String? = null,
+    folderId: String? = null,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SongViewerViewModel = viewModel(
-        key = "viewer-$songId-$scoreId-$setlistId-$startIndex",
+        key = "viewer-$songId-$scoreId-$setlistId-$folderId-$startIndex",
         factory = viewModelFactory {
             initializer {
                 SongViewerViewModel(
@@ -145,6 +156,8 @@ fun SongViewerScreen(
                     initialScoreId = scoreId,
                     setlists = container.setlistRepository,
                     settingsRepository = container.settingsRepository,
+                    folderId = folderId,
+                    folders = container.folderRepository,
                 )
             }
         },
@@ -155,6 +168,11 @@ fun SongViewerScreen(
     val song = state.song
 
     var addingToSetlist by remember { mutableStateOf(false) }
+    var showingVersions by remember { mutableStateOf(false) }
+    var editingNote by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    val online = rememberOnline()
     var openChord by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingKey by rememberSaveable { mutableStateOf(false) }
     val keyPicker: @Composable () -> Unit = {
@@ -335,6 +353,14 @@ fun SongViewerScreen(
                 },
                 actions = {
                     if (song != null) {
+                        // "Ouvir" só aparece com link salvo e com internet.
+                        val listenUrl = song.listenUrl
+                        if (listenUrl != null && online) {
+                            TextButton(onClick = { scrolling = false; openListenUrl(context, listenUrl) }) {
+                                Icon(Icons.Filled.Headphones, contentDescription = null)
+                                Text("Ouvir", modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
                         TextButton(onClick = { stageMode = true }) {
                             Icon(Icons.Filled.Fullscreen, contentDescription = null)
                             Text("Modo palco", modifier = Modifier.padding(start = 4.dp))
@@ -351,6 +377,31 @@ fun SongViewerScreen(
                         }
                         IconButton(onClick = { scrolling = false; onEdit(song.id) }) {
                             Icon(Icons.Filled.Edit, contentDescription = "Editar cifra")
+                        }
+                        Box {
+                            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
+                            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(if (state.versions.size > 1) "Versões (${state.versions.size})" else "Versões") },
+                                    leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
+                                    onClick = { moreMenu = false; showingVersions = true },
+                                )
+                                if (state.setlistKey) DropdownMenuItem(
+                                    text = { Text(if (state.entryNote == null) "Nota neste repertório" else "Editar a nota do repertório") },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+                                    onClick = { moreMenu = false; editingNote = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (state.settings.showDegrees) "Mostrar acordes" else "Mostrar graus (I, IV, V)") },
+                                    leadingIcon = { Icon(Icons.Filled.Numbers, contentDescription = null) },
+                                    onClick = { moreMenu = false; viewModel.toggleDegrees() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Exportar PDF") },
+                                    leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
+                                    onClick = { moreMenu = false; scrolling = false; exporting = true },
+                                )
+                            }
                         }
                     }
                 },
@@ -446,6 +497,33 @@ fun SongViewerScreen(
     keyPicker()
     dialogs()
 
+    if (showingVersions && song != null) {
+        VersionsDialog(
+            versions = state.versions,
+            current = song,
+            inSetlist = state.setlistKey,
+            onOpen = { id -> viewModel.openVersion(id); showingVersions = false },
+            onCreate = { name -> viewModel.createVersion(name); showingVersions = false },
+            onRename = viewModel::renameVersion,
+            onMakeMain = viewModel::makeMainVersion,
+            onDismiss = { showingVersions = false },
+        )
+    }
+    if (editingNote) {
+        EntryNoteDialog(
+            current = state.entryNote,
+            onSave = { viewModel.setEntryNote(it); editingNote = false },
+            onDismiss = { editingNote = false },
+        )
+    }
+    if (exporting && song != null) {
+        ExportDialog(
+            title = song.title,
+            onDismiss = { exporting = false },
+            build = { mode -> viewModel.exportSong(mode) },
+        )
+    }
+
     if (addingToSetlist) {
         AddToSetlistDialog(
             setlists = allSetlists,
@@ -481,6 +559,7 @@ private fun SheetArea(
             .then(contentPadding)
     ) {
         if (showInfo) SongInfo(state)
+        state.entryNote?.let { EntryNoteBanner(it, Modifier.padding(top = 8.dp)) }
         if (song.content.isEmpty) {
             Text(
                 "Esta música ainda não tem cifra. Toque no lápis para escrever.",
@@ -493,8 +572,9 @@ private fun SheetArea(
                 fontSize = state.settings.sheetFontSize,
                 onChordClick = onChordClick,
                 // Espaço no fim para a última linha poder subir até o meio da tela.
-                modifier = Modifier.padding(top = 16.dp, bottom = 320.dp).then(ink),
+                modifier = Modifier.padding(top = 16.dp, bottom = if (state.nextTitle != null) 48.dp else 320.dp).then(ink),
             )
+            state.nextTitle?.let { NextUp(it, Modifier.padding(bottom = 320.dp)) }
         } else {
             // Colunas de altura parecida, lidas da esquerda para a direita.
             // Sem tablaturas: elas ocupam mais da metade da largura e só aparecem em uma coluna.
@@ -502,7 +582,7 @@ private fun SheetArea(
                 SheetColumns.split(SheetColumns.withoutTabs(state.content), columns)
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 120.dp).then(ink),
+                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = if (state.nextTitle != null) 48.dp else 120.dp).then(ink),
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 repeat(columns) { i ->
@@ -513,6 +593,7 @@ private fun SheetArea(
                     }
                 }
             }
+            state.nextTitle?.let { NextUp(it, Modifier.padding(bottom = 120.dp)) }
         }
     }
 }
@@ -545,6 +626,7 @@ private fun StageMode(
     turnDirection: Int,
 ) {
     val song = state.song ?: return
+    val stageStartedAt = remember { System.currentTimeMillis() }
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteraction by remember { mutableStateOf(0L) }
     fun touch() { controlsVisible = true; lastInteraction = System.nanoTime() }
@@ -610,6 +692,17 @@ private fun StageMode(
                             textAlign = TextAlign.Center,
                         )
                     }
+                    state.entryNote?.let { note ->
+                        Text(
+                            note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
                 if (state.chords.isNotEmpty()) {
                     // Só o "V", sem texto: aponta para baixo com os acordes recolhidos.
@@ -642,6 +735,7 @@ private fun StageMode(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    StageClock(stageStartedAt, Modifier.padding(top = 2.dp))
                     if (metronomeOn) {
                         // Pulso discreto do metrônomo: acende a cada batida.
                         val on = beat % 2 == 1

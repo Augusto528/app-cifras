@@ -223,6 +223,18 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         }
                                     }
                                 }
+                                Option("Graus no lugar dos acordes") {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Switch(
+                                            checked = settings.showDegrees,
+                                            onCheckedChange = { v -> scope.launch { repo.setShowDegrees(v) } },
+                                        )
+                                        Text(
+                                            if (settings.showDegrees) "Mostra I, IV, V, VIm... pelo tom da música" else "Mostra os acordes (C, F, G, Am...)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
                         }
                         SettingsArea.ROLAGEM -> {
                                 Option("Velocidade padrão da rolagem: ${pendingSpeed.toInt()}") {
@@ -241,7 +253,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 }
                                 Option("Pedal e laterais da tela") {
                                     Text(
-                                        "No modo palco, tocar na lateral esquerda ou direita vira a página. Pedais Bluetooth de virar página (Page Up/Down ou setas) funcionam dentro e fora do palco.",
+                                        "No modo palco, tocar na lateral esquerda ou direita vira a página. Os botões do pedal se configuram na área Pedal.",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )

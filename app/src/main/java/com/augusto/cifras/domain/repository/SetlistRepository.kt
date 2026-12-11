@@ -20,6 +20,12 @@ interface SetlistRepository {
     /** Tom e capo só deste item do repertório (nulo volta ao da música). */
     suspend fun setEntryTranspose(entryId: Long, steps: Int?)
     suspend fun setEntryCapo(entryId: Long, capo: Int?)
+    suspend fun setEntryNote(entryId: Long, note: String?)
+    /** Separador com título e cor; sem [atPosition], vai para o fim. */
+    suspend fun addSeparator(setlistId: String, label: String, color: Long?, atPosition: Int? = null)
+    suspend fun editSeparator(entryId: Long, label: String, color: Long?)
+    /** Troca a versão da música tocada neste item. */
+    suspend fun setEntrySong(entryId: Long, songId: String)
     suspend fun removeEntry(setlistId: String, entryId: Long)
     suspend fun reorder(setlistId: String, orderedEntryIds: List<Long>)
 }

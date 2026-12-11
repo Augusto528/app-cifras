@@ -20,6 +20,7 @@ class Deletions(
     private val db: AppDatabase,
     private val scoresFolder: () -> File,
     private val trashFolder: File,
+    private val songs: com.augusto.cifras.domain.repository.SongRepository,
 ) {
     private val _events = MutableSharedFlow<UndoEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UndoEvent> = _events.asSharedFlow()
@@ -37,10 +38,13 @@ class Deletions(
         val song = db.songDao().getById(id) ?: return
         val links = db.folderDao().getSongLinks().filter { it.songId == id }
         val entries = db.setlistDao().getEntriesWithSong(id)
-        db.songDao().deleteById(id)
+        // As outras versões podem mudar de principal; guarda como estavam.
+        val versions = db.songDao().getVersions(song.versionGroup ?: song.id)
+        songs.deleteKeepingVersions(id)
         offer("\"${song.title}\" excluída") {
             db.withTransaction {
                 db.songDao().upsert(song)
+                versions.forEach { db.songDao().upsert(it) }
                 db.folderDao().addSongs(links)
                 if (entries.isNotEmpty()) db.setlistDao().insertEntries(entries)
             }

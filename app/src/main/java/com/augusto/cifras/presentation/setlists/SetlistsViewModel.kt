@@ -1,5 +1,12 @@
 package com.augusto.cifras.presentation.setlists
 
+import kotlinx.coroutines.flow.first
+import com.augusto.cifras.domain.music.AccidentalPreference
+import com.augusto.cifras.data.export.PdfItem
+import com.augusto.cifras.data.export.ExportBuilder
+import com.augusto.cifras.data.export.ExportJob
+import com.augusto.cifras.domain.export.ExportMode
+import com.augusto.cifras.settings.SettingsRepository
 import com.augusto.cifras.data.repository.Deletions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -54,9 +61,10 @@ data class SetlistDetailUiState(
 class SetlistDetailViewModel(
     private val setlistId: String,
     private val setlists: SetlistRepository,
-    songs: SongRepository,
-    scores: ScoreRepository,
+    private val songs: SongRepository,
+    private val scores: ScoreRepository,
     private val deletions: Deletions? = null,
+    private val settings: SettingsRepository? = null,
 ) : ViewModel() {
 
     val uiState: StateFlow<SetlistDetailUiState> = combine(
@@ -72,6 +80,48 @@ class SetlistDetailViewModel(
     val adder = SetlistAdder(setlists, viewModelScope)
 
     fun addSongs(songIds: List<String>) = adder.add(setlistId, songIds, emptyList())
+
+    /** Separador com título e cor; [before] = posição na lista (nulo = no fim). */
+    fun addSeparator(label: String, color: Long?, before: Int? = null) {
+        if (label.isBlank()) return
+        viewModelScope.launch { setlists.addSeparator(setlistId, label, color, before) }
+    }
+
+    fun editSeparator(entry: SetlistEntry, label: String, color: Long?) {
+        if (label.isBlank()) return
+        viewModelScope.launch { setlists.editSeparator(entry.entryId, label, color) }
+    }
+
+    fun setNote(entry: SetlistEntry, note: String?) {
+        viewModelScope.launch { setlists.setEntryNote(entry.entryId, note) }
+    }
+
+    /** Troca a versão da música tocada neste item (o tom próprio do item volta ao da versão). */
+    fun setVersion(entry: SetlistEntry, songId: String) {
+        viewModelScope.launch {
+            setlists.setEntrySong(entry.entryId, songId)
+            setlists.setEntryTranspose(entry.entryId, null)
+            setlists.setEntryCapo(entry.entryId, null)
+        }
+    }
+
+    /** O repertório inteiro para o PDF, na ordem e no tom de cada item. */
+    suspend fun exportJob(mode: ExportMode): ExportJob {
+        val state = uiState.value
+        val pref = settings?.settings?.first()?.accidentalPreference ?: AccidentalPreference.AUTO
+        val items = state.entries.filter { !it.isSeparator }.mapNotNull { e ->
+            when {
+                e.songId != null -> songs.getSong(e.songId)?.let { song ->
+                    PdfItem.SongItem(
+                        ExportBuilder.song(song, e.transposeSteps ?: song.transposeSteps, e.playCapo ?: song.effectivePlayCapo, pref)
+                    )
+                }
+                e.scoreId != null -> scores.get(e.scoreId)?.let { PdfItem.ScoreItem(it.title, scores.fileOf(it)) }
+                else -> null
+            }
+        }
+        return ExportJob(state.name, state.name, items)
+    }
 
     /** Adiciona cifras e partituras, nessa ordem, no fim do repertório. */
     fun add(songIds: List<String>, scoreIds: List<String>) = adder.add(setlistId, songIds, scoreIds)

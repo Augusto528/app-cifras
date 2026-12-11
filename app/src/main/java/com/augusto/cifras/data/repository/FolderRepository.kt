@@ -35,7 +35,9 @@ class FolderRepository(
 
     suspend fun create(name: String, parentId: String?): String {
         val id = UUID.randomUUID().toString()
-        dao.upsert(FolderEntity(id, name.trim().ifBlank { "Nova pasta" }, parentId, clock()))
+        // Com as pastas já ordenadas à mão, a nova vai para o fim.
+        val last = dao.getAll().filter { it.parentId == parentId }.maxOfOrNull { it.position } ?: 0
+        dao.upsert(FolderEntity(id, name.trim().ifBlank { "Nova pasta" }, parentId, clock(), position = if (last > 0) last + 1 else 0))
         return id
     }
 
@@ -52,6 +54,11 @@ class FolderRepository(
     }
 
     suspend fun setColor(id: String, color: Long?) = dao.setColor(id, color)
+
+    /** Grava a nova ordem das pastas irmãs (1, 2, 3...). */
+    suspend fun reorder(orderedIds: List<String>) {
+        orderedIds.forEachIndexed { i, id -> dao.setPosition(id, i + 1) }
+    }
 
     suspend fun delete(id: String) = dao.deleteKeepingSubfolders(id)
 
@@ -75,7 +82,7 @@ class FolderRepository(
     suspend fun removeScore(folderId: String, scoreId: String) = dao.removeScore(folderId, scoreId)
 
     suspend fun saveFromBackup(folder: Folder) =
-        dao.upsert(FolderEntity(folder.id, folder.name, folder.parentId, folder.createdAt, folder.color))
+        dao.upsert(FolderEntity(folder.id, folder.name, folder.parentId, folder.createdAt, folder.color, folder.position))
 }
 
-internal fun FolderEntity.toDomain() = Folder(id, name, parentId, createdAt, color)
+internal fun FolderEntity.toDomain() = Folder(id, name, parentId, createdAt, color, position)

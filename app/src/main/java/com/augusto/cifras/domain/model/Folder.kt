@@ -8,6 +8,8 @@ data class Folder(
     val createdAt: Long,
     /** Cor da pasta (ARGB); nula = cor padrão do tema. */
     val color: Long? = null,
+    /** Ordem escolhida à mão; pastas com o mesmo número ficam em ordem alfabética. */
+    val position: Int = 0,
 )
 
 /** Consultas sobre a árvore de pastas, sem acesso ao banco. */
@@ -17,9 +19,9 @@ class FolderTree(val folders: List<Folder>) {
 
     operator fun get(id: String?): Folder? = id?.let(byId::get)
 
-    /** Subpastas diretas, em ordem alfabética. */
+    /** Subpastas diretas, na ordem escolhida (e depois alfabética). */
     fun children(parentId: String?): List<Folder> =
-        byParent[parentId].orEmpty().sortedBy { it.name.lowercase() }
+        byParent[parentId].orEmpty().sortedWith(compareBy({ it.position }, { it.name.lowercase() }))
 
     /** Caminho da raiz até a pasta (inclusive). Uma pasta que não existe dá caminho vazio. */
     fun path(id: String?): List<Folder> {

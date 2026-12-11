@@ -54,7 +54,7 @@ class AppContainer(private val context: Context) {
     }
 
     val deletions: Deletions by lazy {
-        Deletions(database, { scoreRepository.folder }, java.io.File(context.filesDir, "scores-trash"))
+        Deletions(database, { scoreRepository.folder }, java.io.File(context.filesDir, "scores-trash"), roomSongRepository)
     }
 
     val autoBackup: AutoBackup by lazy { AutoBackup(context, backupRepository, settingsRepository) }

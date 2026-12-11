@@ -3,7 +3,7 @@ package com.augusto.cifras.presentation.library
 import com.augusto.cifras.domain.model.SongSummary
 import com.augusto.cifras.domain.music.TextNormalizer
 
-enum class LibrarySort { TITLE, ARTIST, RECENT }
+enum class LibrarySort { TITLE, ARTIST, RECENT, MOST_PLAYED }
 
 data class LibraryFilters(
     val query: String = "",
@@ -19,8 +19,28 @@ object LibrarySearch {
      * Músicas que aparecem na tela. No início ([members] nulo) aparecem todas; dentro de uma
      * pasta, só as que estão nela. Com algo digitado na pesquisa, procura na biblioteca inteira.
      */
-    fun inFolder(songs: List<SongSummary>, members: Set<String>?, f: LibraryFilters): List<SongSummary> =
-        if (members == null || f.query.isNotBlank()) songs else songs.filter { it.id in members }
+    fun inFolder(songs: List<SongSummary>, members: Set<String>?, f: LibraryFilters): List<SongSummary> = when {
+        f.query.isNotBlank() -> songs
+        // No início, cada música aparece uma vez: só a versão principal.
+        members == null -> mainVersions(songs)
+        else -> songs.filter { it.id in members }
+    }
+
+    /** Só as versões principais (uma versão cuja principal sumiu também conta como principal). */
+    fun mainVersions(songs: List<SongSummary>): List<SongSummary> {
+        val ids = songs.mapTo(HashSet()) { it.id }
+        return songs.filter { it.versionGroup == null || it.versionGroup !in ids }
+    }
+
+    /** Quantas versões tem cada grupo com mais de uma (chave = id da principal). */
+    fun versionCounts(songs: List<SongSummary>): Map<String, Int> =
+        songs.groupingBy { it.versionRoot }.eachCount().filterValues { it > 1 }
+
+    /** As mais tocadas, da mais para a menos. */
+    fun mostPlayed(songs: List<SongSummary>, limit: Int = 10): List<SongSummary> =
+        mainVersions(songs).filter { it.playCount > 0 }
+            .sortedWith(compareByDescending<SongSummary> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0 })
+            .take(limit)
 
     /** Últimas músicas abertas, da mais recente para a mais antiga. */
     fun recent(songs: List<SongSummary>, limit: Int = 10): List<SongSummary> =
@@ -44,6 +64,9 @@ object LibrarySearch {
                 compareBy({ TextNormalizer.normalize(it.artist).ifEmpty { "\uFFFF" } }, { TextNormalizer.normalize(it.title) })
             )
             LibrarySort.RECENT -> filtered.sortedByDescending { it.updatedAt }
+            LibrarySort.MOST_PLAYED -> filtered.sortedWith(
+                compareByDescending<SongSummary> { it.playCount }.thenBy { TextNormalizer.normalize(it.title) }
+            )
         }
         if (words.isEmpty()) return sorted
         val q = TextNormalizer.normalize(f.query)

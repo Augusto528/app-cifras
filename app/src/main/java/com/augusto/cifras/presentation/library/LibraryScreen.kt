@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import com.augusto.cifras.presentation.setlists.DuplicateAddDialog
 import com.augusto.cifras.presentation.setlists.SongPickerDialog
 import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
@@ -97,6 +99,7 @@ fun LibraryScreen(
     onOpenChords: () -> Unit,
     onCreateSetlist: () -> Unit,
     onOpenScore: (String) -> Unit = {},
+    onPlayFolder: (String) -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -197,6 +200,7 @@ fun LibraryScreen(
             if (openFolder != null && !selection.active) FolderFabs(
                 folder = openFolder,
                 onToSetlist = { folderToSetlist = true },
+                onPlay = { onPlayFolder(openFolder.id) },
                 onRename = { renamingFolder = openFolder },
                 onColor = { coloringFolder = openFolder },
                 onNewSubfolder = { creatingFolder = true },
@@ -306,12 +310,17 @@ fun LibraryScreen(
                 ) {
                     if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
                         item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
-                            RecentRow(state.recent, onOpenSong)
+                            RecentRow(state.recent, state.mostPlayed, onOpenSong)
                         }
                     }
                     items(state.songs, key = { it.id }) { song ->
                         SongCard(
                             song = song,
+                            versions = state.versionCounts[song.versionRoot] ?: 0,
+                            folderColors = state.links.foldersOfSong(song.id)
+                                .mapNotNull { state.tree[it] }
+                                .filter { it.id != state.folderId }
+                                .map { it.color },
                             onClick = { onOpenSong(song.id) },
                             onEdit = { onEditSong(song.id) },
                             onToggleFavorite = { viewModel.toggleFavorite(song) },
@@ -332,7 +341,7 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Excluir música?") },
-            text = { Text("\"${song.title}\" será removida da biblioteca. Essa ação não pode ser desfeita.") },
+            text = { Text("\"${song.title}\" será removida da biblioteca. Logo depois, dá para desfazer.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(song.id)
@@ -479,6 +488,8 @@ fun LibraryScreen(
 @Composable
 private fun SongCard(
     song: SongSummary,
+    versions: Int,
+    folderColors: List<Long?>,
     onClick: () -> Unit,
     onEdit: () -> Unit,
     onToggleFavorite: () -> Unit,
@@ -508,13 +519,42 @@ private fun SongCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    song.artist.ifBlank { "Artista não informado" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Bolinhas com a cor das pastas onde a música está.
+                    if (folderColors.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            val fallback = MaterialTheme.colorScheme.primary
+                            folderColors.take(4).forEach { c ->
+                                Box(Modifier.size(8.dp).background(c?.let { Color(it) } ?: fallback, CircleShape))
+                            }
+                        }
+                    }
+                    Text(
+                        song.artist.ifBlank { "Artista não informado" },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (versions > 1) {
+                        Text(
+                            "$versions versões",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier
+                                .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small)
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    } else if (song.versionName != null && song.versionGroup != null) {
+                        Text(
+                            song.versionName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
             if (!selection.active) IconButton(onClick = onToggleFavorite) {
                 Icon(
@@ -626,6 +666,7 @@ private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
                             LibrarySort.TITLE -> "título"
                             LibrarySort.ARTIST -> "artista"
                             LibrarySort.RECENT -> "recentes"
+                            LibrarySort.MOST_PLAYED -> "mais tocadas"
                         }
                     )
                 },
@@ -635,6 +676,7 @@ private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
                 DropdownMenuItem(text = { Text("Título") }, onClick = { viewModel.setSort(LibrarySort.TITLE); sortMenu = false })
                 DropdownMenuItem(text = { Text("Artista") }, onClick = { viewModel.setSort(LibrarySort.ARTIST); sortMenu = false })
                 DropdownMenuItem(text = { Text("Editadas recentemente") }, onClick = { viewModel.setSort(LibrarySort.RECENT); sortMenu = false })
+                DropdownMenuItem(text = { Text("Mais tocadas") }, onClick = { viewModel.setSort(LibrarySort.MOST_PLAYED); sortMenu = false })
             }
         }
         if (f.isActive) {
@@ -716,9 +758,23 @@ private fun LibraryActions(
 
 /** Linha de músicas abertas recentemente, no topo da biblioteca. */
 @Composable
-private fun RecentRow(songs: List<SongSummary>, onOpenSong: (String) -> Unit) {
+private fun RecentRow(recent: List<SongSummary>, mostPlayed: List<SongSummary>, onOpenSong: (String) -> Unit) {
+    var showMostPlayed by rememberSaveable { mutableStateOf(false) }
+    val songs = if (showMostPlayed && mostPlayed.isNotEmpty()) mostPlayed else recent
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Recentes", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            listOf(false to "Recentes", true to "Mais tocadas").forEach { (most, label) ->
+                if (most && mostPlayed.isEmpty()) return@forEach
+                val active = showMostPlayed == most
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { showMostPlayed = most },
+                )
+            }
+        }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(songs, key = { "r-" + it.id }) { song ->
                 Surface(
@@ -736,7 +792,11 @@ private fun RecentRow(songs: List<SongSummary>, onOpenSong: (String) -> Unit) {
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            listOfNotNull(song.artist.ifBlank { null }, song.originalKey).joinToString(" · "),
+                            listOfNotNull(
+                                song.artist.ifBlank { null },
+                                song.originalKey,
+                                if (showMostPlayed) "${song.playCount}×" else null,
+                            ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,

@@ -153,6 +153,20 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `setlist_songs` ADD COLUMN `play_capo` INTEGER")
                 db.execSQL("ALTER TABLE `scores` ADD COLUMN `last_page` INTEGER")
                 db.execSQL("ALTER TABLE `scores` ADD COLUMN `crop_margins` INTEGER NOT NULL DEFAULT 0")
+                // Separadores e notas no repertório.
+                db.execSQL("ALTER TABLE `setlist_songs` ADD COLUMN `label` TEXT")
+                db.execSQL("ALTER TABLE `setlist_songs` ADD COLUMN `note` TEXT")
+                db.execSQL("ALTER TABLE `setlist_songs` ADD COLUMN `color` INTEGER")
+                // Link para ouvir, vezes tocada e versões.
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `listen_url` TEXT")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `play_count` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `last_played_at` INTEGER")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `version_group` TEXT")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `version_name` TEXT")
+                db.execSQL("ALTER TABLE `scores` ADD COLUMN `play_count` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `scores` ADD COLUMN `last_played_at` INTEGER")
+                // Ordem das pastas escolhida à mão.
+                db.execSQL("ALTER TABLE `folders` ADD COLUMN `position` INTEGER NOT NULL DEFAULT 0")
             }
         }
 

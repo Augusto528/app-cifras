@@ -137,14 +137,12 @@ class BackupRepository(
                     createdAt = s.createdAt,
                     updatedAt = s.updatedAt,
                     songIds = entries[s.id].orEmpty().sortedBy { it.position }.mapNotNull { it.songId },
-                    items = entries[s.id].orEmpty().sortedBy { it.position }.mapNotNull { e ->
-                        e.songId?.let { "song:$it" } ?: e.scoreId?.let { "score:$it" }
-                    },
+                    items = entries[s.id].orEmpty().sortedBy { it.position }.mapNotNull { it.backupItem() },
                     itemKeys = entries[s.id].orEmpty().sortedBy { it.position }
-                        .filter { it.songId != null || it.scoreId != null }
+                        .filter { it.backupItem() != null }
                         .map { e ->
-                            if (e.transposeSteps == null && e.playCapo == null) null
-                            else BackupItemKey(e.transposeSteps, e.playCapo)
+                            if (e.transposeSteps == null && e.playCapo == null && e.note == null && e.color == null) null
+                            else BackupItemKey(e.transposeSteps, e.playCapo, e.note, e.color)
                         },
                 )
             },
@@ -153,9 +151,11 @@ class BackupRepository(
                     it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink,
                     folderIds = scoreFolders[it.id].orEmpty(),
                     cropMargins = it.cropMargins,
+                    playCount = it.playCount,
+                    lastPlayedAt = it.lastPlayedAt,
                 )
             },
-            folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color) },
+            folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color, it.position) },
         )
         return json.encodeToString(BackupFile.serializer(), file)
     }
@@ -196,8 +196,10 @@ class BackupRepository(
         val scoreIdMap = restoreScores(strategy)
 
         db.withTransaction {
-            actions.insert.forEach { songDao.upsert(it.toEntity()) }
-            actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity()) }
+            // A versão principal pode ter ganhado outro id (manter os dois).
+            fun SongEntity.remapVersion() = copy(versionGroup = versionGroup?.let { g -> actions.idMap[g] ?: g })
+            actions.insert.forEach { songDao.upsert(it.toEntity().remapVersion()) }
+            actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity().remapVersion()) }
 
             // Pastas de cada música e partitura (só as pastas que existem).
             val backup = lastRead
@@ -226,10 +228,14 @@ class BackupRepository(
                                 ?.let { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
                             item.startsWith("score:") -> scoreIdMap[item.removePrefix("score:")]
                                 ?.let { SetlistSongEntity(setlistId = "", scoreId = it, position = 0) }
+                            item.startsWith("sep:") ->
+                                SetlistSongEntity(setlistId = "", position = 0, label = item.removePrefix("sep:").ifBlank { "Separador" })
                             else -> null
                         }?.copy(
                             transposeSteps = key?.transposeSteps?.coerceIn(-11, 11),
                             playCapo = key?.playCapo?.coerceIn(0, 12),
+                            note = key?.note?.takeIf { it.isNotBlank() },
+                            color = key?.color,
                         )
                     }
                 } else {
@@ -264,7 +270,13 @@ class BackupRepository(
         transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
         notes = notes, ink = ink, bpm = bpm, durationSeconds = durationSeconds, playCapo = playCapo,
         folderIds = folderIds,
+        listenUrl = listenUrl, playCount = playCount, lastPlayedAt = lastPlayedAt,
+        versionGroup = versionGroup, versionName = versionName,
     )
+
+    /** Item do repertório no formato do backup; nulo para um item sem nada. */
+    private fun SetlistSongEntity.backupItem(): String? =
+        songId?.let { "song:$it" } ?: scoreId?.let { "score:$it" } ?: label?.let { "sep:$it" }
 
     /** Grava as pastas do backup; devolve os ids de todas as pastas que existem depois disso. */
     private suspend fun restoreFolders(): Set<String> {
@@ -275,7 +287,7 @@ class BackupRepository(
         incoming.forEach { f ->
             // Pasta de cima que não existe (ou a própria pasta): vai para a raiz.
             val parent = f.parentId?.takeIf { it in known && it != f.id }
-            repo.saveFromBackup(Folder(f.id, f.name.ifBlank { "Pasta" }, parent, f.createdAt.takeIf { it > 0 } ?: now, f.color))
+            repo.saveFromBackup(Folder(f.id, f.name.ifBlank { "Pasta" }, parent, f.createdAt.takeIf { it > 0 } ?: now, f.color, f.position))
         }
         return repo.getAll().map { it.id }.toSet()
     }
@@ -289,6 +301,8 @@ class BackupRepository(
             isFavorite = isFavorite, transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
             notes = notes, ink = ink, bpm = bpm?.coerceIn(20, 300), durationSeconds = durationSeconds,
             playCapo = playCapo?.coerceIn(0, 12),
+            listenUrl = listenUrl, playCount = playCount.coerceAtLeast(0), lastPlayedAt = lastPlayedAt,
+            versionGroup = versionGroup?.takeIf { it != id }, versionName = versionName,
         ).toEntity()
     }
 
@@ -325,6 +339,8 @@ class BackupRepository(
                     updatedAt = b.updatedAt.takeIf { it > 0 } ?: now,
                     ink = b.ink,
                     cropMargins = b.cropMargins,
+                    playCount = b.playCount.coerceAtLeast(0),
+                    lastPlayedAt = b.lastPlayedAt,
                 )
             )
             map[b.id] = b.id

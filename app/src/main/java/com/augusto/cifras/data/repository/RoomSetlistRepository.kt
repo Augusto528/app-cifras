@@ -1,5 +1,6 @@
 package com.augusto.cifras.data.repository
 
+import com.augusto.cifras.data.entity.SetlistSongEntity
 import com.augusto.cifras.data.dao.SetlistDao
 import com.augusto.cifras.data.entity.SetlistEntity
 import com.augusto.cifras.domain.model.Setlist
@@ -25,6 +26,9 @@ class RoomSetlistRepository(
             rows.map { SetlistEntry(
                     it.entryId, it.position, it.songId, it.title, it.artist, it.originalKey, it.scoreId,
                     it.transposeSteps, it.playCapo,
+                    separator = it.label.takeIf { _ -> it.songId == null && it.scoreId == null },
+                    note = it.note?.takeIf { n -> n.isNotBlank() },
+                    color = it.color,
                 ) }
         }
 
@@ -42,6 +46,27 @@ class RoomSetlistRepository(
     override suspend fun setEntryTranspose(entryId: Long, steps: Int?) = dao.setEntryTranspose(entryId, steps)
 
     override suspend fun setEntryCapo(entryId: Long, capo: Int?) = dao.setEntryCapo(entryId, capo)
+
+    override suspend fun setEntryNote(entryId: Long, note: String?) =
+        dao.setEntryNote(entryId, note?.trim()?.takeIf { it.isNotEmpty() })
+
+    override suspend fun addSeparator(setlistId: String, label: String, color: Long?, atPosition: Int?) {
+        val entries = dao.getEntriesOf(setlistId)
+        val id = dao.insertEntry(
+            SetlistSongEntity(setlistId = setlistId, position = (dao.maxPosition(setlistId) ?: -1) + 1, label = label.trim(), color = color),
+        )
+        if (atPosition != null && atPosition in 0..entries.size) {
+            val order = entries.map { it.entryId }.toMutableList().apply { add(atPosition, id) }
+            dao.reorder(setlistId, order, clock())
+        } else {
+            dao.touch(setlistId, clock())
+        }
+    }
+
+    override suspend fun editSeparator(entryId: Long, label: String, color: Long?) =
+        dao.setSeparator(entryId, label.trim(), color)
+
+    override suspend fun setEntrySong(entryId: Long, songId: String) = dao.setEntrySong(entryId, songId)
 
     override suspend fun itemIds(setlistId: String): Set<String> =
         dao.getEntriesOf(setlistId).mapNotNull { it.songId ?: it.scoreId }.toSet()

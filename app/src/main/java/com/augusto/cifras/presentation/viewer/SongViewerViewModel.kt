@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.domain.music.TextNormalizer
+import com.augusto.cifras.data.repository.FolderRepository
 import com.augusto.cifras.presentation.setlists.SetlistAdder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -60,6 +62,14 @@ data class SongViewerUiState(
     val setlistKey: Boolean = false,
     /** Este item do repertório tem tom ou capo próprios. */
     val hasSetlistOverride: Boolean = false,
+    /** Lembrete deste item no repertório. */
+    val entryNote: String? = null,
+    /** Título do próximo item do repertório ou da pasta. */
+    val nextTitle: String? = null,
+    /** Versões desta música (a principal primeiro); vazia quando só existe uma. */
+    val versions: List<Song> = emptyList(),
+    /** Tocando uma pasta em sequência (e não um repertório). */
+    val playingFolder: Boolean = false,
 )
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
@@ -77,22 +87,45 @@ class SongViewerViewModel(
     private val setlists: SetlistRepository,
     private val settingsRepository: SettingsRepository,
     initialScoreId: String? = null,
+    /** Toca as músicas e partituras desta pasta em sequência, em ordem alfabética. */
+    private val folderId: String? = null,
+    private val folders: FolderRepository? = null,
 ) : ViewModel() {
 
     /** Item aberto: uma cifra ou uma partitura. */
     private data class ItemRef(val songId: String?, val scoreId: String?)
     private data class Loaded(val song: Song?, val score: Score?)
 
-    private val entries: Flow<List<SetlistEntry>> =
-        if (setlistId == null) flowOf(emptyList()) else setlists.observeEntries(setlistId)
-    private val setlistName: Flow<String?> =
-        if (setlistId == null) flowOf(null) else setlists.observeName(setlistId)
+    private val entries: Flow<List<SetlistEntry>> = when {
+        // Separadores aparecem na lista do repertório, mas não ao tocar.
+        setlistId != null -> setlists.observeEntries(setlistId).map { list -> list.filter { !it.isSeparator } }
+        folderId != null && folders != null -> combine(
+            folders.observeLinks(), songs.observeSummaries(), scores.observeAll(),
+        ) { links, songList, scoreList ->
+            val songIds = links.songsIn(folderId)
+            val scoreIds = links.scoresIn(folderId)
+            (songList.filter { it.id in songIds }.map { SetlistEntry(0, 0, it.id, it.title, it.artist, it.originalKey) } +
+                scoreList.filter { it.id in scoreIds }.map { SetlistEntry(0, 0, null, it.title, it.artist, null, it.id) })
+                .sortedBy { TextNormalizer.normalize(it.title) }
+                .mapIndexed { i, e -> e.copy(entryId = -1L - i, position = i) }
+        }
+        else -> flowOf(emptyList())
+    }
+    private val setlistName: Flow<String?> = when {
+        setlistId != null -> setlists.observeName(setlistId)
+        folderId != null && folders != null -> folders.observeAll().map { list -> list.firstOrNull { it.id == folderId }?.name }
+        else -> flowOf(null)
+    }
+
+    /** Versão escolhida fora de um repertório (no repertório, a versão fica no item). */
+    private val chosenVersion = MutableStateFlow<String?>(null)
 
     private val index = MutableStateFlow(startIndex)
 
     /** Item atual: o da rota, ou o da posição atual no repertório. */
-    private val currentItem: Flow<ItemRef> = combine(entries, index) { list, i ->
-        list.getOrNull(i)?.let { ItemRef(it.songId, it.scoreId) } ?: ItemRef(initialSongId, initialScoreId)
+    private val currentItem: Flow<ItemRef> = combine(entries, index, chosenVersion) { list, i, version ->
+        val ref = list.getOrNull(i)?.let { ItemRef(it.songId, it.scoreId) } ?: ItemRef(initialSongId, initialScoreId)
+        if (version != null && ref.songId != null && setlistId == null) ref.copy(songId = version) else ref
     }.distinctUntilChanged()
 
     private val loaded: Flow<Loaded> = currentItem.flatMapLatest { ref ->
@@ -104,7 +137,7 @@ class SongViewerViewModel(
     }
 
     private val position: Flow<SetlistPosition?> = combine(setlistName, entries, index) { name, list, i ->
-        if (setlistId == null || name == null || list.isEmpty()) null
+        if ((setlistId == null && folderId == null) || name == null || list.isEmpty()) null
         else SetlistPosition(name, i.coerceIn(0, list.lastIndex), list.size)
     }
 
@@ -112,7 +145,20 @@ class SongViewerViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Item atual do repertório, com o tom e o capo próprios dele. */
-    private val currentEntry: Flow<SetlistEntry?> = combine(entries, index) { list, i -> list.getOrNull(i) }
+    private val currentEntry: Flow<SetlistEntry?> = combine(entries, index) { list, i ->
+        if (setlistId == null) null else list.getOrNull(i)
+    }
+
+    /** Título do item seguinte, para o aviso no fim da música. */
+    private val nextTitle: Flow<String?> = combine(entries, index) { list, i -> list.getOrNull(i + 1)?.title }
+
+    private val versions: Flow<List<Song>> = loaded.flatMapLatest { item ->
+        val song = item.song ?: return@flatMapLatest flowOf(emptyList())
+        songs.observeVersions(song.versionRoot).map { if (it.size > 1) it else emptyList() }
+    }
+
+    private data class Extras(val next: String?, val versions: List<Song>)
+    private val extras: Flow<Extras> = combine(nextTitle, versions) { n, v -> Extras(n, v) }
 
     val uiState: StateFlow<SongViewerUiState> =
         combine(
@@ -120,10 +166,14 @@ class SongViewerViewModel(
             settingsRepository.settings,
             position,
             currentEntry,
-        ) { item, settings, pos, entry ->
+            extras,
+        ) { item, settings, pos, entry, extra ->
             val song = item.song
             if (item.score != null) {
-                SongViewerUiState(isLoading = false, score = item.score, settings = settings, setlist = pos)
+                SongViewerUiState(
+                    isLoading = false, score = item.score, settings = settings, setlist = pos,
+                    entryNote = entry?.note, nextTitle = extra.next, playingFolder = folderId != null,
+                )
             } else if (song == null) {
                 SongViewerUiState(isLoading = false, notFound = true, settings = settings, setlist = pos)
             } else {
@@ -141,7 +191,11 @@ class SongViewerViewModel(
                 SongViewerUiState(
                     isLoading = false,
                     song = song,
-                    content = content,
+                    // Graus (I, IV, V...) no lugar dos acordes, se ligado nas configurações.
+                    content = if (settings.showDegrees) {
+                        val shownKey = Transposer.transposeKey(song.originalKey ?: firstChordAsKey(song.content), shown, settings.accidentalPreference)
+                        com.augusto.cifras.domain.music.Degrees.applyTo(content, shownKey)
+                    } else content,
                     chords = SongChords.of(content),
                     baseKey = song.originalKey ?: firstChordAsKey(song.content),
                     transposeSteps = steps,
@@ -156,18 +210,22 @@ class SongViewerViewModel(
                     settings = settings,
                     setlist = pos,
                     scrollSpeed = song.scrollSpeed ?: settings.defaultScrollSpeed,
+                    entryNote = entry?.note,
+                    nextTitle = extra.next,
+                    versions = extra.versions,
+                    playingFolder = folderId != null,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongViewerUiState())
 
     fun next() {
         val pos = uiState.value.setlist ?: return
-        if (pos.hasNext) index.value = pos.index + 1
+        if (pos.hasNext) { chosenVersion.value = null; index.value = pos.index + 1 }
     }
 
     fun previous() {
         val pos = uiState.value.setlist ?: return
-        if (pos.hasPrevious) index.value = pos.index - 1
+        if (pos.hasPrevious) { chosenVersion.value = null; index.value = pos.index - 1 }
     }
 
     val adder = SetlistAdder(setlists, viewModelScope)
@@ -296,6 +354,62 @@ class SongViewerViewModel(
     fun setScoreCrop(crop: Boolean) {
         val score = uiState.value.score ?: return
         viewModelScope.launch { scores.setCropMargins(score.id, crop) }
+    }
+
+    /** Abre outra versão; no repertório, a troca fica gravada neste item. */
+    fun openVersion(songId: String) {
+        val entry = entryForCurrentSong()
+        if (entry != null) {
+            viewModelScope.launch {
+                setlists.setEntrySong(entry.entryId, songId)
+                // Tom e capo do item eram da versão anterior.
+                setlists.setEntryTranspose(entry.entryId, null)
+                setlists.setEntryCapo(entry.entryId, null)
+            }
+        } else {
+            chosenVersion.value = songId
+        }
+    }
+
+    /** Copia a música aberta como nova versão e já abre a cópia. */
+    fun createVersion(name: String, onCreated: (String) -> Unit = {}) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch {
+            val copy = songs.createVersion(song.id, name, java.util.UUID.randomUUID().toString(), System.currentTimeMillis())
+                ?: return@launch
+            if (entryForCurrentSong() == null) chosenVersion.value = copy.id
+            onCreated(copy.id)
+        }
+    }
+
+    fun renameVersion(songId: String, name: String?) {
+        viewModelScope.launch { songs.renameVersion(songId, name) }
+    }
+
+    fun makeMainVersion(songId: String) {
+        viewModelScope.launch { songs.makeMainVersion(songId) }
+    }
+
+    fun setEntryNote(note: String?) {
+        if (setlistId == null) return
+        val i = index.value
+        val entry = lastEntries.getOrNull(i) ?: return
+        viewModelScope.launch { setlists.setEntryNote(entry.entryId, note) }
+    }
+
+    fun toggleDegrees() {
+        val show = !uiState.value.settings.showDegrees
+        viewModelScope.launch { settingsRepository.setShowDegrees(show) }
+    }
+
+    /** A música aberta, no tom e capo de agora, para o PDF. */
+    fun exportSong(mode: com.augusto.cifras.domain.export.ExportMode): com.augusto.cifras.data.export.ExportJob? {
+        val state = uiState.value
+        val song = state.song ?: return null
+        val item = com.augusto.cifras.data.export.ExportBuilder.song(
+            song, state.transposeSteps, state.playCapo, state.settings.accidentalPreference,
+        )
+        return com.augusto.cifras.data.export.ExportJob(song.title, null, listOf(com.augusto.cifras.data.export.PdfItem.SongItem(item)))
     }
 
     fun toggleFavorite() {

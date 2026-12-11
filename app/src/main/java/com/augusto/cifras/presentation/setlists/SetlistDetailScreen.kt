@@ -1,5 +1,21 @@
 package com.augusto.cifras.presentation.setlists
 
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import com.augusto.cifras.presentation.components.ExportDialog
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.automirrored.filled.StickyNote2
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.HorizontalRule
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +81,7 @@ fun SetlistDetailScreen(
     val viewModel: SetlistDetailViewModel = viewModel(
         key = "setlist-$setlistId",
         factory = viewModelFactory {
-            initializer { SetlistDetailViewModel(setlistId, container.setlistRepository, container.songRepository, container.scoreRepository, container.deletions) }
+            initializer { SetlistDetailViewModel(setlistId, container.setlistRepository, container.songRepository, container.scoreRepository, container.deletions, container.settingsRepository) }
         },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -73,6 +89,11 @@ fun SetlistDetailScreen(
     var picking by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var editingSeparator by remember { mutableStateOf<SetlistEntry?>(null) }
+    var newSeparatorAt by remember { mutableStateOf<Int?>(null) }
+    var editingNote by remember { mutableStateOf<SetlistEntry?>(null) }
+    var choosingVersion by remember { mutableStateOf<Pair<SetlistEntry, List<com.augusto.cifras.domain.model.SongSummary>>?>(null) }
+    var exporting by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.notFound) { if (state.notFound) onBack() }
 
@@ -84,6 +105,9 @@ fun SetlistDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
                 actions = {
+                    IconButton(onClick = { exporting = true }, enabled = state.entries.any { !it.isSeparator }) {
+                        Icon(Icons.Filled.PictureAsPdf, contentDescription = "Exportar PDF")
+                    }
                     IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = "Renomear") }
                     IconButton(onClick = { deleting = true }) { Icon(Icons.Filled.Delete, contentDescription = "Excluir repertório") }
                 },
@@ -102,8 +126,8 @@ fun SetlistDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(
-                        onClick = { state.entries.firstOrNull()?.let { onPlay(it, 0) } },
-                        enabled = state.entries.isNotEmpty(),
+                        onClick = { state.entries.firstOrNull { !it.isSeparator }?.let { onPlay(it, 0) } },
+                        enabled = state.entries.any { !it.isSeparator },
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
                         Text("Tocar em sequência", modifier = Modifier.padding(start = 6.dp))
@@ -111,6 +135,10 @@ fun SetlistDetailScreen(
                     OutlinedButton(onClick = { picking = true }) {
                         Icon(Icons.Filled.Add, contentDescription = null)
                         Text("Adicionar", modifier = Modifier.padding(start = 6.dp))
+                    }
+                    OutlinedButton(onClick = { newSeparatorAt = -1 }) {
+                        Icon(Icons.Filled.HorizontalRule, contentDescription = null)
+                        Text("Separador", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
                 if (state.entries.isEmpty()) {
@@ -122,24 +150,52 @@ fun SetlistDetailScreen(
                 }
                 LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
                     itemsIndexed(state.entries, key = { _, e -> e.entryId }) { index, entry ->
+                        val moveButtons: @Composable () -> Unit = {
+                            IconButton(onClick = { viewModel.move(index, index - 1) }, enabled = index > 0) {
+                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Subir")
+                            }
+                            IconButton(onClick = { viewModel.move(index, index + 1) }, enabled = index < state.entries.lastIndex) {
+                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Descer")
+                            }
+                        }
+                        if (entry.isSeparator) {
+                            SeparatorRow(
+                                entry = entry,
+                                onEdit = { editingSeparator = entry },
+                                onRemove = { viewModel.remove(entry) },
+                                moveButtons = moveButtons,
+                            )
+                            return@itemsIndexed
+                        }
+                        // Número e posição ao tocar contam só músicas e partituras.
+                        val playIndex = state.entries.take(index).count { !it.isSeparator }
+                        var menu by remember { mutableStateOf(false) }
+                        val versions = entry.songId?.let { id ->
+                            val root = state.library.firstOrNull { it.id == id }?.versionRoot
+                            state.library.filter { root != null && it.versionRoot == root }
+                        }.orEmpty()
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onPlay(entry, index) }
+                                .clickable { onPlay(entry, playIndex) }
                                 .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "${index + 1}",
+                                "${playIndex + 1}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.width(36.dp),
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val version = state.library.firstOrNull { it.id == entry.songId }
+                                    ?.takeIf { versions.size > 1 }
+                                    ?.let { it.versionName ?: if (it.versionGroup == null) "Original" else "Versão" }
                                 val sub = listOfNotNull(
                                     "Partitura (PDF)".takeIf { entry.isScore },
                                     entry.artist.takeIf { it.isNotBlank() },
+                                    version?.let { "versão: $it" },
                                     entry.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
                                         val shown = entry.transposeSteps?.let {
                                             com.augusto.cifras.domain.music.Transposer.transposeKey(key, it, com.augusto.cifras.domain.music.AccidentalPreference.AUTO)
@@ -151,15 +207,42 @@ fun SetlistDetailScreen(
                                 if (sub.isNotEmpty()) {
                                     Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
+                                entry.note?.let { note ->
+                                    Text(
+                                        note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontStyle = FontStyle.Italic,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
                             }
-                            IconButton(onClick = { viewModel.move(index, index - 1) }, enabled = index > 0) {
-                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Subir")
-                            }
-                            IconButton(onClick = { viewModel.move(index, index + 1) }, enabled = index < state.entries.lastIndex) {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Descer")
-                            }
-                            IconButton(onClick = { viewModel.remove(entry) }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Tirar do repertório")
+                            moveButtons()
+                            Box {
+                                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções do item") }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(if (entry.note == null) "Escrever nota" else "Editar nota") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null) },
+                                        onClick = { menu = false; editingNote = entry },
+                                    )
+                                    if (versions.size > 1) DropdownMenuItem(
+                                        text = { Text("Trocar a versão") },
+                                        leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
+                                        onClick = { menu = false; choosingVersion = entry to versions },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Separador antes deste") },
+                                        leadingIcon = { Icon(Icons.Filled.HorizontalRule, contentDescription = null) },
+                                        onClick = { menu = false; newSeparatorAt = index },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Tirar do repertório") },
+                                        leadingIcon = { Icon(Icons.Filled.Close, contentDescription = null) },
+                                        onClick = { menu = false; viewModel.remove(entry) },
+                                    )
+                                }
                             }
                         }
                         HorizontalDivider(Modifier.padding(start = 52.dp))
@@ -167,6 +250,62 @@ fun SetlistDetailScreen(
                 }
             }
         }
+    }
+
+    editingSeparator?.let { entry ->
+        SeparatorDialog(
+            initialLabel = entry.separator.orEmpty(),
+            initialColor = entry.color,
+            onDismiss = { editingSeparator = null },
+            onSave = { label, color -> viewModel.editSeparator(entry, label, color); editingSeparator = null },
+        )
+    }
+    newSeparatorAt?.let { at ->
+        SeparatorDialog(
+            initialLabel = "",
+            initialColor = null,
+            onDismiss = { newSeparatorAt = null },
+            onSave = { label, color ->
+                viewModel.addSeparator(label, color, at.takeIf { it >= 0 })
+                newSeparatorAt = null
+            },
+        )
+    }
+    editingNote?.let { entry ->
+        com.augusto.cifras.presentation.viewer.EntryNoteDialog(
+            current = entry.note,
+            onSave = { viewModel.setNote(entry, it); editingNote = null },
+            onDismiss = { editingNote = null },
+        )
+    }
+    choosingVersion?.let { (entry, versions) ->
+        AlertDialog(
+            onDismissRequest = { choosingVersion = null },
+            title = { Text("Versão neste repertório") },
+            text = {
+                Column {
+                    versions.sortedBy { if (it.versionGroup == null) 0 else 1 }.forEach { v ->
+                        TextButton(onClick = { viewModel.setVersion(entry, v.id); choosingVersion = null }, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                (v.versionName ?: if (v.versionGroup == null) "Original" else "Versão") +
+                                    (v.originalKey?.let { " · Tom $it" } ?: ""),
+                                fontWeight = if (v.id == entry.songId) FontWeight.Bold else FontWeight.Normal,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosingVersion = null }) { Text("Fechar") } },
+        )
+    }
+    if (exporting) {
+        ExportDialog(
+            title = state.name,
+            onDismiss = { exporting = false },
+            build = { mode -> viewModel.exportJob(mode) },
+            hasScores = state.entries.any { it.isScore },
+        )
     }
 
     if (picking) {
@@ -197,4 +336,92 @@ fun SetlistDetailScreen(
             dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancelar") } },
         )
     }
+}
+
+/** Separador do repertório: uma faixa colorida com o título ("Louvor", "Intervalo"). */
+@Composable
+private fun SeparatorRow(
+    entry: SetlistEntry,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    moveButtons: @Composable () -> Unit,
+) {
+    val color = entry.color?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.secondary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEdit)
+            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .width(6.dp)
+                .height(28.dp)
+                .background(color, MaterialTheme.shapes.small)
+        )
+        Text(
+            entry.separator.orEmpty().uppercase(),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 12.dp).weight(1f),
+        )
+        moveButtons()
+        IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, contentDescription = "Tirar o separador") }
+    }
+}
+
+private val SEPARATOR_SUGGESTIONS = listOf("Abertura", "Louvor", "Adoração", "Ofertório", "Comunhão", "Intervalo", "Bis", "Encerramento")
+
+/** Criar ou editar um separador: título (com sugestões) e cor. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SeparatorDialog(
+    initialLabel: String,
+    initialColor: Long?,
+    onDismiss: () -> Unit,
+    onSave: (String, Long?) -> Unit,
+) {
+    var label by remember { mutableStateOf(initialLabel) }
+    var color by remember { mutableStateOf(initialColor) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initialLabel.isEmpty()) "Novo separador" else "Separador") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it.take(40) },
+                    singleLine = true,
+                    label = { Text("Título") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SEPARATOR_SUGGESTIONS.forEach { s ->
+                        AssistChip(onClick = { label = s }, label = { Text(s) })
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf<Long?>(null) + com.augusto.cifras.presentation.library.FOLDER_COLORS).forEach { c ->
+                        val swatch = c?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.secondary
+                        Box(
+                            Modifier
+                                .size(32.dp)
+                                .background(swatch, androidx.compose.foundation.shape.CircleShape)
+                                .then(
+                                    if (color == c) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, androidx.compose.foundation.shape.CircleShape)
+                                    else Modifier
+                                )
+                                .clickable { color = c },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = label.isNotBlank(), onClick = { onSave(label.trim(), color) }) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }

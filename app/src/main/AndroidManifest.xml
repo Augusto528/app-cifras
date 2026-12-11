@@ -6,6 +6,7 @@
         Biblioteca, cifras, repertórios e backup funcionam 100% offline.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Para achar o navegador padrão e abrir links nele (Android 11+). -->
     <queries>
@@ -43,5 +44,16 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Compartilhar o PDF exportado com outros apps (WhatsApp, e-mail...). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

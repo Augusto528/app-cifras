@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LibraryAdd
@@ -418,6 +419,7 @@ fun FolderColorDialog(folder: Folder, onDismiss: () -> Unit, onPick: (Long?) -> 
 fun FolderFabs(
     folder: Folder,
     onToSetlist: () -> Unit,
+    onPlay: () -> Unit,
     onRename: () -> Unit,
     onColor: () -> Unit,
     onNewSubfolder: () -> Unit,
@@ -431,6 +433,12 @@ fun FolderFabs(
     var editMenu by remember { mutableStateOf(false) }
     var addMenu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        FloatingActionButton(
+            onClick = onPlay,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) { Icon(Icons.Filled.PlayArrow, contentDescription = "Tocar a pasta em sequência") }
         FloatingActionButton(
             onClick = onToSetlist,
             shape = CircleShape,

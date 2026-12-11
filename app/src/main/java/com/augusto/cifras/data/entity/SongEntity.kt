@@ -34,6 +34,13 @@ data class SongEntity(
     @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long? = null,
     /** Não é mais usado (as pastas ficam em folder_songs); mantido para não refazer a tabela. */
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
+    /** Link para ouvir a música (YouTube, por exemplo). */
+    @ColumnInfo(name = "listen_url") val listenUrl: String? = null,
+    @ColumnInfo(name = "play_count", defaultValue = "0") val playCount: Int = 0,
+    @ColumnInfo(name = "last_played_at") val lastPlayedAt: Long? = null,
+    /** Músicas com o mesmo grupo são versões umas das outras; o id do grupo é o da principal. */
+    @ColumnInfo(name = "version_group") val versionGroup: String? = null,
+    @ColumnInfo(name = "version_name") val versionName: String? = null,
 )
 
 /** Projeção leve usada nas listas. */
@@ -46,4 +53,9 @@ data class SongSummaryRow(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "search_text") val searchText: String,
     @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long?,
+    @ColumnInfo(name = "play_count") val playCount: Int = 0,
+    @ColumnInfo(name = "last_played_at") val lastPlayedAt: Long? = null,
+    @ColumnInfo(name = "version_group") val versionGroup: String? = null,
+    @ColumnInfo(name = "version_name") val versionName: String? = null,
+    @ColumnInfo(name = "listen_url") val listenUrl: String? = null,
 )
