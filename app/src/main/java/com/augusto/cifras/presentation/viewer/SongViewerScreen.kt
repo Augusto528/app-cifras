@@ -308,7 +308,10 @@ private fun SheetArea(
             )
         } else {
             // Colunas de altura parecida, lidas da esquerda para a direita.
-            val parts = remember(state.content, columns) { SheetColumns.split(state.content, columns) }
+            // Sem tablaturas: elas ocupam mais da metade da largura e só aparecem em uma coluna.
+            val parts = remember(state.content, columns) {
+                SheetColumns.split(SheetColumns.withoutTabs(state.content), columns)
+            }
             Row(
                 Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 120.dp),
                 horizontalArrangement = Arrangement.spacedBy(32.dp),

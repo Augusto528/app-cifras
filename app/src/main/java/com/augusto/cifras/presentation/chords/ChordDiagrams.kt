@@ -19,6 +19,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.augusto.cifras.domain.chords.GuitarVoicing
+import com.augusto.cifras.domain.chords.KeyboardVoicer
 import com.augusto.cifras.domain.chords.KeyboardVoicing
 
 /** Diagrama de violão: cordas na vertical (6ª à esquerda), casas na horizontal. */
@@ -94,9 +95,9 @@ fun KeyboardChordDiagram(voicing: KeyboardVoicing, modifier: Modifier = Modifier
     val outline = MaterialTheme.colorScheme.outline
     val white = Color(0xFFFDFDFD)
     val black = Color(0xFF1E1E1E)
-    val all = voicing.all
-    val low = (all.min() / 12) * 12
-    val high = (all.max() / 12) * 12 + 11
+    // Sempre as mesmas duas oitavas, para todos os diagramas terem o mesmo tamanho.
+    val low = KeyboardVoicer.RANGE.first
+    val high = KeyboardVoicer.RANGE.last
     val whites = (low..high).filter { !isBlack(it) }
 
     Canvas(modifier.fillMaxWidth().aspectRatio(whites.size / 4.2f)) {

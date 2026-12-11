@@ -86,12 +86,17 @@ class ChordDictionaryTest {
     }
 
     @Test
-    fun `teclado com baixo abaixo do acorde`() {
+    fun `teclado com baixo abaixo do acorde, notas uma vez, centralizado em duas oitavas`() {
         val v = KeyboardVoicer.voicing(ChordFormulas.of("C/E")!!)
-        assertEquals(listOf(48, 52, 55), v.notes)
-        assertEquals(40, v.bassNote)
+        assertEquals(52, v.bassNote)
+        assertEquals(listOf(60, 67), v.notes)
         val d = KeyboardVoicer.voicing(ChordFormulas.of("D7(9)")!!)
-        assertEquals(listOf(50, 54, 57, 60, 64), d.notes)
+        assertEquals(listOf(50, 52, 54, 57, 60), d.notes)
+        for (s in listOf("C", "B", "F#m7", "A7(13)", "Bb7M/D", "G7(4)", "E7(#9)", "Ab", "C#m7(b5)")) {
+            val k = KeyboardVoicer.voicing(ChordFormulas.of(s)!!)
+            assertTrue(s, k.all.all { it in KeyboardVoicer.RANGE })
+            assertEquals(s, k.all.size, k.all.map { it % 12 }.toSet().size)
+        }
     }
 
     @Test

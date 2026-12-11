@@ -70,6 +70,18 @@ object SheetColumns {
         return result.filter { it.isNotEmpty() }.map { content.copy(sections = it) }
     }
 
+    /**
+     * Cifra sem tablaturas, para o modo de várias colunas (elas costumam ser largas demais).
+     * Seções que só tinham tablatura somem.
+     */
+    fun withoutTabs(content: SongContent): SongContent = content.copy(
+        sections = content.sections.mapNotNull { section ->
+            val lines = section.lines.filter { it !is TabLine }
+            val trimmed = lines.dropWhile { it.isBlank }.dropLastWhile { it.isBlank }
+            if (trimmed.isEmpty() && section.lines.any { it is TabLine }) null else section.copy(lines = trimmed)
+        }
+    )
+
     private const val LABEL = 1.0
     private const val GAP = 1.0
 

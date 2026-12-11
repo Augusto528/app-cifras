@@ -56,3 +56,16 @@ class SheetColumnsTest {
         }
     }
 }
+
+class SheetColumnsTabsTest {
+    @Test
+    fun `tablaturas saem e secao so de tablatura some`() {
+        val c = ChordSheetTextParser.parse(
+            "[Tab - Intro]\nE|-----0-----|\nB|---1---1---|\n\n[Primeira Parte]\nG        D\nletra\nE|---3---|\nC        G\nmais letra"
+        ).content
+        val out = SheetColumns.withoutTabs(c)
+        assertEquals(listOf("Primeira Parte"), out.sections.map { it.label })
+        assertTrue(out.sections.flatMap { it.lines }.none { it is TabLine })
+        assertEquals(2, out.sections[0].lines.count { it is ChordLyricLine && it.hasLyrics })
+    }
+}
