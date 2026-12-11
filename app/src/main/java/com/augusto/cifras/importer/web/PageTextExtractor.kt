@@ -38,6 +38,26 @@ object PageTextExtractor {
             }
             return out;
           }
+          // Vídeo do YouTube que a página mostra junto com a cifra (para o botão "Ouvir").
+          function findVideo() {
+            var re = /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=|v\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/;
+            var found = '';
+            document.querySelectorAll('iframe, a[href], [data-src], [data-video-id], [data-youtube-id]').forEach(function(e) {
+              if (found) return;
+              var attrs = [e.getAttribute('src'), e.getAttribute('href'), e.getAttribute('data-src')];
+              for (var i = 0; i < attrs.length; i++) {
+                var m = attrs[i] ? re.exec(attrs[i]) : null;
+                if (m) { found = m[1]; return; }
+              }
+              var id = e.getAttribute('data-video-id') || e.getAttribute('data-youtube-id');
+              if (id && /^[A-Za-z0-9_-]{11}(?![A-Za-z0-9_-])/.test(id)) found = id;
+            });
+            if (!found) {
+              var m2 = re.exec(document.documentElement.innerHTML);
+              if (m2) found = m2[1];
+            }
+            return found;
+          }
           var pres = [], rawPres = [];
           document.querySelectorAll('pre').forEach(function(p) { pres.push(clean(p)); rawPres.push(p.innerText); });
           return JSON.stringify({
@@ -48,6 +68,7 @@ object PageTextExtractor {
             pres: pres,
             rawPres: rawPres,
             pre: pres.join('\n'),
+            video: findVideo(),
             body: document.body ? document.body.innerText : ''
           });
         })()
@@ -78,10 +99,14 @@ object PageTextExtractor {
             keyText = field("key"),
             pre = pre.trim('\n'),
             body = field("body"),
+            video = field("video"),
         )
     }
 
-    fun build(title: String, artist: String, keyText: String, pre: String, body: String): String? {
+    private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+
+    fun build(title: String, artist: String, keyText: String, pre: String, body: String, video: String = ""): String? {
+        val listen = video.takeIf { VIDEO_ID.matches(it) }?.let { "https://www.youtube.com/watch?v=$it" }
         val key = KEY.find(keyText)?.groupValues?.get(1)
             ?: body.lineSequence().firstNotNullOfOrNull { line ->
                 KEY.matchEntire(line.trim())?.groupValues?.get(1)
@@ -91,12 +116,13 @@ object PageTextExtractor {
                 if (title.isNotBlank()) appendLine(title.lines().first().trim())
                 if (artist.isNotBlank()) appendLine(artist.lines().first().trim())
                 if (key != null) appendLine("Tom: $key")
+                if (listen != null) appendLine("Ouvir: $listen")
                 appendLine()
                 append(pre)
             }
         }
         // Sem um bloco de cifra conhecido: usa o texto visível; o importador ignora menus.
-        return if (hasChords(body)) body else null
+        return if (hasChords(body)) (listen?.let { "Ouvir: $it\n" } ?: "") + body else null
     }
 
     private fun hasChords(text: String): Boolean =

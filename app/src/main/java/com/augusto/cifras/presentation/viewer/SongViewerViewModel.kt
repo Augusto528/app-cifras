@@ -397,6 +397,10 @@ class SongViewerViewModel(
         viewModelScope.launch { setlists.setEntryNote(entry.entryId, note) }
     }
 
+    fun setPdfNight(on: Boolean) {
+        viewModelScope.launch { settingsRepository.setPdfNight(on) }
+    }
+
     fun toggleDegrees() {
         val show = !uiState.value.settings.showDegrees
         viewModelScope.launch { settingsRepository.setShowDegrees(show) }

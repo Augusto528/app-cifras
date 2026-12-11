@@ -153,6 +153,11 @@ class LibraryViewModel(
         viewModelScope.launch { folders.move(id, parentId) }
     }
 
+    /** Nova ordem das pastas do nível aberto. */
+    fun reorderFolders(ids: List<String>) {
+        viewModelScope.launch { folders.reorder(ids) }
+    }
+
     fun deleteFolder(id: String) {
         viewModelScope.launch { deletions?.deleteFolder(id) ?: folders.delete(id) }
     }

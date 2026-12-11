@@ -10,4 +10,6 @@ data class ImportDraft(
     /** Cifra em texto "acordes sobre a letra", pronta para editar. */
     val body: String = "",
     val sourceUrl: String? = null,
+    /** Link para ouvir a música (vídeo que a página mostra), editável antes de salvar. */
+    val listenUrl: String? = null,
 )

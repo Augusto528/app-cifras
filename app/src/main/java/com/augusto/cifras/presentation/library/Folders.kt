@@ -1,5 +1,18 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Download
@@ -81,6 +94,8 @@ class FolderActions(
     val rename: (Folder) -> Unit,
     val move: (Folder) -> Unit,
     val delete: (Folder) -> Unit,
+    /** Abre a tela de mudar a ordem das pastas deste nível. */
+    val arrange: () -> Unit = {},
 )
 
 /** Quantas pastas cabem lado a lado, no mínimo. */
@@ -170,6 +185,7 @@ private fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, folder: Folder,
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(text = { Text("Renomear") }, onClick = { onDismiss(); actions.rename(folder) })
         DropdownMenuItem(text = { Text("Mover para…") }, onClick = { onDismiss(); actions.move(folder) })
+        DropdownMenuItem(text = { Text("Mudar a ordem das pastas") }, onClick = { onDismiss(); actions.arrange() })
         DropdownMenuItem(text = { Text("Excluir pasta") }, onClick = { onDismiss(); actions.delete(folder) })
     }
 }
@@ -231,12 +247,99 @@ fun AllFoldersDialog(folders: List<FolderItem>, actions: FolderActions, onDismis
                             rename = actions.rename,
                             move = actions.move,
                             delete = actions.delete,
+                            arrange = { onDismiss(); actions.arrange() },
                         ),
                     )
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+        dismissButton = { TextButton(onClick = { onDismiss(); actions.arrange() }) { Text("Mudar a ordem") } },
+    )
+}
+
+/**
+ * Ordem das pastas: segure e arraste uma pasta para cima ou para baixo (ou use as setas).
+ * A ordem vale para a linha de pastas da biblioteca.
+ */
+@Composable
+fun ReorderFoldersDialog(folders: List<Folder>, onDismiss: () -> Unit, onSave: (List<String>) -> Unit) {
+    val order = remember(folders) { mutableStateListOf(*folders.toTypedArray()) }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val rowHeight = 56.dp
+    val rowPx = with(LocalDensity.current) { rowHeight.toPx() }
+    fun move(from: Int, to: Int) {
+        if (from == to || from !in order.indices || to !in order.indices) return
+        order.add(to, order.removeAt(from))
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ordem das pastas") },
+        text = {
+            Column {
+                Text(
+                    "Segure uma pasta e arraste para mudar o lugar.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                    order.forEachIndexed { index, folder ->
+                        key(folder.id) {
+                            val isDragging = dragging == folder.id
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (isDragging) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shadowElevation = if (isDragging) 6.dp else 0.dp,
+                                modifier = Modifier
+                                    .padding(vertical = 3.dp)
+                                    .fillMaxWidth()
+                                    .height(rowHeight - 6.dp)
+                                    .zIndex(if (isDragging) 1f else 0f)
+                                    .graphicsLayer { translationY = if (isDragging) dragOffset else 0f }
+                                    .pointerInput(folder.id) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { dragging = folder.id; dragOffset = 0f },
+                                            onDragEnd = { dragging = null; dragOffset = 0f },
+                                            onDragCancel = { dragging = null; dragOffset = 0f },
+                                            onDrag = { change, amount ->
+                                                change.consume()
+                                                dragOffset += amount.y
+                                                val i = order.indexOfFirst { it.id == folder.id }
+                                                if (dragOffset > rowPx / 2 && i < order.lastIndex) {
+                                                    move(i, i + 1); dragOffset -= rowPx
+                                                } else if (dragOffset < -rowPx / 2 && i > 0) {
+                                                    move(i, i - 1); dragOffset += rowPx
+                                                }
+                                            },
+                                        )
+                                    },
+                            ) {
+                                Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.DragHandle, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+                                    Icon(Icons.Filled.Folder, contentDescription = null, tint = folderTint(folder), modifier = Modifier.padding(start = 8.dp))
+                                    Text(
+                                        folder.name,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f).padding(start = 10.dp),
+                                    )
+                                    IconButton(onClick = { move(index, index - 1) }, enabled = index > 0) {
+                                        Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Subir")
+                                    }
+                                    IconButton(onClick = { move(index, index + 1) }, enabled = index < order.lastIndex) {
+                                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Descer")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(order.map { it.id }) }) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 

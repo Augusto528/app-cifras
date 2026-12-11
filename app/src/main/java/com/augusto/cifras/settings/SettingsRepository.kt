@@ -100,6 +100,10 @@ data class AppSettings(
     val pedal: PedalConfig = PedalConfig(),
     /** Mostrar graus (I, IV, V…) no lugar dos acordes. */
     val showDegrees: Boolean = false,
+    /** Partituras com cores invertidas (fundo escuro) para palco à noite. */
+    val pdfNight: Boolean = false,
+    /** Biblioteca com lista e prévia lado a lado na tela deitada. */
+    val librarySplit: Boolean = true,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
@@ -137,6 +141,8 @@ class SettingsRepository(private val context: Context) {
         val PEDAL_HALF = booleanPreferencesKey("pedal_score_half_turn")
         val PEDAL_DEBOUNCE = intPreferencesKey("pedal_debounce_ms")
         val SHOW_DEGREES = booleanPreferencesKey("show_degrees")
+        val PDF_NIGHT = booleanPreferencesKey("pdf_night")
+        val LIBRARY_SPLIT = booleanPreferencesKey("library_split")
         val AUTO_BACKUP_URI = stringPreferencesKey("auto_backup_uri")
         val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
         val AUTO_BACKUP_LAST = longPreferencesKey("auto_backup_last")
@@ -191,6 +197,8 @@ class SettingsRepository(private val context: Context) {
                 debounceMs = (prefs[Keys.PEDAL_DEBOUNCE] ?: 300).coerceIn(0, 2000),
             ),
             showDegrees = prefs[Keys.SHOW_DEGREES] ?: false,
+            pdfNight = prefs[Keys.PDF_NIGHT] ?: false,
+            librarySplit = prefs[Keys.LIBRARY_SPLIT] ?: true,
         )
     }
 
@@ -235,6 +243,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setPedalDebounce(value: Int) {
         context.dataStore.edit { it[Keys.PEDAL_DEBOUNCE] = value.coerceIn(0, 2000) }
+    }
+
+    suspend fun setLibrarySplit(value: Boolean) {
+        context.dataStore.edit { it[Keys.LIBRARY_SPLIT] = value }
+    }
+
+    suspend fun setPdfNight(value: Boolean) {
+        context.dataStore.edit { it[Keys.PDF_NIGHT] = value }
     }
 
     suspend fun setShowDegrees(value: Boolean) {

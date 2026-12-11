@@ -31,6 +31,7 @@ data class SongEditorUiState(
     val bpm: String = "",
     /** "3:30" ou segundos. */
     val duration: String = "",
+    val listenUrl: String = "",
     val titleError: String? = null,
     val keyError: String? = null,
     val capoError: String? = null,
@@ -80,6 +81,7 @@ class SongEditorViewModel(
                         notes = song.notes,
                         bpm = song.bpm?.toString().orEmpty(),
                         duration = song.durationSeconds?.let(::formatDuration).orEmpty(),
+                        listenUrl = song.listenUrl.orEmpty(),
                     )
                 }
             }
@@ -94,6 +96,7 @@ class SongEditorViewModel(
     fun onBodyChange(v: String) = edit { copy(body = v) }
     fun onNotesChange(v: String) = edit { copy(notes = v.capitalizeFirst()) }
     fun onBpmChange(v: String) = edit { copy(bpm = v.filter(Char::isDigit).take(3)) }
+    fun onListenUrlChange(v: String) = edit { copy(listenUrl = v.trim()) }
     fun onDurationChange(v: String) = edit { copy(duration = v.filter { it.isDigit() || it == ':' }.take(6)) }
 
     private inline fun edit(crossinline block: SongEditorUiState.() -> SongEditorUiState) {
@@ -139,6 +142,11 @@ class SongEditorViewModel(
                 durationSeconds = parseDuration(state.duration),
                 playCapo = base?.playCapo,
                 lastOpenedAt = base?.lastOpenedAt,
+                listenUrl = state.listenUrl.ifBlank { null },
+                playCount = base?.playCount ?: 0,
+                lastPlayedAt = base?.lastPlayedAt,
+                versionGroup = base?.versionGroup,
+                versionName = base?.versionName,
             )
             repository.save(song)
             // Música nova criada com uma pasta aberta: entra nela também.

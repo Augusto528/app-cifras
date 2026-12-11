@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.components
 
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.LinkAnnotation
@@ -102,13 +105,34 @@ private data class SheetStyles(
     val onChordClick: ((String) -> Unit)?,
 )
 
+/** Cor da etiqueta de cada tipo de seção (legível no tema claro e no escuro). */
+@Composable
+private fun sectionTint(type: SectionType): Color {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val (light, night) = when (type) {
+        SectionType.CHORUS -> 0xFFC62828 to 0xFFFF8A80
+        SectionType.VERSE -> 0xFF1565C0 to 0xFF82B1FF
+        SectionType.PRE_CHORUS -> 0xFF6A1B9A to 0xFFEA80FC
+        SectionType.BRIDGE -> 0xFFEF6C00 to 0xFFFFB74D
+        SectionType.INTRO, SectionType.OUTRO -> 0xFF2E7D32 to 0xFF69F0AE
+        SectionType.SOLO, SectionType.INTERLUDE -> 0xFF00838F to 0xFF84FFFF
+        SectionType.NOTE, SectionType.OTHER -> return MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    return Color(if (dark) night else light)
+}
+
 @Composable
 private fun SectionBlock(section: Section, styles: SheetStyles, colors: SheetColors) {
     section.label?.let {
+        // Etiqueta colorida por tipo de seção: refrão, verso, ponte... saltam aos olhos.
+        val tint = sectionTint(section.type)
         Text(
             text = if (section.type == SectionType.CHORUS) it.uppercase() else it,
-            style = styles.label,
-            modifier = Modifier.padding(bottom = 2.dp),
+            style = styles.label.copy(color = tint),
+            modifier = Modifier
+                .padding(bottom = 4.dp)
+                .background(tint.copy(alpha = 0.14f), RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 1.dp),
         )
     }
     for (line in section.lines) {

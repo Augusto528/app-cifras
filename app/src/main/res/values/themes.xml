@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Tema do app (a interface é toda em Compose). -->
     <style name="Theme.Cifras" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
+    </style>
+
+    <!-- Tela de abertura: só enquanto o app carrega; depois volta para Theme.Cifras. -->
+    <style name="Theme.Cifras.Splash">
+        <item name="android:windowBackground">@drawable/splash</item>
     </style>
 </resources>

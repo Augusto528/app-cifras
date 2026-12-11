@@ -167,6 +167,8 @@ class ImportViewModel(
     fun dismissDuplicate() = _uiState.update { it.copy(duplicate = null) }
     fun replaceDuplicate() = _uiState.value.duplicate?.let { persist(replaceId = it.id) }
     fun saveAsNew() = persist(replaceId = null)
+    /** Guarda como outra versão da música que já existe (aparece em "Versões"). */
+    fun saveAsVersion() = _uiState.value.duplicate?.let { persist(replaceId = null, versionOf = it.versionRoot) }
 
     private fun findDuplicate(draft: ImportDraft): SongSummary? {
         val title = TextNormalizer.normalize(draft.title)
@@ -176,7 +178,7 @@ class ImportViewModel(
         }
     }
 
-    private fun persist(replaceId: String?) {
+    private fun persist(replaceId: String?, versionOf: String? = null) {
         val draft = _uiState.value.draft ?: return
         _uiState.update { it.copy(duplicate = null) }
         viewModelScope.launch {
@@ -200,6 +202,11 @@ class ImportViewModel(
                 bpm = previous?.bpm,
                 durationSeconds = previous?.durationSeconds,
                 lastOpenedAt = previous?.lastOpenedAt,
+                listenUrl = draft.listenUrl?.trim()?.ifEmpty { null } ?: previous?.listenUrl,
+                playCount = previous?.playCount ?: 0,
+                lastPlayedAt = previous?.lastPlayedAt,
+                versionGroup = previous?.versionGroup ?: versionOf,
+                versionName = previous?.versionName ?: versionOf?.let { "Importada" },
             )
             songs.save(song)
             if (previous == null && targetFolderId != null) folders?.addSongs(targetFolderId, listOf(song.id))

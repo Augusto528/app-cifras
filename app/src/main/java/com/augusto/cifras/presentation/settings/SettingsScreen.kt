@@ -141,6 +141,18 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         scope.launch { repo.setAccentColor(c) }
                                     }
                                 }
+                                Option("Biblioteca com a tela deitada") {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Switch(
+                                            checked = settings.librarySplit,
+                                            onCheckedChange = { v -> scope.launch { repo.setLibrarySplit(v) } },
+                                        )
+                                        Text(
+                                            if (settings.librarySplit) "Lista e prévia da música lado a lado" else "Só a lista; tocar abre a música",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
                         }
                         SettingsArea.CIFRA -> {
                             Text("Prévia", style = MaterialTheme.typography.titleSmall)

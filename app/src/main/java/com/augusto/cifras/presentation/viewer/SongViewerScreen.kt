@@ -296,6 +296,8 @@ fun SongViewerScreen(
             pedal = state.settings.pedal,
             onPageChange = viewModel::setScorePage,
             onCropChange = viewModel::setScoreCrop,
+            night = state.settings.pdfNight,
+            onNightChange = viewModel::setPdfNight,
         )
         return
     }

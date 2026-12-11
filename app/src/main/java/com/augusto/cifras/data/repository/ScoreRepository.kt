@@ -1,5 +1,7 @@
 package com.augusto.cifras.data.repository
 
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.content.Context
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
@@ -25,6 +27,29 @@ class ScoreRepository(
     val folder: File get() = File(context.filesDir, "scores").apply { mkdirs() }
 
     fun fileOf(score: Score): File = File(folder, score.fileName)
+
+    /** Miniatura da primeira página (guardada em cache; refeita se o PDF mudar). */
+    suspend fun thumbnail(score: Score, widthPx: Int = 160): Bitmap? = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }
+        val cached = File(dir, "${score.id}-${score.updatedAt}-$widthPx.png")
+        if (cached.exists()) return@withContext BitmapFactory.decodeFile(cached.path)
+        runCatching {
+            ParcelFileDescriptor.open(fileOf(score), ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                PdfRenderer(fd).use { renderer ->
+                    if (renderer.pageCount == 0) return@use null
+                    renderer.openPage(0).use { page ->
+                        val h = (widthPx * page.height / page.width.toFloat()).toInt().coerceAtLeast(1)
+                        val bmp = Bitmap.createBitmap(widthPx, h, Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(android.graphics.Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        dir.listFiles { f -> f.name.startsWith(score.id + "-") }?.forEach { it.delete() }
+                        cached.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        bmp
+                    }
+                }
+            }
+        }.getOrNull()
+    }
 
     fun observeAll(): Flow<List<Score>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
 

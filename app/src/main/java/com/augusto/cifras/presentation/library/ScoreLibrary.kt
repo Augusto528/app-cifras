@@ -1,5 +1,13 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.appContainer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Image
 import com.augusto.cifras.presentation.setlists.SetlistAdder
 import com.augusto.cifras.data.repository.Deletions
 import android.net.Uri
@@ -265,12 +273,32 @@ private fun ScoreCard(
             if (selection.active) {
                 SelectionMark(selected)
             } else {
-                Icon(
-                    Icons.Filled.PictureAsPdf,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(end = 12.dp),
-                )
+                // Miniatura da primeira página; enquanto não fica pronta, o ícone de PDF.
+                val repo = LocalContext.current.appContainer.scoreRepository
+                val thumb by produceState<ImageBitmap?>(null, score.id, score.updatedAt) {
+                    value = repo.thumbnail(score)?.asImageBitmap()
+                }
+                val image = thumb
+                if (image != null) {
+                    Image(
+                        image,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.TopCenter,
+                        modifier = Modifier
+                            .padding(end = 12.dp)
+                            .size(width = 44.dp, height = 58.dp)
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall),
+                    )
+                } else {
+                    Icon(
+                        Icons.Filled.PictureAsPdf,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 12.dp),
+                    )
+                }
             }
             Column(Modifier.weight(1f)) {
                 Text(

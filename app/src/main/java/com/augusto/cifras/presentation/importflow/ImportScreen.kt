@@ -128,14 +128,15 @@ fun ImportScreen(
                 Text(
                     "Já existe \"${existing.title}\"" +
                         (if (existing.artist.isNotBlank()) " de ${existing.artist}" else "") +
-                        " na biblioteca. Substituir a cifra salva pela importada?"
+                        " na biblioteca. Substituir a cifra salva, guardar esta como outra versão da mesma música, ou salvar separada?"
                 )
             },
             confirmButton = { TextButton(onClick = viewModel::replaceDuplicate) { Text("Substituir") } },
             dismissButton = {
                 Row {
                     TextButton(onClick = viewModel::dismissDuplicate) { Text("Cancelar") }
-                    TextButton(onClick = viewModel::saveAsNew) { Text("Salvar como nova") }
+                    TextButton(onClick = viewModel::saveAsNew) { Text("Separada") }
+                    TextButton(onClick = viewModel::saveAsVersion) { Text("Como versão") }
                 }
             },
         )
@@ -360,6 +361,16 @@ private fun DraftForm(
                 modifier = Modifier.weight(1.3f),
             )
         }
+        OutlinedTextField(
+            value = draft.listenUrl.orEmpty(),
+            onValueChange = { v -> viewModel.editDraft { copy(listenUrl = v.trim().ifEmpty { null }) } },
+            label = { Text("Link para ouvir (opcional)") },
+            placeholder = { Text("Ex.: link do YouTube") },
+            supportingText = { Text("Com link e internet, aparece o botão \"Ouvir\" na música.") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
         OutlinedTextField(
             value = draft.body,
             onValueChange = { v -> viewModel.editDraft { copy(body = v) } },

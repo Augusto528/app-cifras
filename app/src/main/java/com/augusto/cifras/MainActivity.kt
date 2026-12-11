@@ -21,6 +21,8 @@ class MainActivity : ComponentActivity() {
     private val sharedText = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // A abertura (laranja com a palheta) aparece só enquanto o app carrega.
+        setTheme(R.style.Theme_Cifras)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) sharedText.value = extractShared(intent)

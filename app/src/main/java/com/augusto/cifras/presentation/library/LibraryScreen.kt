@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import com.augusto.cifras.presentation.setlists.DuplicateAddDialog
@@ -141,12 +142,26 @@ fun LibraryScreen(
     DuplicateAddDialog(scoreViewModel.adder)
     BackHandler(enabled = selection.active) { selection.clear() }
     val selectionTargets = { Targets(selection.songs.toList(), selection.scores.toList()) }
+    // Tela deitada e larga: lista e prévia lado a lado.
+    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    val splitSetting by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
+    val twoPane = wide && splitSetting?.librarySplit != false
+    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+    var arrangingFolders by remember { mutableStateOf(false) }
     val folderActions = FolderActions(
         open = viewModel::openFolder,
         rename = { renamingFolder = it },
         move = { movingFolder = it },
         delete = { deletingFolder = it },
+        arrange = { arrangingFolders = true },
     )
+    if (arrangingFolders) {
+        ReorderFoldersDialog(
+            folders = state.subfolders.map { it.folder },
+            onDismiss = { arrangingFolders = false },
+            onSave = { ids -> viewModel.reorderFolders(ids); arrangingFolders = false },
+        )
+    }
     BackHandler(enabled = state.folderId != null && !selection.active) {
         viewModel.openFolder(state.path.getOrNull(state.path.size - 2)?.id)
     }
@@ -301,12 +316,13 @@ fun LibraryScreen(
                     Text("Nenhuma música encontrada com esses filtros.")
                     TextButton(onClick = viewModel::clearFilters) { Text("Limpar filtros") }
                 }
-                else -> LazyVerticalGrid(
+                else -> {
+                val grid: @Composable (Modifier) -> Unit = { gridModifier -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 320.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = gridModifier,
                 ) {
                     if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
                         item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
@@ -321,7 +337,7 @@ fun LibraryScreen(
                                 .mapNotNull { state.tree[it] }
                                 .filter { it.id != state.folderId }
                                 .map { it.color },
-                            onClick = { onOpenSong(song.id) },
+                            onClick = { if (twoPane) previewId = song.id else onOpenSong(song.id) },
                             onEdit = { onEditSong(song.id) },
                             onToggleFavorite = { viewModel.toggleFavorite(song) },
                             onDelete = { pendingDelete = song },
@@ -332,6 +348,12 @@ fun LibraryScreen(
                             selection = selection,
                         )
                     }
+                } }
+                if (twoPane) {
+                    LibrarySplit(previewId, onOpen = onOpenSong, onClose = { previewId = null }, list = grid)
+                } else {
+                    grid(Modifier.fillMaxSize())
+                }
                 }
             }
         }

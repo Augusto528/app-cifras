@@ -229,6 +229,16 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
             )
         }
         OutlinedTextField(
+            value = state.listenUrl,
+            onValueChange = viewModel::onListenUrlChange,
+            label = { Text("Link para ouvir") },
+            placeholder = { Text("Ex.: link do YouTube") },
+            supportingText = { Text("Com link e internet, aparece o botão \"Ouvir\" na música.") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
             value = state.notes,
             onValueChange = viewModel::onNotesChange,
             label = { Text("Anotações") },

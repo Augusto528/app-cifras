@@ -16,10 +16,14 @@ object TextImporter {
         RegexOption.IGNORE_CASE,
     )
 
+    /** Linha "Ouvir: <link>" que o navegador do app acrescenta quando a página tem um vídeo. */
+    private val LISTEN = Regex("^\\s*ouvir\\s*:\\s*(https?://\\S+)\\s*$", RegexOption.IGNORE_CASE)
+
     fun import(text: String, sourceUrl: String? = null): ImportDraft {
-        val cleaned = ChordSheetTextParser.normalizeText(text)
-            .lines()
-            .filterNot { NOISE.matches(it) }
+        val all = ChordSheetTextParser.normalizeText(text).lines()
+        val listenUrl = all.firstNotNullOfOrNull { LISTEN.matchEntire(it)?.groupValues?.get(1) }
+        val cleaned = all
+            .filterNot { NOISE.matches(it) || LISTEN.matches(it) }
             .joinToString("\n")
         val parsed = ChordSheetTextParser.parse(dropPageJunk(cleaned), detectHeader = true)
         val (title, artist) = when (parsed.headerLines.size) {
@@ -35,6 +39,7 @@ object TextImporter {
             tuning = parsed.tuning.orEmpty(),
             body = ChordSheetFormatter.format(WrappedChordLines.merge(parsed.content)),
             sourceUrl = sourceUrl,
+            listenUrl = listenUrl,
         )
     }
 

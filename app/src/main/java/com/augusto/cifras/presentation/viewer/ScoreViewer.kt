@@ -1,5 +1,10 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import com.augusto.cifras.settings.PedalConfig
@@ -128,6 +133,45 @@ fun ScoreViewer(
     pedal: PedalConfig = PedalConfig(),
     onPageChange: (Int) -> Unit = {},
     onCropChange: (Boolean) -> Unit = {},
+    night: Boolean = false,
+    onNightChange: (Boolean) -> Unit = {},
+) {
+    CompositionLocalProvider(LocalPdfNight provides night) {
+        ScoreViewerContent(score, file, setlist, stage, onStageChange, onBack, onTurnItem, arrivedFrom, onInk, pedal, onPageChange, onCropChange, night, onNightChange)
+    }
+}
+
+/** Partitura em modo noturno: cores invertidas (fundo preto, notas claras). */
+private val LocalPdfNight = staticCompositionLocalOf { false }
+
+private val NIGHT_FILTER = ColorFilter.colorMatrix(
+    ColorMatrix(
+        floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f,
+            0f, -1f, 0f, 0f, 255f,
+            0f, 0f, -1f, 0f, 255f,
+            0f, 0f, 0f, 1f, 0f,
+        )
+    )
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ScoreViewerContent(
+    score: Score,
+    file: File,
+    setlist: SetlistPosition?,
+    stage: Boolean,
+    onStageChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+    onTurnItem: (Int) -> Unit,
+    arrivedFrom: Int,
+    onInk: (page: Int, strokes: List<InkStroke>) -> Unit,
+    pedal: PedalConfig,
+    onPageChange: (Int) -> Unit,
+    onCropChange: (Boolean) -> Unit,
+    night: Boolean,
+    onNightChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -371,6 +415,9 @@ fun ScoreViewer(
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                         setlist?.let { Text("${it.index + 1}/${it.total}", style = MaterialTheme.typography.labelMedium) }
+                        IconButton(onClick = { onNightChange(!night) }) {
+                            Icon(Icons.Filled.DarkMode, contentDescription = if (night) "Partitura clara" else "Modo noturno")
+                        }
                         IconButton(onClick = { onStageChange(false) }) {
                             Icon(Icons.Filled.Close, contentDescription = "Sair do modo palco")
                         }
@@ -408,6 +455,11 @@ fun ScoreViewer(
                         { onCropChange(!score.cropMargins) },
                         highlighted = score.cropMargins,
                     ) { Icon(Icons.Filled.Crop, contentDescription = null) }
+                    BarButton(
+                        if (night) "Partitura clara" else "Modo noturno (fundo escuro)",
+                        { onNightChange(!night) },
+                        highlighted = night,
+                    ) { Icon(Icons.Filled.DarkMode, contentDescription = null) }
                     BarButton(
                         "Anotar com a S Pen",
                         { inkTool = if (inkTool == null) InkTool.PEN else null },
@@ -501,7 +553,8 @@ private fun PdfPage(
         // Mantém a imagem atual enquanto a nova (mais nítida) é desenhada.
         doc.render(page, renderPx)?.let { bitmap = it }
     }
-    Box(Modifier.size(width, height).clipToBounds().background(Color.White)) {
+    val night = LocalPdfNight.current
+    Box(Modifier.size(width, height).clipToBounds().background(if (night) Color.Black else Color.White)) {
         Box(
             Modifier
                 .wrapContentSize(Alignment.TopStart, unbounded = true)
@@ -513,7 +566,13 @@ private fun PdfPage(
             if (image == null) {
                 CircularProgressIndicator(Modifier.align(Alignment.Center))
             } else {
-                Image(image, contentDescription = "Página ${page + 1}", contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+                Image(
+                    image,
+                    contentDescription = "Página ${page + 1}",
+                    contentScale = ContentScale.FillBounds,
+                    colorFilter = if (night) NIGHT_FILTER else null,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
     }

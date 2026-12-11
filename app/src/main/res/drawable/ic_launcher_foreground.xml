@@ -1,15 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Palheta branca com um diagrama de acorde: o app das cifras. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M37,68a9,7 0,1 0,18 0a9,7 0,1 0,-18 0z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M51,32h5v36h-5z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M56,32c6,4 15,8 13,21c-2,-6 -7,-10 -13,-11z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.82"
+        android:scaleY="0.82">
+        <!-- Palheta -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M54,20 C73,20 87,27 87,42 C87,61 67,81 54,90 C41,81 21,61 21,42 C21,27 35,20 54,20 Z" />
+        <!-- Pestana (traço grosso) e trastes -->
+        <path
+            android:fillColor="#C2410C"
+            android:pathData="M38,35h32v4h-32z M38,47h32v2h-32z M38,57h32v2h-32z M38,67h32v2h-32z" />
+        <!-- Cordas -->
+        <path
+            android:fillColor="#C2410C"
+            android:pathData="M38,35h2v34h-2z M48.6,35h2v34h-2z M59.3,35h2v34h-2z M68,35h2v34h-2z" />
+        <!-- Dedos -->
+        <path
+            android:fillColor="#C2410C"
+            android:pathData="M49.6,53m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0 M60.3,43m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+    </group>
 </vector>
