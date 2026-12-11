@@ -1,5 +1,12 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -163,16 +170,43 @@ fun SongViewerScreen(
     var inkTool by remember { mutableStateOf<InkTool?>(null) }
     var inkColor by remember { mutableStateOf(INK_COLORS.first()) }
     var dialog by remember { mutableStateOf<ViewerDialog?>(null) }
+    // Direção da última troca de música (1 = próxima, -1 = anterior), para a animação.
+    var turnDirection by remember { mutableIntStateOf(1) }
+    val turnSong: (Int) -> Unit = { d ->
+        val pos = state.setlist
+        if (pos != null && ((d > 0 && pos.hasNext) || (d < 0 && pos.hasPrevious))) {
+            turnDirection = d
+            if (d > 0) viewModel.next() else viewModel.previous()
+        }
+    }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val fallbackPagePx = with(LocalDensity.current) { 600.dp.toPx() }
 
     // Ao trocar de música no repertório, volta ao topo e pausa a rolagem.
     val verticalScroll = remember(song?.id) { ScrollState(0) }
     LaunchedEffect(song?.id) { scrolling = false; metronomeOn = false }
     LaunchedEffect(stageMode) { if (stageMode) inkTool = null }
 
-    /** Vira uma "página": rola quase uma tela inteira para baixo (1) ou para cima (-1). */
+    /**
+     * Vira uma "página": rola quase uma tela para baixo (1) ou para cima (-1). No fim da música
+     * (ou quando ela cabe inteira na tela), passa para a próxima do repertório; no começo, volta
+     * para a anterior, como num livro.
+     */
     val turnPage: (Int) -> Unit = { direction ->
-        scope.launch { verticalScroll.animateScrollBy(direction * verticalScroll.viewportSize * 0.85f) }
+        val atEnd = verticalScroll.value >= verticalScroll.maxValue - 4
+        val atStart = verticalScroll.value <= 4
+        val pos = state.setlist
+        when {
+            direction > 0 && atEnd ->
+                if (pos?.hasNext == true) turnSong(1) else pageToast(context, "Fim da música")
+            direction < 0 && atStart ->
+                if (pos?.hasPrevious == true) turnSong(-1) else pageToast(context, "Início da música")
+            else -> scope.launch {
+                val page = verticalScroll.viewportSize.takeIf { it > 0 } ?: fallbackPagePx
+                verticalScroll.animateScrollBy(direction * page * 0.85f)
+            }
+        }
     }
     val dialogs: @Composable () -> Unit = {
         val current = song
@@ -217,8 +251,8 @@ fun SongViewerScreen(
             onSpeed = viewModel::changeScrollSpeed,
             onFontSize = viewModel::changeFontSize,
             onTranspose = viewModel::transposeBy,
-            onPrevious = viewModel::previous,
-            onNext = viewModel::next,
+            onPrevious = { turnSong(-1) },
+            onNext = { turnSong(1) },
             onExit = { stageMode = false },
             onChordClick = { openChord = it },
             onToggleChords = viewModel::toggleChordStrip,
@@ -228,6 +262,7 @@ fun SongViewerScreen(
             metronomeOn = metronomeOn,
             beat = beat,
             onToggleMetronome = { metronomeOn = !metronomeOn },
+            turnDirection = turnDirection,
         )
         keyPicker()
         dialogs()
@@ -283,7 +318,7 @@ fun SongViewerScreen(
         bottomBar = {
             if (song != null) Column {
                 state.setlist?.let { pos ->
-                    SetlistBar(pos, onPrevious = viewModel::previous, onNext = viewModel::next)
+                    SetlistBar(pos, onPrevious = { turnSong(-1) }, onNext = { turnSong(1) })
                 }
                 ViewerControls(
                     state = state,
@@ -311,7 +346,13 @@ fun SongViewerScreen(
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize().pageTurnKeys(turnPage)) {
+        Box(
+            Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .pageTurnKeys(turnPage)
+                .swipeToTurnSong(enabled = state.setlist != null && inkTool == null, onTurn = turnSong)
+        ) {
             when {
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.notFound || song == null -> Text("Esta música não existe mais.", Modifier.align(Alignment.Center))
@@ -338,15 +379,15 @@ fun SongViewerScreen(
                             onDone = { inkTool = null },
                         )
                     }
-                    SheetArea(
-                        state,
+                    SongTurnAnimation(state, turnDirection) { s -> SheetArea(
+                        s,
                         verticalScroll,
                         Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                         onChordClick = { openChord = it },
                         inkTool = inkTool,
                         inkColor = inkColor,
                         onInkChange = { strokes -> viewModel.setInk(song.ink.with(state.settings.sheetColumns, strokes)) },
-                    )
+                    ) }
                 }
             }
         }
@@ -459,6 +500,7 @@ private fun StageMode(
     metronomeOn: Boolean,
     beat: Int,
     onToggleMetronome: () -> Unit,
+    turnDirection: Int,
 ) {
     val song = state.song ?: return
     var controlsVisible by remember { mutableStateOf(true) }
@@ -478,17 +520,16 @@ private fun StageMode(
         Modifier
             .fillMaxSize()
             .pageTurnKeys(onTurnPage)
-            .pointerInput(Unit) {
+            .swipeToTurnSong(enabled = state.setlist != null) { d -> touch(); if (d > 0) onNext() else onPrevious() }
+            .reliableTap { pos, width ->
                 // Laterais viram a página (como um livro); o meio mostra ou esconde os controles.
-                detectTapGestures(onTap = { pos ->
-                    val edge = size.width * 0.16f
-                    when {
-                        pos.x < edge -> onTurnPage(-1)
-                        pos.x > size.width - edge -> onTurnPage(1)
-                        controlsVisible -> controlsVisible = false
-                        else -> touch()
-                    }
-                })
+                val edge = width * 0.2f
+                when {
+                    pos.x < edge -> onTurnPage(-1)
+                    pos.x > width - edge -> onTurnPage(1)
+                    controlsVisible -> controlsVisible = false
+                    else -> touch()
+                }
             }
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -584,7 +625,9 @@ private fun StageMode(
                 startPadding = 40.dp,
                 showToggle = false,
             )
-            SheetArea(state, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false)
+            SongTurnAnimation(state, turnDirection) { s ->
+                SheetArea(s, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false)
+            }
         }
 
         AnimatedVisibility(
@@ -931,4 +974,37 @@ private fun InkToolbar(
         BarButton("Apagar tudo desta música", onClear) { Icon(Icons.Filled.DeleteSweep, contentDescription = null) }
         BarButton("Concluir", onDone) { Icon(Icons.Filled.Check, contentDescription = null) }
     }
+}
+
+/**
+ * Toque simples que funciona mesmo com a rolagem automática ligada. O detector padrão ignora
+ * o toque quando a área está rolando (a rolagem "segura" o dedo para parar), e era isso que
+ * impedia as laterais do modo palco de virar a página. Aqui o toque é observado antes da
+ * rolagem; só não conta se um botão por cima já tiver usado o toque.
+ */
+private fun Modifier.reliableTap(onTap: (Offset, Float) -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (down.type == PointerType.Stylus || down.type == PointerType.Eraser) return@awaitEachGesture
+        var moved = false
+        var up: PointerInputChange? = null
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Final)
+            val c = event.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+            if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+            if (!c.pressed) { up = c; break }
+        }
+        val change = up ?: return@awaitEachGesture
+        if (!moved && !change.isConsumed && change.uptimeMillis - down.uptimeMillis < 500) {
+            onTap(down.position, size.width.toFloat())
+        }
+    }
+}
+
+private var lastToast: android.widget.Toast? = null
+
+/** Aviso curto ao virar a página no começo ou no fim de uma música fora de repertório. */
+private fun pageToast(context: android.content.Context, text: String) {
+    lastToast?.cancel()
+    lastToast = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
 }
