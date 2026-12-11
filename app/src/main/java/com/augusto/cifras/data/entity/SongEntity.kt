@@ -25,6 +25,13 @@ data class SongEntity(
     @ColumnInfo(name = "scroll_speed") val scrollSpeed: Float?,
     /** Título, artista e letra normalizados (sem acento, minúsculas) para a pesquisa. */
     @ColumnInfo(name = "search_text", defaultValue = "") val searchText: String = "",
+    @ColumnInfo(defaultValue = "") val notes: String = "",
+    /** [com.augusto.cifras.domain.model.SongInk] em JSON; vazio sem anotações. */
+    @ColumnInfo(defaultValue = "") val ink: String = "",
+    val bpm: Int? = null,
+    @ColumnInfo(name = "duration_seconds") val durationSeconds: Int? = null,
+    @ColumnInfo(name = "play_capo") val playCapo: Int? = null,
+    @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long? = null,
 )
 
 /** Projeção leve usada nas listas. */
@@ -36,4 +43,5 @@ data class SongSummaryRow(
     @ColumnInfo(name = "is_favorite") val isFavorite: Boolean,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "search_text") val searchText: String,
+    @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long?,
 )

@@ -238,6 +238,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                Option("Pedal e laterais da tela") {
+                                    Text(
+                                        "No modo palco, tocar na lateral esquerda ou direita vira a página. Pedais Bluetooth de virar página (Page Up/Down ou setas) funcionam dentro e fora do palco.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Option("Metrônomo") {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Switch(
+                                            checked = settings.metronomeSound,
+                                            onCheckedChange = { v -> scope.launch { repo.setMetronomeSound(v) } },
+                                        )
+                                        Text(
+                                            if (settings.metronomeSound) "Com clique" else "Só o pulso visual",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
                         }
                         SettingsArea.ACORDES -> {
                                 Option("Instrumento dos diagramas") {

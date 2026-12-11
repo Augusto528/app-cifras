@@ -19,6 +19,7 @@ data class LibraryUiState(
     val songs: List<SongSummary> = emptyList(),
     val artists: List<String> = emptyList(),
     val totalCount: Int = 0,
+    val recent: List<SongSummary> = emptyList(),
 )
 
 class LibraryViewModel(private val repository: SongRepository) : ViewModel() {
@@ -35,6 +36,7 @@ class LibraryViewModel(private val repository: SongRepository) : ViewModel() {
                     .distinctBy { TextNormalizer.normalize(it) }
                     .sortedBy { TextNormalizer.normalize(it) },
                 totalCount = songs.size,
+                recent = LibrarySearch.recent(songs),
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 

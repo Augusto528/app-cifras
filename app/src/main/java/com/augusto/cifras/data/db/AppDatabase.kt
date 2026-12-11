@@ -18,7 +18,7 @@ import com.augusto.cifras.data.entity.SongEntity
  */
 @Database(
     entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -47,9 +47,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Anotações, desenho, BPM, duração, capotraste para tocar e "aberta por último". */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `notes` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `ink` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `bpm` INTEGER")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `duration_seconds` INTEGER")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `play_capo` INTEGER")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `last_opened_at` INTEGER")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

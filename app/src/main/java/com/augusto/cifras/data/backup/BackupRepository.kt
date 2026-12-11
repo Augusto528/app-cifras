@@ -127,6 +127,7 @@ class BackupRepository(
         id = id, title = title, artist = artist, originalKey = originalKey, tuning = tuning, capo = capo,
         content = content, createdAt = createdAt, updatedAt = updatedAt, isFavorite = isFavorite,
         transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
+        notes = notes, ink = ink, bpm = bpm, durationSeconds = durationSeconds, playCapo = playCapo,
     )
 
     private fun BackupSong.toEntity(): SongEntity {
@@ -136,6 +137,8 @@ class BackupRepository(
             tuning = tuning, capo = capo.coerceIn(0, 12), content = content,
             createdAt = createdAt.takeIf { it > 0 } ?: now, updatedAt = updatedAt.takeIf { it > 0 } ?: now,
             isFavorite = isFavorite, transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
+            notes = notes, ink = ink, bpm = bpm?.coerceIn(20, 300), durationSeconds = durationSeconds,
+            playCapo = playCapo?.coerceIn(0, 12),
         ).toEntity()
     }
 }

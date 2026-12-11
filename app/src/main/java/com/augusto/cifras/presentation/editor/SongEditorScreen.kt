@@ -206,6 +206,36 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
                 modifier = Modifier.weight(1.4f),
             )
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(
+                value = state.bpm,
+                onValueChange = viewModel::onBpmChange,
+                label = { Text("BPM") },
+                placeholder = { Text("Ex.: 90") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = state.duration,
+                onValueChange = viewModel::onDurationChange,
+                label = { Text("Duração") },
+                placeholder = { Text("Ex.: 3:30") },
+                supportingText = { Text("Com a duração, a rolagem ajusta a velocidade sozinha") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        OutlinedTextField(
+            value = state.notes,
+            onValueChange = viewModel::onNotesChange,
+            label = { Text("Anotações") },
+            placeholder = { Text("Ex.: repetir o refrão 2x, entrada no 4") },
+            minLines = 2,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
             "Cifra: acordes na linha de cima e letra na de baixo. Use [Intro], [Refrão], [Solo] etc. para as seções.",
             style = MaterialTheme.typography.bodySmall,

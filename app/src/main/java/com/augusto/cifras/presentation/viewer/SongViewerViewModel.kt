@@ -13,6 +13,8 @@ import com.augusto.cifras.domain.music.Transposer
 import com.augusto.cifras.domain.repository.SetlistRepository
 import com.augusto.cifras.domain.repository.SongRepository
 import com.augusto.cifras.settings.AppSettings
+import com.augusto.cifras.domain.model.SongInk
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.augusto.cifras.settings.ChordInstrument
 import com.augusto.cifras.domain.chords.SongChords
 import com.augusto.cifras.settings.SettingsRepository
@@ -45,6 +47,10 @@ data class SongViewerUiState(
     val chords: List<String> = emptyList(),
     /** Tom de referência (o original, ou o primeiro acorde) para o seletor de tom. */
     val baseKey: String? = null,
+    /** Capotraste que você vai usar (0 = sem capo). */
+    val playCapo: Int = 0,
+    /** Tom das formas tocadas com o capo, quando há capo. */
+    val shapeKey: String? = null,
 )
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
@@ -92,8 +98,13 @@ class SongViewerViewModel(
                 SongViewerUiState(isLoading = false, notFound = true, settings = settings, setlist = pos)
             } else {
                 val steps = Transposer.normalizeSteps(song.transposeSteps)
-                val flats = preferFlats(song, steps, settings.accidentalPreference)
-                val content = Transposer.transposeContent(song.content, steps, flats)
+                // Capotraste inteligente: o tom real fica; os acordes viram as formas com o capo.
+                val capoShift = song.capo - song.effectivePlayCapo
+                val shown = Transposer.normalizeSteps(steps + capoShift)
+                val flats = preferFlats(song, shown, settings.accidentalPreference)
+                val content = Transposer.transposeContent(song.content, shown, flats)
+                val realKey = Transposer.transposeKey(song.originalKey, steps, settings.accidentalPreference)
+                    ?: song.originalKey
                 SongViewerUiState(
                     isLoading = false,
                     song = song,
@@ -101,6 +112,10 @@ class SongViewerViewModel(
                     chords = SongChords.of(content),
                     baseKey = song.originalKey ?: firstChordAsKey(song.content),
                     transposeSteps = steps,
+                    playCapo = song.effectivePlayCapo,
+                    shapeKey = if (song.effectivePlayCapo > 0) {
+                        Transposer.transposeKey(realKey, -song.effectivePlayCapo, settings.accidentalPreference)
+                    } else null,
                     displayedKey = Transposer.transposeKey(song.originalKey, steps, settings.accidentalPreference)
                         ?: song.originalKey,
                     settings = settings,
@@ -172,6 +187,33 @@ class SongViewerViewModel(
     fun changeFontSize(delta: Float) {
         val size = uiState.value.settings.sheetFontSize + delta
         viewModelScope.launch { settingsRepository.setSheetFontSize(size) }
+    }
+
+    init {
+        // Guarda quando cada música foi aberta, para a linha de recentes da biblioteca.
+        viewModelScope.launch {
+            currentSongId.distinctUntilChanged().collect { id -> songs.markOpened(id, System.currentTimeMillis()) }
+        }
+    }
+
+    fun setPlayCapo(capo: Int) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { songs.setPlayCapo(song.id, capo.coerceIn(0, 12)) }
+    }
+
+    fun setBpm(bpm: Int?) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { songs.setBpm(song.id, bpm?.coerceIn(20, 300)) }
+    }
+
+    fun setDuration(seconds: Int?) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { songs.setDuration(song.id, seconds) }
+    }
+
+    fun setInk(ink: SongInk) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { songs.setInk(song.id, ink) }
     }
 
     fun toggleFavorite() {

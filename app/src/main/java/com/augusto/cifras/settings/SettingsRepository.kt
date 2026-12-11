@@ -75,6 +75,8 @@ data class AppSettings(
     val showChordStrip: Boolean = true,
     /** Cifra em 1, 2 ou 3 colunas. */
     val sheetColumns: Int = 1,
+    /** Metrônomo com clique; desligado, só o pulso visual. */
+    val metronomeSound: Boolean = true,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
@@ -105,6 +107,7 @@ class SettingsRepository(private val context: Context) {
         val CHORD_INSTRUMENT = stringPreferencesKey("chord_instrument")
         val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
         val SHEET_COLUMNS = intPreferencesKey("sheet_columns")
+        val METRONOME_SOUND = booleanPreferencesKey("metronome_sound")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -120,6 +123,7 @@ class SettingsRepository(private val context: Context) {
             chordInstrument = enumOrNull<ChordInstrument>(prefs[Keys.CHORD_INSTRUMENT]) ?: ChordInstrument.VIOLAO,
             showChordStrip = prefs[Keys.SHOW_CHORD_STRIP] ?: true,
             sheetColumns = (prefs[Keys.SHEET_COLUMNS] ?: 1).coerceIn(1, AppSettings.MAX_COLUMNS),
+            metronomeSound = prefs[Keys.METRONOME_SOUND] ?: true,
         )
     }
 
@@ -140,6 +144,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setChordInstrument(value: ChordInstrument) = put(Keys.CHORD_INSTRUMENT, value.name)
     suspend fun setSheetColumns(value: Int) {
         context.dataStore.edit { it[Keys.SHEET_COLUMNS] = value.coerceIn(1, AppSettings.MAX_COLUMNS) }
+    }
+
+    suspend fun setMetronomeSound(value: Boolean) {
+        context.dataStore.edit { it[Keys.METRONOME_SOUND] = value }
     }
 
     suspend fun setShowChordStrip(value: Boolean) {

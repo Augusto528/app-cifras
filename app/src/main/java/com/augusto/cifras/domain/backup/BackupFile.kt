@@ -36,6 +36,11 @@ data class BackupSong(
     val isFavorite: Boolean = false,
     val transposeSteps: Int = 0,
     val scrollSpeed: Float? = null,
+    val notes: String = "",
+    val ink: com.augusto.cifras.domain.model.SongInk = com.augusto.cifras.domain.model.SongInk.EMPTY,
+    val bpm: Int? = null,
+    val durationSeconds: Int? = null,
+    val playCapo: Int? = null,
 )
 
 @Serializable

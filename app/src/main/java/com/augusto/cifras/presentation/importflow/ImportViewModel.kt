@@ -193,6 +193,10 @@ class ImportViewModel(
                 isFavorite = previous?.isFavorite ?: false,
                 transposeSteps = 0,
                 scrollSpeed = previous?.scrollSpeed,
+                notes = previous?.notes.orEmpty(),
+                bpm = previous?.bpm,
+                durationSeconds = previous?.durationSeconds,
+                lastOpenedAt = previous?.lastOpenedAt,
             )
             songs.save(song)
             _uiState.update { it.copy(savedId = song.id) }

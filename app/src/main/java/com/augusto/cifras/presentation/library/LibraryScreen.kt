@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.foundation.shape.CircleShape
@@ -156,6 +159,11 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
+                    if (!state.filters.isActive && state.recent.isNotEmpty()) {
+                        item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
+                            RecentRow(state.recent, onOpenSong)
+                        }
+                    }
                     items(state.songs, key = { it.id }) { song ->
                         SongCard(
                             song = song,
@@ -397,3 +405,39 @@ private fun LibraryActions(
         }
     }
 }
+
+/** Linha de músicas abertas recentemente, no topo da biblioteca. */
+@Composable
+private fun RecentRow(songs: List<SongSummary>, onOpenSong: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Recentes", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(songs, key = { "r-" + it.id }) { song ->
+                Surface(
+                    onClick = { onOpenSong(song.id) },
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    modifier = Modifier.width(200.dp),
+                ) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            listOfNotNull(song.artist.ifBlank { null }, song.originalKey).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

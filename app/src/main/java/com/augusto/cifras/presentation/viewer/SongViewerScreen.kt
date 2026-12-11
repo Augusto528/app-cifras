@@ -1,5 +1,36 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.Highlight
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TimerOff
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.sp
+import com.augusto.cifras.domain.model.InkStroke
+import com.augusto.cifras.domain.music.formatDuration
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -127,16 +158,51 @@ fun SongViewerScreen(
     }
     var stageMode by rememberSaveable { mutableStateOf(false) }
     var scrolling by remember { mutableStateOf(false) }
+    var metronomeOn by remember { mutableStateOf(false) }
+    val beat = rememberMetronomeBeat(metronomeOn, song?.bpm, state.settings.metronomeSound)
+    var inkTool by remember { mutableStateOf<InkTool?>(null) }
+    var inkColor by remember { mutableStateOf(INK_COLORS.first()) }
+    var dialog by remember { mutableStateOf<ViewerDialog?>(null) }
+    val scope = rememberCoroutineScope()
 
     // Ao trocar de música no repertório, volta ao topo e pausa a rolagem.
     val verticalScroll = remember(song?.id) { ScrollState(0) }
-    LaunchedEffect(song?.id) { scrolling = false }
+    LaunchedEffect(song?.id) { scrolling = false; metronomeOn = false }
+    LaunchedEffect(stageMode) { if (stageMode) inkTool = null }
+
+    /** Vira uma "página": rola quase uma tela inteira para baixo (1) ou para cima (-1). */
+    val turnPage: (Int) -> Unit = { direction ->
+        scope.launch { verticalScroll.animateScrollBy(direction * verticalScroll.viewportSize * 0.85f) }
+    }
+    val dialogs: @Composable () -> Unit = {
+        val current = song
+        when (dialog) {
+            ViewerDialog.CAPO -> if (current != null) CapoDialog(
+                current = state.playCapo,
+                writtenCapo = current.capo,
+                realKey = state.displayedKey,
+                shapeKeyFor = { n ->
+                    com.augusto.cifras.domain.music.Transposer.transposeKey(state.displayedKey, -n, state.settings.accidentalPreference)
+                },
+                onPick = { viewModel.setPlayCapo(it); dialog = null },
+                onDismiss = { dialog = null },
+            )
+            ViewerDialog.BPM -> BpmDialog(current?.bpm, onSave = { viewModel.setBpm(it); dialog = null }, onDismiss = { dialog = null })
+            ViewerDialog.DURATION -> DurationDialog(
+                current?.durationSeconds,
+                onSave = { viewModel.setDuration(it); dialog = null },
+                onDismiss = { dialog = null },
+            )
+            null -> {}
+        }
+    }
 
     AutoScrollEffect(
         scrollState = verticalScroll,
         running = scrolling && song != null,
         speedLevel = state.scrollSpeed,
         onReachedEnd = { scrolling = false },
+        durationSeconds = song?.durationSeconds,
     )
     KeepScreenOn(enabled = stageMode || scrolling)
     ImmersiveMode(enabled = stageMode)
@@ -158,8 +224,13 @@ fun SongViewerScreen(
             onToggleChords = viewModel::toggleChordStrip,
             onPickKey = { pickingKey = true },
             onCycleColumns = viewModel::cycleColumns,
+            onTurnPage = turnPage,
+            metronomeOn = metronomeOn,
+            beat = beat,
+            onToggleMetronome = { metronomeOn = !metronomeOn },
         )
         keyPicker()
+        dialogs()
         // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
         openChord?.let { symbol ->
             ChordDialog(symbol, state.settings.chordInstrument, onInstrumentChange = null, onDismiss = { openChord = null })
@@ -217,18 +288,30 @@ fun SongViewerScreen(
                 ViewerControls(
                     state = state,
                     scrolling = scrolling,
-                    onToggleScroll = { scrolling = !scrolling },
-                    onSpeed = viewModel::changeScrollSpeed,
-                    onTranspose = viewModel::transposeBy,
-                    onPickKey = { pickingKey = true },
-                    onCycleColumns = viewModel::cycleColumns,
-                    onFontSize = viewModel::changeFontSize,
-                    onCycleAccidentals = viewModel::cycleAccidentals,
+                    metronomeOn = metronomeOn,
+                    beat = beat,
+                    inking = inkTool != null,
+                    actions = ViewerActions(
+                        toggleScroll = { scrolling = !scrolling },
+                        speed = viewModel::changeScrollSpeed,
+                        editDuration = { dialog = ViewerDialog.DURATION },
+                        transpose = viewModel::transposeBy,
+                        pickKey = { pickingKey = true },
+                        pickCapo = { dialog = ViewerDialog.CAPO },
+                        cycleAccidentals = viewModel::cycleAccidentals,
+                        fontSize = viewModel::changeFontSize,
+                        cycleColumns = viewModel::cycleColumns,
+                        editBpm = { dialog = ViewerDialog.BPM },
+                        toggleMetronome = {
+                            if (song.bpm == null) dialog = ViewerDialog.BPM else metronomeOn = !metronomeOn
+                        },
+                        toggleInk = { inkTool = if (inkTool == null) InkTool.PEN else null },
+                    ),
                 )
             }
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
+        Box(Modifier.padding(padding).fillMaxSize().pageTurnKeys(turnPage)) {
             when {
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.notFound || song == null -> Text("Esta música não existe mais.", Modifier.align(Alignment.Center))
@@ -240,11 +323,29 @@ fun SongViewerScreen(
                         onChordClick = { openChord = it },
                         modifier = Modifier.padding(top = 4.dp),
                     )
+                    if (inkTool != null) {
+                        InkToolbar(
+                            tool = inkTool!!,
+                            color = inkColor,
+                            onTool = { inkTool = it },
+                            onColor = { inkColor = it; if (inkTool == InkTool.ERASER) inkTool = InkTool.PEN },
+                            onUndo = {
+                                val cols = state.settings.sheetColumns
+                                val strokes = song.ink.strokes(cols)
+                                if (strokes.isNotEmpty()) viewModel.setInk(song.ink.with(cols, strokes.dropLast(1)))
+                            },
+                            onClear = { viewModel.setInk(song.ink.with(state.settings.sheetColumns, emptyList())) },
+                            onDone = { inkTool = null },
+                        )
+                    }
                     SheetArea(
                         state,
                         verticalScroll,
                         Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                         onChordClick = { openChord = it },
+                        inkTool = inkTool,
+                        inkColor = inkColor,
+                        onInkChange = { strokes -> viewModel.setInk(song.ink.with(state.settings.sheetColumns, strokes)) },
                     )
                 }
             }
@@ -261,6 +362,7 @@ fun SongViewerScreen(
     }
 
     keyPicker()
+    dialogs()
 
     if (addingToSetlist) {
         AddToSetlistDialog(
@@ -280,9 +382,14 @@ private fun SheetArea(
     contentPadding: Modifier,
     showInfo: Boolean = true,
     onChordClick: ((String) -> Unit)? = null,
+    inkTool: InkTool? = null,
+    inkColor: Color = Color.Red,
+    onInkChange: (List<InkStroke>) -> Unit = {},
 ) {
     val song = state.song ?: return
     val columns = state.settings.sheetColumns
+    val emPx = with(LocalDensity.current) { state.settings.sheetFontSize.sp.toPx() }
+    val ink = Modifier.inkLayer(song.ink.strokes(columns), emPx, inkTool, inkColor, onInkChange)
     Column(
         Modifier
             .fillMaxSize()
@@ -304,7 +411,7 @@ private fun SheetArea(
                 fontSize = state.settings.sheetFontSize,
                 onChordClick = onChordClick,
                 // Espaço no fim para a última linha poder subir até o meio da tela.
-                modifier = Modifier.padding(top = 16.dp, bottom = 320.dp),
+                modifier = Modifier.padding(top = 16.dp, bottom = 320.dp).then(ink),
             )
         } else {
             // Colunas de altura parecida, lidas da esquerda para a direita.
@@ -313,7 +420,7 @@ private fun SheetArea(
                 SheetColumns.split(SheetColumns.withoutTabs(state.content), columns)
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 120.dp),
+                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 120.dp).then(ink),
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 repeat(columns) { i ->
@@ -348,6 +455,10 @@ private fun StageMode(
     onToggleChords: () -> Unit,
     onPickKey: () -> Unit,
     onCycleColumns: () -> Unit,
+    onTurnPage: (Int) -> Unit,
+    metronomeOn: Boolean,
+    beat: Int,
+    onToggleMetronome: () -> Unit,
 ) {
     val song = state.song ?: return
     var controlsVisible by remember { mutableStateOf(true) }
@@ -366,8 +477,18 @@ private fun StageMode(
     Box(
         Modifier
             .fillMaxSize()
+            .pageTurnKeys(onTurnPage)
             .pointerInput(Unit) {
-                detectTapGestures(onTap = { if (controlsVisible) controlsVisible = false else touch() })
+                // Laterais viram a página (como um livro); o meio mostra ou esconde os controles.
+                detectTapGestures(onTap = { pos ->
+                    val edge = size.width * 0.16f
+                    when {
+                        pos.x < edge -> onTurnPage(-1)
+                        pos.x > size.width - edge -> onTurnPage(1)
+                        controlsVisible -> controlsVisible = false
+                        else -> touch()
+                    }
+                })
             }
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -395,6 +516,17 @@ private fun StageMode(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    if (song.notes.isNotBlank()) {
+                        Text(
+                            song.notes,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontStyle = FontStyle.Italic,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
                 if (state.chords.isNotEmpty()) {
                     // Só o "V", sem texto: aponta para baixo com os acordes recolhidos.
@@ -420,11 +552,25 @@ private fun StageMode(
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                     }
-                    if (song.capo > 0) {
+                    if (state.playCapo > 0) {
                         Text(
-                            "Capo ${song.capo}ª casa",
+                            "Capo ${state.playCapo}ª" + (state.shapeKey?.let { " · formas de $it" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (metronomeOn) {
+                        // Pulso discreto do metrônomo: acende a cada batida.
+                        val on = beat % 2 == 1
+                        Box(
+                            Modifier
+                                .padding(top = 6.dp)
+                                .size(10.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (on) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                )
                         )
                     }
                 }
@@ -480,6 +626,16 @@ private fun StageMode(
                     IconButton(onClick = { touch(); onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
                     StageDivider()
                     ColumnsButton(state.settings.sheetColumns) { touch(); onCycleColumns() }
+                    if (song.bpm != null) {
+                        StageDivider()
+                        IconButton(onClick = { touch(); onToggleMetronome() }) {
+                            Icon(
+                                if (metronomeOn) Icons.Filled.TimerOff else Icons.Filled.Timer,
+                                contentDescription = if (metronomeOn) "Parar metrônomo" else "Ligar metrônomo",
+                            )
+                        }
+                        Text("${song.bpm}", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
         }
@@ -564,8 +720,17 @@ private fun SongInfo(state: SongViewerUiState) {
             val original = song.originalKey
             add(if (state.transposeSteps != 0 && original != null) "Tom: $key (original $original)" else "Tom: $key")
         }
-        if (song.capo > 0) add("Capotraste na ${song.capo}ª casa")
+        if (state.playCapo > 0) add("Capo ${state.playCapo}ª" + (state.shapeKey?.let { " (formas de $it)" } ?: ""))
         song.tuning?.takeIf { it.isNotBlank() }?.let { add("Afinação: $it") }
+    }
+    if (song.notes.isNotBlank()) {
+        Text(
+            song.notes,
+            style = MaterialTheme.typography.bodyLarge,
+            fontStyle = FontStyle.Italic,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 4.dp),
+        )
     }
     if (parts.isNotEmpty()) {
         Text(
@@ -576,18 +741,35 @@ private fun SongInfo(state: SongViewerUiState) {
     }
 }
 
+/** Ações da barra de controles da cifra (fora do modo palco). */
+class ViewerActions(
+    val toggleScroll: () -> Unit,
+    val speed: (Float) -> Unit,
+    val editDuration: () -> Unit,
+    val transpose: (Int) -> Unit,
+    val pickKey: () -> Unit,
+    val pickCapo: () -> Unit,
+    val cycleAccidentals: () -> Unit,
+    val fontSize: (Float) -> Unit,
+    val cycleColumns: () -> Unit,
+    val editBpm: () -> Unit,
+    val toggleMetronome: () -> Unit,
+    val toggleInk: () -> Unit,
+)
+
+/**
+ * Barra de baixo enxuta: ícones e valores curtos. Segurar qualquer botão mostra o que ele faz.
+ */
 @Composable
 private fun ViewerControls(
     state: SongViewerUiState,
     scrolling: Boolean,
-    onToggleScroll: () -> Unit,
-    onSpeed: (Float) -> Unit,
-    onTranspose: (Int) -> Unit,
-    onPickKey: () -> Unit,
-    onCycleColumns: () -> Unit,
-    onFontSize: (Float) -> Unit,
-    onCycleAccidentals: () -> Unit,
+    metronomeOn: Boolean,
+    beat: Int,
+    inking: Boolean,
+    actions: ViewerActions,
 ) {
+    val song = state.song ?: return
     Column {
         HorizontalDivider()
         Row(
@@ -595,54 +777,158 @@ private fun ViewerControls(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            Text("Rolagem", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(end = 4.dp))
-            ScrollControls(state.scrollSpeed, scrolling, onToggleScroll, onSpeed)
+            // Rolagem
+            BarButton(if (scrolling) "Pausar rolagem" else "Iniciar rolagem", actions.toggleScroll, highlighted = true) {
+                Icon(if (scrolling) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
+            }
+            BarButton("Rolagem mais lenta", { actions.speed(-1f) }, enabled = song.durationSeconds == null) {
+                Icon(Icons.Filled.Remove, contentDescription = null)
+            }
+            BarButton(
+                if (song.durationSeconds != null) "Duração da música (a rolagem se ajusta a ela)" else "Velocidade; toque para usar a duração da música",
+                actions.editDuration,
+            ) {
+                BarValue(song.durationSeconds?.let { "⏱ " + formatDuration(it) } ?: "${state.scrollSpeed.toInt()}")
+            }
+            BarButton("Rolagem mais rápida", { actions.speed(1f) }, enabled = song.durationSeconds == null) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+            }
 
-            ControlDivider()
+            ControlDivider(6.dp)
 
-            Text("Tom", style = MaterialTheme.typography.labelLarge)
-            IconButton(onClick = { onTranspose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = "Diminuir meio tom") }
-            TextButton(onClick = onPickKey) {
+            // Tom e capotraste
+            BarButton("Meio tom abaixo", { actions.transpose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = null) }
+            BarButton("Escolher o tom", actions.pickKey) {
                 val steps = state.transposeSteps
-                Text(
-                    (state.displayedKey ?: "") + when {
-                        steps > 0 -> "  (+$steps)"
-                        steps < 0 -> "  ($steps)"
-                        else -> if (state.displayedKey == null) "Original" else ""
-                    },
-                    fontWeight = FontWeight.Bold,
+                BarValue((state.displayedKey ?: "Tom") + if (steps != 0) " (${if (steps > 0) "+" else ""}$steps)" else "")
+            }
+            BarButton("Meio tom acima", { actions.transpose(1) }) { Icon(Icons.Filled.Add, contentDescription = null) }
+            BarButton("Capotraste", actions.pickCapo, highlighted = state.playCapo > 0) {
+                BarValue(if (state.playCapo > 0) "Capo ${state.playCapo}" else "Capo")
+            }
+            BarButton(
+                when (state.settings.accidentalPreference) {
+                    AccidentalPreference.AUTO -> "Sustenidos ou bemóis: automático"
+                    AccidentalPreference.SHARPS -> "Sempre sustenidos"
+                    AccidentalPreference.FLATS -> "Sempre bemóis"
+                },
+                actions.cycleAccidentals,
+            ) {
+                BarValue(
+                    when (state.settings.accidentalPreference) {
+                        AccidentalPreference.AUTO -> "♯♭"
+                        AccidentalPreference.SHARPS -> "♯"
+                        AccidentalPreference.FLATS -> "♭"
+                    }
                 )
             }
-            IconButton(onClick = { onTranspose(1) }) { Icon(Icons.Filled.Add, contentDescription = "Aumentar meio tom") }
 
-            ControlDivider()
+            ControlDivider(6.dp)
 
-            AssistChip(
-                onClick = onCycleAccidentals,
-                label = {
-                    Text(
-                        when (state.settings.accidentalPreference) {
-                            AccidentalPreference.AUTO -> "♯/♭ automático"
-                            AccidentalPreference.SHARPS -> "Sustenidos ♯"
-                            AccidentalPreference.FLATS -> "Bemóis ♭"
-                        }
-                    )
-                },
-            )
+            // Leitura
+            BarButton("Diminuir fonte", { actions.fontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = null) }
+            BarButton("Aumentar fonte", { actions.fontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = null) }
+            BarButton("Colunas", actions.cycleColumns) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.ViewColumn, contentDescription = null)
+                    BarValue(" ${state.settings.sheetColumns}")
+                }
+            }
 
-            ControlDivider()
+            ControlDivider(6.dp)
 
-            IconButton(onClick = { onFontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte") }
-            Text("${state.settings.sheetFontSize.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(28.dp))
-            IconButton(onClick = { onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
-
-            ControlDivider()
-
-            ColumnsButton(state.settings.sheetColumns, onCycleColumns)
+            // Metrônomo e anotações
+            BarButton("Andamento (BPM)", actions.editBpm) { BarValue("♩ ${song.bpm ?: "–"}") }
+            BarButton(
+                if (metronomeOn) "Parar metrônomo" else "Ligar metrônomo",
+                actions.toggleMetronome,
+                highlighted = metronomeOn && beat % 2 == 1,
+            ) {
+                Icon(if (metronomeOn) Icons.Filled.TimerOff else Icons.Filled.Timer, contentDescription = null)
+            }
+            BarButton("Anotar com a S Pen", actions.toggleInk, highlighted = inking) {
+                Icon(Icons.Filled.Draw, contentDescription = null)
+            }
         }
+    }
+}
+
+private enum class ViewerDialog { CAPO, BPM, DURATION }
+
+/** Cores da caneta: vermelho, azul, verde e o amarelo do marca-texto. */
+private val INK_COLORS = listOf(Color(0xFFD32F2F), Color(0xFF1E6FD9), Color(0xFF2E8B57))
+private val HIGHLIGHTER_COLOR = Color(0xFFFFD54F)
+
+/**
+ * Teclas de pedal de virar página (Page Down/Up, setas, espaço) rolam uma tela.
+ * Pedais Bluetooth costumam se apresentar como teclado e mandar essas teclas.
+ */
+@Composable
+private fun Modifier.pageTurnKeys(onTurnPage: (Int) -> Unit): Modifier {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    return this
+        .focusRequester(focus)
+        .focusable()
+        .onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (e.key) {
+                Key.PageDown, Key.DirectionDown, Key.DirectionRight, Key.Spacebar, Key.MediaNext -> { onTurnPage(1); true }
+                Key.PageUp, Key.DirectionUp, Key.DirectionLeft, Key.MediaPrevious -> { onTurnPage(-1); true }
+                else -> false
+            }
+        }
+}
+
+/** Ferramentas de anotação com a S Pen (o dedo continua rolando a cifra). */
+@Composable
+private fun InkToolbar(
+    tool: InkTool,
+    color: Color,
+    onTool: (InkTool) -> Unit,
+    onColor: (Color) -> Unit,
+    onUndo: () -> Unit,
+    onClear: () -> Unit,
+    onDone: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Escreva com a S Pen",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        INK_COLORS.forEach { c ->
+            val selected = tool == InkTool.PEN && c == color
+            Box(
+                Modifier
+                    .padding(4.dp)
+                    .size(if (selected) 30.dp else 24.dp)
+                    .clip(CircleShape)
+                    .background(c)
+                    .clickable { onColor(c); onTool(InkTool.PEN) }
+                    .semantics { contentDescription = "Caneta" }
+            )
+        }
+        BarButton("Marca-texto", { onTool(InkTool.HIGHLIGHTER); onColor(HIGHLIGHTER_COLOR) }, highlighted = tool == InkTool.HIGHLIGHTER) {
+            Icon(Icons.Filled.Highlight, contentDescription = null)
+        }
+        BarButton("Borracha (ou o botão da S Pen)", { onTool(InkTool.ERASER) }, highlighted = tool == InkTool.ERASER) {
+            Icon(Icons.Filled.CleaningServices, contentDescription = null)
+        }
+        BarButton("Desfazer o último traço", onUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) }
+        BarButton("Apagar tudo desta música", onClear) { Icon(Icons.Filled.DeleteSweep, contentDescription = null) }
+        BarButton("Concluir", onDone) { Icon(Icons.Filled.Check, contentDescription = null) }
     }
 }

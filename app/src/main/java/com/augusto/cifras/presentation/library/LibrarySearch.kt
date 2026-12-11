@@ -15,6 +15,10 @@ data class LibraryFilters(
 }
 
 object LibrarySearch {
+    /** Últimas músicas abertas, da mais recente para a mais antiga. */
+    fun recent(songs: List<SongSummary>, limit: Int = 10): List<SongSummary> =
+        songs.filter { it.lastOpenedAt != null }.sortedByDescending { it.lastOpenedAt }.take(limit)
+
     /**
      * Pesquisa: cada palavra digitada precisa aparecer no título, no artista ou na letra.
      * Resultados com a busca no título vêm primeiro.

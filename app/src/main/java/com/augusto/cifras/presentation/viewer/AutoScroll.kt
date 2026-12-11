@@ -32,10 +32,13 @@ fun AutoScrollEffect(
     running: Boolean,
     speedLevel: Float,
     onReachedEnd: () -> Unit,
+    /** Com a duração da música, a velocidade é a necessária para chegar ao fim nesse tempo. */
+    durationSeconds: Int? = null,
 ) {
     val density = LocalDensity.current
     val pxPerSecond by rememberUpdatedState(with(density) { scrollDpPerSecond(speedLevel).dp.toPx() })
     val reachedEnd by rememberUpdatedState(onReachedEnd)
+    val duration by rememberUpdatedState(durationSeconds)
 
     LaunchedEffect(running, scrollState) {
         if (!running) return@LaunchedEffect
@@ -49,7 +52,8 @@ fun AutoScrollEffect(
             val now = withFrameNanos { it }
             val seconds = (now - last) / 1_000_000_000f
             last = now
-            pending += pxPerSecond * seconds
+            val speed = duration?.let { scrollState.maxValue.toFloat() / it } ?: pxPerSecond
+            pending += speed * seconds
             if (pending >= 1f) {
                 val consumed = scrollState.scrollBy(pending)
                 pending -= consumed

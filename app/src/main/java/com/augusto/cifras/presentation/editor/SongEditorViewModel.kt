@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.domain.model.Song
 import com.augusto.cifras.domain.music.Note
 import com.augusto.cifras.domain.music.capitalizeFirst
+import com.augusto.cifras.domain.music.formatDuration
+import com.augusto.cifras.domain.music.parseDuration
 import com.augusto.cifras.domain.repository.SongRepository
 import com.augusto.cifras.importer.text.ChordSheetFormatter
 import com.augusto.cifras.importer.text.ChordSheetTextParser
@@ -24,6 +26,10 @@ data class SongEditorUiState(
     val capo: String = "",
     val tuning: String = "",
     val body: String = "",
+    val notes: String = "",
+    val bpm: String = "",
+    /** "3:30" ou segundos. */
+    val duration: String = "",
     val titleError: String? = null,
     val keyError: String? = null,
     val capoError: String? = null,
@@ -66,6 +72,9 @@ class SongEditorViewModel(
                         capo = if (song.capo > 0) song.capo.toString() else "",
                         tuning = song.tuning.orEmpty(),
                         body = ChordSheetFormatter.format(song.content),
+                        notes = song.notes,
+                        bpm = song.bpm?.toString().orEmpty(),
+                        duration = song.durationSeconds?.let(::formatDuration).orEmpty(),
                     )
                 }
             }
@@ -78,6 +87,9 @@ class SongEditorViewModel(
     fun onCapoChange(v: String) = edit { copy(capo = v.filter(Char::isDigit).take(2), capoError = null) }
     fun onTuningChange(v: String) = edit { copy(tuning = v.capitalizeFirst()) }
     fun onBodyChange(v: String) = edit { copy(body = v) }
+    fun onNotesChange(v: String) = edit { copy(notes = v.capitalizeFirst()) }
+    fun onBpmChange(v: String) = edit { copy(bpm = v.filter(Char::isDigit).take(3)) }
+    fun onDurationChange(v: String) = edit { copy(duration = v.filter { it.isDigit() || it == ':' }.take(6)) }
 
     private inline fun edit(crossinline block: SongEditorUiState.() -> SongEditorUiState) {
         _uiState.update { it.block().copy(hasChanges = true) }
@@ -116,6 +128,12 @@ class SongEditorViewModel(
                 isFavorite = base?.isFavorite ?: false,
                 transposeSteps = base?.transposeSteps ?: 0,
                 scrollSpeed = base?.scrollSpeed,
+                notes = state.notes.trim(),
+                ink = base?.ink ?: com.augusto.cifras.domain.model.SongInk.EMPTY,
+                bpm = state.bpm.toIntOrNull()?.takeIf { it in 20..300 },
+                durationSeconds = parseDuration(state.duration),
+                playCapo = base?.playCapo,
+                lastOpenedAt = base?.lastOpenedAt,
             )
             repository.save(song)
             _uiState.update { it.copy(isSaving = false, hasChanges = false, savedId = song.id) }
