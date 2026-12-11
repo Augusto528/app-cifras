@@ -5,6 +5,17 @@ O Android só instala uma versão nova do app por cima da anterior se as duas ti
 as músicas seriam apagadas. Este passo a passo é feito **uma vez só**, de preferência num
 computador (copiar textos longos é mais fácil que no tablet).
 
+## Parte 0: deixar a main como branch padrão (1 minuto, só se ainda não fez)
+
+O GitHub só mostra em **Actions** os botões que estão na branch padrão. Se a padrão não for a
+**main**, o item "Gerar chave de assinatura" não aparece.
+
+1. Abra https://github.com/Augusto528/app-cifras/settings (aba **Settings** do repositório).
+2. Em **General**, procure **Default branch**. Se aparecer outra branch (por exemplo, `probe`),
+   clique no ícone de duas setas ao lado, escolha **main**, clique em **Update** e confirme.
+3. (Opcional) Em https://github.com/Augusto528/app-cifras/branches, apague as branches
+   `probe` e `proxima-versao` pelo ícone de lixeira. Elas não são mais usadas.
+
 ## Parte 1: gerar a chave (2 minutos)
 
 1. Abra https://github.com/Augusto528/app-cifras e entre na sua conta do GitHub.
