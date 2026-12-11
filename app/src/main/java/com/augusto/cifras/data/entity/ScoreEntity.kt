@@ -18,4 +18,8 @@ data class ScoreEntity(
     @ColumnInfo(defaultValue = "") val ink: String = "",
     /** Não é mais usado (as pastas ficam em folder_scores); mantido para não refazer a tabela. */
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
+    /** Última página aberta, para voltar a ela. */
+    @ColumnInfo(name = "last_page") val lastPage: Int? = null,
+    /** Cortar as margens brancas das páginas. */
+    @ColumnInfo(name = "crop_margins", defaultValue = "0") val cropMargins: Boolean = false,
 )

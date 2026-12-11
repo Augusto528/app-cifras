@@ -139,7 +139,13 @@ fun SetlistDetailScreen(
                                 val sub = listOfNotNull(
                                     "Partitura (PDF)".takeIf { entry.isScore },
                                     entry.artist.takeIf { it.isNotBlank() },
-                                    entry.originalKey?.takeIf { it.isNotBlank() }?.let { "Tom $it" },
+                                    entry.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
+                                        val shown = entry.transposeSteps?.let {
+                                            com.augusto.cifras.domain.music.Transposer.transposeKey(key, it, com.augusto.cifras.domain.music.AccidentalPreference.AUTO)
+                                        }
+                                        if (shown != null) "Tom $shown (neste repertório)" else "Tom $key"
+                                    },
+                                    entry.playCapo?.takeIf { it > 0 }?.let { "capo ${it}ª" },
                                 ).joinToString(" · ")
                                 if (sub.isNotEmpty()) {
                                     Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -163,6 +163,10 @@ fun SongViewerScreen(
                 preference = state.settings.accidentalPreference,
                 onPick = { steps -> viewModel.setTranspose(steps); pickingKey = false },
                 onDismiss = { pickingKey = false },
+                setlistNote = if (state.setlistKey) "Vale só para o repertório \"${state.setlist?.name.orEmpty()}\"; a música não muda." else null,
+                onUseSongKey = if (state.hasSetlistOverride) {
+                    { viewModel.clearSetlistKey(); pickingKey = false }
+                } else null,
             )
         }
     }
@@ -223,6 +227,7 @@ fun SongViewerScreen(
                 },
                 onPick = { viewModel.setPlayCapo(it); dialog = null },
                 onDismiss = { dialog = null },
+                setlistNote = if (state.setlistKey) "Vale só para o repertório \"${state.setlist?.name.orEmpty()}\"." else null,
             )
             ViewerDialog.BPM -> BpmDialog(current?.bpm, onSave = { viewModel.setBpm(it); dialog = null }, onDismiss = { dialog = null })
             ViewerDialog.DURATION -> DurationDialog(
@@ -783,6 +788,7 @@ private fun SongInfo(state: SongViewerUiState) {
             add(if (state.transposeSteps != 0 && original != null) "Tom: $key (original $original)" else "Tom: $key")
         }
         if (state.playCapo > 0) add("Capo ${state.playCapo}ª" + (state.shapeKey?.let { " (formas de $it)" } ?: ""))
+        if (state.hasSetlistOverride) add("tom deste repertório")
         song.tuning?.takeIf { it.isNotBlank() }?.let { add("Afinação: $it") }
     }
     if (song.notes.isNotBlank()) {

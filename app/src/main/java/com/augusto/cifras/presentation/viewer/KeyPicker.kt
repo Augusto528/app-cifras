@@ -42,6 +42,9 @@ fun KeyPickerDialog(
     preference: AccidentalPreference,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
+    /** Tocando num repertório: o tom escolhido vale só para ele. */
+    setlistNote: String? = null,
+    onUseSongKey: (() -> Unit)? = null,
 ) {
     val options = keyOptions(baseKey, preference)
     AlertDialog(
@@ -67,6 +70,12 @@ fun KeyPickerDialog(
                             },
                         )
                     }
+                }
+                setlistNote?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                onUseSongKey?.let { use ->
+                    TextButton(onClick = use) { Text("Usar o tom e o capo salvos na música") }
                 }
                 if (baseKey != null) {
                     Text(

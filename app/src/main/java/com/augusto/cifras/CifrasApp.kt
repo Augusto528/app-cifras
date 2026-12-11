@@ -1,5 +1,6 @@
 package com.augusto.cifras
 
+import com.augusto.cifras.data.backup.AutoBackup
 import com.augusto.cifras.data.repository.ScoreRepository
 import com.augusto.cifras.data.repository.FolderRepository
 import android.app.Application
@@ -51,9 +52,12 @@ class AppContainer(private val context: Context) {
         BackupRepository(database, version, scoreRepository, context.cacheDir, folderRepository)
     }
 
+    val autoBackup: AutoBackup by lazy { AutoBackup(context, backupRepository, settingsRepository) }
+
     /** Tarefas rápidas ao abrir o app, como completar dados de versões antigas. */
     suspend fun runMaintenance() {
         runCatching { roomSongRepository.backfillSearchText() }
+        runCatching { autoBackup.runIfDue() }
     }
 }
 

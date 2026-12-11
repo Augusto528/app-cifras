@@ -48,6 +48,10 @@ data class SetlistSongEntity(
     @ColumnInfo(name = "song_id") val songId: String? = null,
     @ColumnInfo(name = "score_id") val scoreId: String? = null,
     val position: Int,
+    /** Tom só neste repertório (semitons); nulo = o tom salvo na música. */
+    @ColumnInfo(name = "transpose_steps") val transposeSteps: Int? = null,
+    /** Capotraste só neste repertório; nulo = o da música. */
+    @ColumnInfo(name = "play_capo") val playCapo: Int? = null,
 )
 
 data class SetlistSummaryRow(
@@ -65,4 +69,6 @@ data class SetlistEntryRow(
     val title: String,
     val artist: String,
     @ColumnInfo(name = "original_key") val originalKey: String?,
+    @ColumnInfo(name = "transpose_steps") val transposeSteps: Int?,
+    @ColumnInfo(name = "play_capo") val playCapo: Int?,
 )

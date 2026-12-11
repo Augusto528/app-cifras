@@ -55,6 +55,10 @@ data class SongViewerUiState(
     val shapeKey: String? = null,
     /** Preenchido quando o item atual é uma partitura em PDF (aí [song] fica nulo). */
     val score: Score? = null,
+    /** Tocando num repertório: tom e capo mudados aqui valem só para este repertório. */
+    val setlistKey: Boolean = false,
+    /** Este item do repertório tem tom ou capo próprios. */
+    val hasSetlistOverride: Boolean = false,
 )
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
@@ -106,21 +110,28 @@ class SongViewerViewModel(
     val allSetlists: StateFlow<List<Setlist>> = setlists.observeSetlists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Item atual do repertório, com o tom e o capo próprios dele. */
+    private val currentEntry: Flow<SetlistEntry?> = combine(entries, index) { list, i -> list.getOrNull(i) }
+
     val uiState: StateFlow<SongViewerUiState> =
         combine(
             loaded,
             settingsRepository.settings,
             position,
-        ) { item, settings, pos ->
+            currentEntry,
+        ) { item, settings, pos, entry ->
             val song = item.song
             if (item.score != null) {
                 SongViewerUiState(isLoading = false, score = item.score, settings = settings, setlist = pos)
             } else if (song == null) {
                 SongViewerUiState(isLoading = false, notFound = true, settings = settings, setlist = pos)
             } else {
-                val steps = Transposer.normalizeSteps(song.transposeSteps)
+                // No repertório, o item pode ter tom e capo próprios.
+                val ownEntry = entry?.takeIf { it.songId == song.id }
+                val steps = Transposer.normalizeSteps(ownEntry?.transposeSteps ?: song.transposeSteps)
+                val playCapo = ownEntry?.playCapo ?: song.effectivePlayCapo
                 // Capotraste inteligente: o tom real fica; os acordes viram as formas com o capo.
-                val capoShift = song.capo - song.effectivePlayCapo
+                val capoShift = song.capo - playCapo
                 val shown = Transposer.normalizeSteps(steps + capoShift)
                 val flats = preferFlats(song, shown, settings.accidentalPreference)
                 val content = Transposer.transposeContent(song.content, shown, flats)
@@ -133,9 +144,11 @@ class SongViewerViewModel(
                     chords = SongChords.of(content),
                     baseKey = song.originalKey ?: firstChordAsKey(song.content),
                     transposeSteps = steps,
-                    playCapo = song.effectivePlayCapo,
-                    shapeKey = if (song.effectivePlayCapo > 0) {
-                        Transposer.transposeKey(realKey, -song.effectivePlayCapo, settings.accidentalPreference)
+                    playCapo = playCapo,
+                    setlistKey = ownEntry != null,
+                    hasSetlistOverride = ownEntry?.hasOverride == true,
+                    shapeKey = if (playCapo > 0) {
+                        Transposer.transposeKey(realKey, -playCapo, settings.accidentalPreference)
                     } else null,
                     displayedKey = Transposer.transposeKey(song.originalKey, steps, settings.accidentalPreference)
                         ?: song.originalKey,
@@ -195,7 +208,28 @@ class SongViewerViewModel(
 
     private fun setSteps(steps: Int) {
         val id = uiState.value.song?.id ?: return
-        viewModelScope.launch { songs.setTransposeSteps(id, steps) }
+        val entry = entryForCurrentSong()
+        viewModelScope.launch {
+            if (entry != null) setlists.setEntryTranspose(entry.entryId, steps) else songs.setTransposeSteps(id, steps)
+        }
+    }
+
+    /** Item do repertório da música aberta, se ela está sendo tocada num repertório. */
+    private fun entryForCurrentSong(): SetlistEntry? {
+        if (setlistId == null) return null
+        val song = uiState.value.song ?: return null
+        return lastEntries.getOrNull(index.value)?.takeIf { it.songId == song.id }
+    }
+
+    private var lastEntries: List<SetlistEntry> = emptyList()
+
+    /** Volta este item do repertório ao tom e ao capo salvos na música. */
+    fun clearSetlistKey() {
+        val entry = entryForCurrentSong() ?: return
+        viewModelScope.launch {
+            setlists.setEntryTranspose(entry.entryId, null)
+            setlists.setEntryCapo(entry.entryId, null)
+        }
     }
 
     fun changeScrollSpeed(delta: Float) {
@@ -211,6 +245,7 @@ class SongViewerViewModel(
     }
 
     init {
+        viewModelScope.launch { entries.collect { lastEntries = it } }
         // Guarda quando cada música foi aberta, para a linha de recentes da biblioteca.
         viewModelScope.launch {
             currentItem.collect { ref ->
@@ -222,7 +257,11 @@ class SongViewerViewModel(
 
     fun setPlayCapo(capo: Int) {
         val song = uiState.value.song ?: return
-        viewModelScope.launch { songs.setPlayCapo(song.id, capo.coerceIn(0, 12)) }
+        val entry = entryForCurrentSong()
+        viewModelScope.launch {
+            if (entry != null) setlists.setEntryCapo(entry.entryId, capo.coerceIn(0, 12))
+            else songs.setPlayCapo(song.id, capo.coerceIn(0, 12))
+        }
     }
 
     fun setBpm(bpm: Int?) {

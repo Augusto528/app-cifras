@@ -25,7 +25,7 @@ import com.augusto.cifras.data.entity.SongEntity
 @Database(
     entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class, FolderEntity::class,
         FolderSongEntity::class, FolderScoreEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -146,9 +146,19 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Versão 7: tom e capo por repertório; última página e corte de margens das partituras. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `setlist_songs` ADD COLUMN `transpose_steps` INTEGER")
+                db.execSQL("ALTER TABLE `setlist_songs` ADD COLUMN `play_capo` INTEGER")
+                db.execSQL("ALTER TABLE `scores` ADD COLUMN `last_page` INTEGER")
+                db.execSQL("ALTER TABLE `scores` ADD COLUMN `crop_margins` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.augusto.cifras.domain.music.AccidentalPreference
@@ -59,6 +60,25 @@ enum class PaletteColor(val label: String, val argb: Long) {
     GRAPHITE("Grafite", 0xFF455A64),
 }
 
+/** De quanto em quanto tempo o backup automático roda (ele sempre roda ao sair do app). */
+enum class AutoBackupInterval(val label: String, val millis: Long) {
+    ALWAYS("Sempre que sair do app", 0L),
+    DAILY("Uma vez por dia", 24L * 60 * 60 * 1000),
+    WEEKLY("Uma vez por semana", 7L * 24 * 60 * 60 * 1000),
+}
+
+data class AutoBackupConfig(
+    /** Arquivo de destino (por exemplo, no Google Drive); nulo = desligado. */
+    val uri: String? = null,
+    val interval: AutoBackupInterval = AutoBackupInterval.DAILY,
+    val lastSuccess: Long? = null,
+    val lastError: String? = null,
+) {
+    val enabled: Boolean get() = uri != null
+
+    fun isDue(now: Long): Boolean = enabled && (lastSuccess == null || now - lastSuccess >= interval.millis)
+}
+
 data class AppSettings(
     val sheetFontSize: Float = DEFAULT_FONT_SIZE,
     val accidentalPreference: AccidentalPreference = AccidentalPreference.AUTO,
@@ -108,6 +128,36 @@ class SettingsRepository(private val context: Context) {
         val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
         val SHEET_COLUMNS = intPreferencesKey("sheet_columns")
         val METRONOME_SOUND = booleanPreferencesKey("metronome_sound")
+        val AUTO_BACKUP_URI = stringPreferencesKey("auto_backup_uri")
+        val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
+        val AUTO_BACKUP_LAST = longPreferencesKey("auto_backup_last")
+        val AUTO_BACKUP_ERROR = stringPreferencesKey("auto_backup_error")
+    }
+
+    /** Configuração e situação do backup automático. */
+    val autoBackup: Flow<AutoBackupConfig> = context.dataStore.data.map { prefs ->
+        AutoBackupConfig(
+            uri = prefs[Keys.AUTO_BACKUP_URI],
+            interval = enumOrNull<AutoBackupInterval>(prefs[Keys.AUTO_BACKUP_INTERVAL]) ?: AutoBackupInterval.DAILY,
+            lastSuccess = prefs[Keys.AUTO_BACKUP_LAST],
+            lastError = prefs[Keys.AUTO_BACKUP_ERROR],
+        )
+    }
+
+    suspend fun setAutoBackupUri(uri: String?) {
+        context.dataStore.edit {
+            if (uri == null) it.remove(Keys.AUTO_BACKUP_URI) else it[Keys.AUTO_BACKUP_URI] = uri
+            it.remove(Keys.AUTO_BACKUP_ERROR)
+        }
+    }
+
+    suspend fun setAutoBackupInterval(value: AutoBackupInterval) = put(Keys.AUTO_BACKUP_INTERVAL, value.name)
+
+    suspend fun recordAutoBackup(time: Long?, error: String?) {
+        context.dataStore.edit {
+            if (time != null) it[Keys.AUTO_BACKUP_LAST] = time
+            if (error == null) it.remove(Keys.AUTO_BACKUP_ERROR) else it[Keys.AUTO_BACKUP_ERROR] = error
+        }
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->

@@ -1,5 +1,6 @@
 package com.augusto.cifras.data.backup
 
+import com.augusto.cifras.domain.backup.BackupItemKey
 import com.augusto.cifras.data.entity.FolderScoreEntity
 import com.augusto.cifras.data.entity.FolderSongEntity
 import com.augusto.cifras.data.repository.FolderRepository
@@ -139,12 +140,19 @@ class BackupRepository(
                     items = entries[s.id].orEmpty().sortedBy { it.position }.mapNotNull { e ->
                         e.songId?.let { "song:$it" } ?: e.scoreId?.let { "score:$it" }
                     },
+                    itemKeys = entries[s.id].orEmpty().sortedBy { it.position }
+                        .filter { it.songId != null || it.scoreId != null }
+                        .map { e ->
+                            if (e.transposeSteps == null && e.playCapo == null) null
+                            else BackupItemKey(e.transposeSteps, e.playCapo)
+                        },
                 )
             },
             scores = scores.getAll().map {
                 BackupScore(
                     it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink,
                     folderIds = scoreFolders[it.id].orEmpty(),
+                    cropMargins = it.cropMargins,
                 )
             },
             folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color) },
@@ -211,14 +219,18 @@ class BackupRepository(
             val existingSetlists = setlistDao.getAll().associateBy { it.id }
             for (s in plan.setlists) {
                 val items: List<SetlistSongEntity> = if (s.items.isNotEmpty()) {
-                    s.items.mapNotNull { item ->
+                    s.items.mapIndexedNotNull { index, item ->
+                        val key = s.itemKeys.getOrNull(index)
                         when {
                             item.startsWith("song:") -> actions.idMap[item.removePrefix("song:")]
                                 ?.let { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
                             item.startsWith("score:") -> scoreIdMap[item.removePrefix("score:")]
                                 ?.let { SetlistSongEntity(setlistId = "", scoreId = it, position = 0) }
                             else -> null
-                        }
+                        }?.copy(
+                            transposeSteps = key?.transposeSteps?.coerceIn(-11, 11),
+                            playCapo = key?.playCapo?.coerceIn(0, 12),
+                        )
                     }
                 } else {
                     s.songIds.mapNotNull { actions.idMap[it] }.map { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
@@ -312,6 +324,7 @@ class BackupRepository(
                     createdAt = b.createdAt.takeIf { it > 0 } ?: now,
                     updatedAt = b.updatedAt.takeIf { it > 0 } ?: now,
                     ink = b.ink,
+                    cropMargins = b.cropMargins,
                 )
             )
             map[b.id] = b.id

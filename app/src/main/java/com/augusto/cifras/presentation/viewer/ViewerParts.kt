@@ -108,6 +108,7 @@ fun CapoDialog(
     shapeKeyFor: (Int) -> String?,
     onPick: (Int) -> Unit,
     onDismiss: () -> Unit,
+    setlistNote: String? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -118,6 +119,9 @@ fun CapoDialog(
                     "Os acordes viram as formas que você toca com o capo; o tom real não muda.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                setlistNote?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     (0..12).forEach { n ->
                         FilterChip(

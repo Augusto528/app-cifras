@@ -1,5 +1,14 @@
 package com.augusto.cifras.presentation.settings
 
+import com.augusto.cifras.data.backup.AutoBackup
+import com.augusto.cifras.settings.AutoBackupInterval
+import com.augusto.cifras.settings.AutoBackupConfig
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Card
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -106,6 +115,7 @@ fun BackupSection() {
             if (busy) CircularProgressIndicator(Modifier.padding(start = 8.dp))
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        AutoBackupCard()
     }
 
     pendingPlan?.let { plan ->
@@ -195,5 +205,95 @@ private fun StrategyOption(label: String, selected: Boolean, onClick: () -> Unit
     Row(verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = selected, onClick = onClick)
         Text(label)
+    }
+}
+
+/**
+ * Backup automático: o arquivo é escolhido uma vez (no Google Drive, por exemplo) e o app o
+ * regrava sozinho ao sair, no intervalo escolhido.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AutoBackupCard() {
+    val context = LocalContext.current
+    val container = context.appContainer
+    val config by container.settingsRepository.autoBackup.collectAsStateWithLifecycle(initialValue = AutoBackupConfig())
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var confirmOff by remember { mutableStateOf(false) }
+    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch { container.autoBackup.setTarget(uri); busy = false }
+    }
+    Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    "Backup automático",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 10.dp).weight(1f),
+                )
+                Switch(
+                    checked = config.enabled,
+                    onCheckedChange = { on -> if (on) chooser.launch("cifras-backup-automatico.zip") else confirmOff = true },
+                    enabled = !busy,
+                )
+            }
+            if (!config.enabled) {
+                Text(
+                    "Ligue e, na tela que abrir, toque no menu (☰) e escolha Google Drive e a pasta onde o " +
+                        "backup vai ficar. O app regrava esse arquivo sozinho sempre que você sai dele, no " +
+                        "intervalo escolhido abaixo. O próprio Drive guarda as versões anteriores.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                val last = config.lastSuccess?.let {
+                    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                        .format(java.util.Date(it))
+                } ?: "ainda não feito"
+                Text(
+                    "Salvando em ${AutoBackup.placeOf(config.uri)}. Último backup: $last.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                config.lastError?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AutoBackupInterval.entries.forEach { interval ->
+                    FilterChip(
+                        selected = config.interval == interval,
+                        onClick = { scope.launch { container.settingsRepository.setAutoBackupInterval(interval) } },
+                        label = { Text(interval.label) },
+                    )
+                }
+            }
+            if (config.enabled) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(
+                        onClick = { busy = true; scope.launch { container.autoBackup.runNow(); busy = false } },
+                        enabled = !busy,
+                    ) { Text("Fazer agora") }
+                    TextButton(onClick = { chooser.launch("cifras-backup-automatico.zip") }, enabled = !busy) {
+                        Text("Trocar o arquivo")
+                    }
+                    if (busy) CircularProgressIndicator(Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
+    if (confirmOff) {
+        AlertDialog(
+            onDismissRequest = { confirmOff = false },
+            title = { Text("Desligar o backup automático?") },
+            text = { Text("O arquivo que já está no Drive continua lá; o app só para de atualizá-lo.") },
+            confirmButton = {
+                TextButton(onClick = { confirmOff = false; scope.launch { container.autoBackup.disable() } }) { Text("Desligar") }
+            },
+            dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Cancelar") } },
+        )
     }
 }

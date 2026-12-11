@@ -1,5 +1,6 @@
 package com.augusto.cifras
 
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,7 +36,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
+    override fun onStop() {
+        super.onStop()
+        // Ao sair do app, grava o backup automático se já for a hora.
+        val container = appContainer
+        if (!isChangingConfigurations) container.applicationScope.launch { runCatching { container.autoBackup.runIfDue() } }
+    }
+
+        override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         extractShared(intent)?.let { sharedText.value = it }
     }

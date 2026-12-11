@@ -25,7 +25,8 @@ interface SetlistDao {
 
     @Query(
         "SELECT e.entry_id, e.position, e.song_id, e.score_id, " +
-            "COALESCE(s.title, p.title) AS title, COALESCE(s.artist, p.artist) AS artist, s.original_key " +
+            "COALESCE(s.title, p.title) AS title, COALESCE(s.artist, p.artist) AS artist, s.original_key, " +
+            "e.transpose_steps, e.play_capo " +
             "FROM setlist_songs e LEFT JOIN songs s ON s.id = e.song_id LEFT JOIN scores p ON p.id = e.score_id " +
             "WHERE e.setlist_id = :setlistId AND (s.id IS NOT NULL OR p.id IS NOT NULL) " +
             "ORDER BY e.position, e.entry_id"
@@ -64,6 +65,27 @@ interface SetlistDao {
 
     @Query("DELETE FROM setlist_songs WHERE entry_id = :entryId")
     suspend fun deleteEntry(entryId: Long)
+
+    @Query("UPDATE setlist_songs SET transpose_steps = :steps WHERE entry_id = :entryId")
+    suspend fun setEntryTranspose(entryId: Long, steps: Int?)
+
+    @Query("UPDATE setlist_songs SET play_capo = :capo WHERE entry_id = :entryId")
+    suspend fun setEntryCapo(entryId: Long, capo: Int?)
+
+    @Query("SELECT * FROM setlist_songs WHERE entry_id = :entryId")
+    suspend fun getEntry(entryId: Long): SetlistSongEntity?
+
+    @Query("SELECT * FROM setlist_songs WHERE setlist_id = :setlistId ORDER BY position, entry_id")
+    suspend fun getEntriesOf(setlistId: String): List<SetlistSongEntity>
+
+    @Query("SELECT * FROM setlist_songs WHERE song_id = :songId")
+    suspend fun getEntriesWithSong(songId: String): List<SetlistSongEntity>
+
+    @Query("SELECT * FROM setlist_songs WHERE score_id = :scoreId")
+    suspend fun getEntriesWithScore(scoreId: String): List<SetlistSongEntity>
+
+    @Query("SELECT * FROM setlists WHERE id = :id")
+    suspend fun getSetlist(id: String): SetlistEntity?
 
     @Query("UPDATE setlist_songs SET position = :position WHERE entry_id = :entryId")
     suspend fun setPosition(entryId: Long, position: Int)

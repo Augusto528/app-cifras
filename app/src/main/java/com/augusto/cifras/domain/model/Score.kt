@@ -16,4 +16,8 @@ data class Score(
      * coordenadas ficam em 1/40 da largura da página, então acompanham o zoom. O PDF não muda.
      */
     val ink: SongInk = SongInk.EMPTY,
+    /** Última página aberta (a partir de 0). */
+    val lastPage: Int? = null,
+    /** Cortar as margens brancas ao mostrar. */
+    val cropMargins: Boolean = false,
 )

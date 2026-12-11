@@ -14,6 +14,9 @@ interface SetlistRepository {
     suspend fun delete(id: String)
     suspend fun addSongs(setlistId: String, songIds: List<String>)
     suspend fun addScores(setlistId: String, scoreIds: List<String>)
+    /** Tom e capo só deste item do repertório (nulo volta ao da música). */
+    suspend fun setEntryTranspose(entryId: Long, steps: Int?)
+    suspend fun setEntryCapo(entryId: Long, capo: Int?)
     suspend fun removeEntry(setlistId: String, entryId: Long)
     suspend fun reorder(setlistId: String, orderedEntryIds: List<Long>)
 }

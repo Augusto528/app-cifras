@@ -66,7 +66,12 @@ data class BackupSetlist(
      * (backups antigos), vale [songIds].
      */
     val items: List<String> = emptyList(),
+    /** Tom e capo próprios de cada item, na mesma ordem de [items] (nulo = o da música). */
+    val itemKeys: List<BackupItemKey?> = emptyList(),
 )
+
+@Serializable
+data class BackupItemKey(val transposeSteps: Int? = null, val playCapo: Int? = null)
 
 @Serializable
 data class BackupScore(
@@ -77,6 +82,7 @@ data class BackupScore(
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
     val ink: com.augusto.cifras.domain.model.SongInk = com.augusto.cifras.domain.model.SongInk.EMPTY,
+    val cropMargins: Boolean = false,
     val folderIds: List<String> = emptyList(),
     val folderId: String? = null,
 ) {
