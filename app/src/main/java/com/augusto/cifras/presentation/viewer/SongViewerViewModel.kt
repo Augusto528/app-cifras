@@ -285,6 +285,16 @@ class SongViewerViewModel(
         viewModelScope.launch { scores.setInk(score.id, score.ink.with(page, strokes)) }
     }
 
+    fun setScorePage(page: Int) {
+        val score = uiState.value.score ?: return
+        viewModelScope.launch { scores.setLastPage(score.id, page) }
+    }
+
+    fun setScoreCrop(crop: Boolean) {
+        val score = uiState.value.score ?: return
+        viewModelScope.launch { scores.setCropMargins(score.id, crop) }
+    }
+
     fun toggleFavorite() {
         val song = uiState.value.song ?: return
         viewModelScope.launch { songs.setFavorite(song.id, !song.isFavorite) }

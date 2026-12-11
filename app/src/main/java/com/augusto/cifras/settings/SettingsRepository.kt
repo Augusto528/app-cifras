@@ -97,6 +97,9 @@ data class AppSettings(
     val sheetColumns: Int = 1,
     /** Metrônomo com clique; desligado, só o pulso visual. */
     val metronomeSound: Boolean = true,
+    val pedal: PedalConfig = PedalConfig(),
+    /** Mostrar graus (I, IV, V…) no lugar dos acordes. */
+    val showDegrees: Boolean = false,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
@@ -128,6 +131,12 @@ class SettingsRepository(private val context: Context) {
         val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
         val SHEET_COLUMNS = intPreferencesKey("sheet_columns")
         val METRONOME_SOUND = booleanPreferencesKey("metronome_sound")
+        val PEDAL_KEYS = stringPreferencesKey("pedal_keys")
+        val PEDAL_HOLD = booleanPreferencesKey("pedal_hold_changes_song")
+        val PEDAL_TURN = intPreferencesKey("pedal_turn_percent")
+        val PEDAL_HALF = booleanPreferencesKey("pedal_score_half_turn")
+        val PEDAL_DEBOUNCE = intPreferencesKey("pedal_debounce_ms")
+        val SHOW_DEGREES = booleanPreferencesKey("show_degrees")
         val AUTO_BACKUP_URI = stringPreferencesKey("auto_backup_uri")
         val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
         val AUTO_BACKUP_LAST = longPreferencesKey("auto_backup_last")
@@ -174,6 +183,14 @@ class SettingsRepository(private val context: Context) {
             showChordStrip = prefs[Keys.SHOW_CHORD_STRIP] ?: true,
             sheetColumns = (prefs[Keys.SHEET_COLUMNS] ?: 1).coerceIn(1, AppSettings.MAX_COLUMNS),
             metronomeSound = prefs[Keys.METRONOME_SOUND] ?: true,
+            pedal = PedalConfig(
+                keys = PedalConfig.decodeKeys(prefs[Keys.PEDAL_KEYS]),
+                holdChangesSong = prefs[Keys.PEDAL_HOLD] ?: false,
+                turnPercent = (prefs[Keys.PEDAL_TURN] ?: 85).coerceIn(30, 100),
+                scoreHalfTurn = prefs[Keys.PEDAL_HALF] ?: false,
+                debounceMs = (prefs[Keys.PEDAL_DEBOUNCE] ?: 300).coerceIn(0, 2000),
+            ),
+            showDegrees = prefs[Keys.SHOW_DEGREES] ?: false,
         )
     }
 
@@ -198,6 +215,30 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setMetronomeSound(value: Boolean) {
         context.dataStore.edit { it[Keys.METRONOME_SOUND] = value }
+    }
+
+    suspend fun setPedalKeys(keys: Map<Int, PedalAction>) {
+        context.dataStore.edit { it[Keys.PEDAL_KEYS] = PedalConfig(keys = keys).encodeKeys() }
+    }
+
+    suspend fun setPedalHold(value: Boolean) {
+        context.dataStore.edit { it[Keys.PEDAL_HOLD] = value }
+    }
+
+    suspend fun setPedalTurnPercent(value: Int) {
+        context.dataStore.edit { it[Keys.PEDAL_TURN] = value.coerceIn(30, 100) }
+    }
+
+    suspend fun setScoreHalfTurn(value: Boolean) {
+        context.dataStore.edit { it[Keys.PEDAL_HALF] = value }
+    }
+
+    suspend fun setPedalDebounce(value: Int) {
+        context.dataStore.edit { it[Keys.PEDAL_DEBOUNCE] = value.coerceIn(0, 2000) }
+    }
+
+    suspend fun setShowDegrees(value: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_DEGREES] = value }
     }
 
     suspend fun setShowChordStrip(value: Boolean) {

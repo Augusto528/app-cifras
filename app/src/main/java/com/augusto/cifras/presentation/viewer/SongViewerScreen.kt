@@ -211,8 +211,19 @@ fun SongViewerScreen(
                 if (pos?.hasPrevious == true) turnSong(-1) else pageToast(context, "Início da música")
             else -> scope.launch {
                 val page = verticalScroll.viewportSize.takeIf { it > 0 }?.toFloat() ?: fallbackPagePx
-                verticalScroll.animateScrollBy(direction * page * 0.85f)
+                verticalScroll.animateScrollBy(direction * page * state.settings.pedal.turnPercent / 100f)
             }
+        }
+    }
+    // O que cada botão do pedal faz (configurável nas configurações).
+    val pedalAction: (com.augusto.cifras.settings.PedalAction) -> Unit = { a ->
+        when (a) {
+            com.augusto.cifras.settings.PedalAction.NEXT_PAGE -> turnPage(1)
+            com.augusto.cifras.settings.PedalAction.PREV_PAGE -> turnPage(-1)
+            com.augusto.cifras.settings.PedalAction.NEXT_SONG -> turnSong(1)
+            com.augusto.cifras.settings.PedalAction.PREV_SONG -> turnSong(-1)
+            com.augusto.cifras.settings.PedalAction.TOGGLE_SCROLL -> scrolling = !scrolling
+            com.augusto.cifras.settings.PedalAction.NONE -> {}
         }
     }
     val dialogs: @Composable () -> Unit = {
@@ -262,6 +273,9 @@ fun SongViewerScreen(
             onTurnItem = turnSong,
             arrivedFrom = turnDirection,
             onInk = viewModel::setScoreInk,
+            pedal = state.settings.pedal,
+            onPageChange = viewModel::setScorePage,
+            onCropChange = viewModel::setScoreCrop,
         )
         return
     }
@@ -283,6 +297,7 @@ fun SongViewerScreen(
             onPickKey = { pickingKey = true },
             onCycleColumns = viewModel::cycleColumns,
             onTurnPage = turnPage,
+            onPedal = pedalAction,
             metronomeOn = metronomeOn,
             beat = beat,
             onToggleMetronome = { metronomeOn = !metronomeOn },
@@ -374,7 +389,7 @@ fun SongViewerScreen(
             Modifier
                 .padding(padding)
                 .fillMaxSize()
-                .pageTurnKeys(turnPage)
+                .pedalKeys(state.settings.pedal) { a -> pedalAction(a) }
                 .swipeToTurnSong(enabled = state.setlist != null && inkTool == null, onTurn = turnSong)
         ) {
             when {
@@ -521,6 +536,7 @@ private fun StageMode(
     onPickKey: () -> Unit,
     onCycleColumns: () -> Unit,
     onTurnPage: (Int) -> Unit,
+    onPedal: (com.augusto.cifras.settings.PedalAction) -> Unit,
     metronomeOn: Boolean,
     beat: Int,
     onToggleMetronome: () -> Unit,
@@ -543,7 +559,7 @@ private fun StageMode(
     Box(
         Modifier
             .fillMaxSize()
-            .pageTurnKeys(onTurnPage)
+            .pedalKeys(state.settings.pedal, onPedal)
             .swipeToTurnSong(enabled = state.setlist != null) { d -> touch(); if (d > 0) onNext() else onPrevious() }
             .reliableTap { pos, width ->
                 // Laterais viram a página (como um livro); o meio mostra ou esconde os controles.
@@ -931,26 +947,6 @@ private enum class ViewerDialog { CAPO, BPM, DURATION }
 internal val INK_COLORS = listOf(Color(0xFFD32F2F), Color(0xFF1E6FD9), Color(0xFF2E8B57))
 internal val HIGHLIGHTER_COLOR = Color(0xFFFFD54F)
 
-/**
- * Teclas de pedal de virar página (Page Down/Up, setas, espaço) rolam uma tela.
- * Pedais Bluetooth costumam se apresentar como teclado e mandar essas teclas.
- */
-@Composable
-internal fun Modifier.pageTurnKeys(onTurnPage: (Int) -> Unit): Modifier {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    return this
-        .focusRequester(focus)
-        .focusable()
-        .onPreviewKeyEvent { e ->
-            if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when (e.key) {
-                Key.PageDown, Key.DirectionDown, Key.DirectionRight, Key.Spacebar, Key.MediaNext -> { onTurnPage(1); true }
-                Key.PageUp, Key.DirectionUp, Key.DirectionLeft, Key.MediaPrevious -> { onTurnPage(-1); true }
-                else -> false
-            }
-        }
-}
 
 /** Ferramentas de anotação com a S Pen (o dedo continua rolando a cifra). */
 @Composable

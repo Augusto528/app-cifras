@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.settings
 
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -282,6 +283,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                     }
                                 }
                         }
+                        SettingsArea.PEDAL -> PedalSection(settings.pedal, repo)
                         SettingsArea.BACKUP -> BackupSection()
                     }
                     Spacer(Modifier.height(32.dp))
@@ -325,6 +327,7 @@ private enum class SettingsArea(val label: String, val icon: ImageVector) {
     CIFRA("Cifra e fonte", Icons.Filled.TextFields),
     ROLAGEM("Rolagem e palco", Icons.Filled.SwapVert),
     ACORDES("Acordes", Icons.Filled.MusicNote),
+    PEDAL("Pedal", Icons.Filled.Keyboard),
     BACKUP("Backup e restauração", Icons.Filled.Backup),
 }
 

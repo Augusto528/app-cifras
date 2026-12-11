@@ -1,5 +1,28 @@
 package com.augusto.cifras.presentation.viewer
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
+import com.augusto.cifras.settings.PedalConfig
+import com.augusto.cifras.settings.PedalAction
+import androidx.compose.material.icons.filled.Crop
+import androidx.compose.material.icons.filled.ZoomOutMap
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.mutableFloatStateOf
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -102,6 +125,9 @@ fun ScoreViewer(
     onTurnItem: (Int) -> Unit,
     arrivedFrom: Int,
     onInk: (page: Int, strokes: List<InkStroke>) -> Unit,
+    pedal: PedalConfig = PedalConfig(),
+    onPageChange: (Int) -> Unit = {},
+    onCropChange: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,7 +145,28 @@ fun ScoreViewer(
     val listState = remember(score.id) { LazyListState() }
     // Primeira página visível no modo "página inteira" (múltiplo de páginas por tela).
     var firstPage by rememberSaveable(score.id) {
-        mutableIntStateOf(if (arrivedFrom < 0) (pageCount - 1).coerceAtLeast(0) else 0)
+        mutableIntStateOf(
+            when {
+                arrivedFrom < 0 -> (pageCount - 1).coerceAtLeast(0)
+                // Aberta sozinha, volta à última página lida; no repertório, começa do início.
+                setlist == null -> (score.lastPage ?: 0).coerceIn(0, (pageCount - 1).coerceAtLeast(0))
+                else -> 0
+            }
+        )
+    }
+    // Meia página: a metade de cima já mostra a próxima página, a de baixo ainda a atual.
+    var halfShown by remember(score.id) { mutableStateOf(false) }
+    // Zoom com pinça (só no modo de página inteira).
+    var zoom by remember(score.id) { mutableFloatStateOf(1f) }
+    var panOffset by remember(score.id) { mutableStateOf(Offset.Zero) }
+    val resetZoom = { zoom = 1f; panOffset = Offset.Zero }
+    // Guarda a página lida, para abrir nela da próxima vez.
+    LaunchedEffect(score.id) {
+        snapshotFlow { if (fitWidth) listState.firstVisibleItemIndex else firstPage }
+            .collectLatest { page -> delay(800); onPageChange(page) }
+    }
+    LaunchedEffect(fitWidth) {
+        if (fitWidth) listState.scrollToItem(firstPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
     }
     var perScreen by remember { mutableIntStateOf(1) }
     var pageDirection by remember { mutableIntStateOf(1) }
@@ -140,11 +187,15 @@ fun ScoreViewer(
                 else -> scope.launch { listState.animateScrollBy(d * viewportPx.coerceAtLeast(600) * 0.85f) }
             }
         } else {
+            resetZoom()
+            val half = pedal.scoreHalfTurn && perScreen == 1
             val next = (firstPage / perScreen) * perScreen + d * perScreen
             when {
+                half && d > 0 && !halfShown && next < pageCount -> halfShown = true
+                half && d < 0 && halfShown -> halfShown = false
                 next >= pageCount -> endOfScore(setlist, onTurnItem, context, 1)
                 next < 0 -> endOfScore(setlist, onTurnItem, context, -1)
-                else -> { pageDirection = d; firstPage = next }
+                else -> { pageDirection = d; halfShown = false; firstPage = next }
             }
         }
     }
@@ -152,14 +203,24 @@ fun ScoreViewer(
     // Os gestos guardam a função mais recente (o item do repertório muda sem recriar a tela).
     val turn by rememberUpdatedState(turnPage)
     val inStage by rememberUpdatedState(stage)
+    val pedalAction: (PedalAction) -> Unit = { a ->
+        when (a) {
+            PedalAction.NEXT_PAGE -> turn(1)
+            PedalAction.PREV_PAGE -> turn(-1)
+            PedalAction.NEXT_SONG -> if (setlist?.hasNext == true) onTurnItem(1) else pageToast(context, "Último item")
+            PedalAction.PREV_SONG -> if (setlist?.hasPrevious == true) onTurnItem(-1) else pageToast(context, "Primeiro item")
+            PedalAction.TOGGLE_SCROLL, PedalAction.NONE -> {}
+        }
+    }
 
     val pages: @Composable (Modifier) -> Unit = { modifier ->
         Box(
             modifier
                 .fillMaxSize()
                 .background(Color(0xFF3A3A3A))
-                .pageTurnKeys { turn(it) }
-                .swipeToTurnSong(enabled = true) { turn(it) }
+                .pedalKeys(pedal, pedalAction)
+                .swipeToTurnSong(enabled = zoom <= 1.01f) { turn(it) }
+                .then(if (fitWidth) Modifier else Modifier.pinchZoom(zoom, panOffset) { z, o -> zoom = z; panOffset = o })
                 .reliableTap { pos, width ->
                     when {
                         pos.x < width * 0.2f -> turn(-1)
@@ -201,34 +262,54 @@ fun ScoreViewer(
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
                         items(pageCount) { page ->
-                            val aspect = doc.aspect(page)
-                            PdfPage(doc, page, width, width / aspect, ink)
+                            val crop = rememberCrop(doc, page, score.cropMargins)
+                            val aspect = doc.aspect(page) * (crop?.aspectFactor ?: 1f)
+                            PdfPage(doc, page, width, width / aspect, ink, crop)
                         }
                     }
                 } else {
                     perScreen = if (boxW > boxH * 1.1f && pageCount > 1) 2 else 1
                     // Mantém a primeira página alinhada ao par certo ao girar a tela.
                     val start = (firstPage / perScreen) * perScreen
+                    val halfOn = halfShown && perScreen == 1 && start + 1 < pageCount
                     AnimatedContent(
-                        targetState = start,
+                        targetState = start to halfOn,
                         transitionSpec = {
                             (slideInHorizontally(tween(300)) { w -> pageDirection * w / 3 } + fadeIn(tween(200))) togetherWith
                                 (scaleOut(tween(300), targetScale = 0.96f) + fadeOut(tween(250)))
                         },
                         label = "virar-pagina-pdf",
-                    ) { first ->
+                    ) { (first, half) ->
                         Row(
-                            Modifier.fillMaxSize(),
+                            Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = zoom
+                                    scaleY = zoom
+                                    translationX = panOffset.x
+                                    translationY = panOffset.y
+                                },
                             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             val slotW = (boxW - 6.dp * (perScreen - 1)) / perScreen
-                            for (page in first until (first + perScreen).coerceAtMost(pageCount)) {
-                                val aspect = doc.aspect(page)
-                                val (w, h) = fit(aspect, slotW, boxH)
-                                PdfPage(doc, page, w, h, ink)
+                            if (half) {
+                                HalfTurn(doc, first, slotW, boxH, ink, score.cropMargins, zoom)
+                            } else {
+                                for (page in first until (first + perScreen).coerceAtMost(pageCount)) {
+                                    val crop = rememberCrop(doc, page, score.cropMargins)
+                                    val aspect = doc.aspect(page) * (crop?.aspectFactor ?: 1f)
+                                    val (w, h) = fit(aspect, slotW, boxH)
+                                    PdfPage(doc, page, w, h, ink, crop, zoom)
+                                }
                             }
                         }
+                    }
+                    if (zoom > 1.01f) {
+                        SmallFloatingActionButton(
+                            onClick = resetZoom,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                        ) { Icon(Icons.Filled.ZoomOutMap, contentDescription = "Ajustar à tela") }
                     }
                     // Deixa a próxima tela pronta para a virada ser instantânea.
                     val prefetchWidth = with(density) { (minOf(slotWidth(boxW, perScreen), boxH * doc.aspect(0))).roundToPx() }
@@ -323,6 +404,11 @@ fun ScoreViewer(
                         { fitWidth = !fitWidth },
                     ) { Icon(if (fitWidth) Icons.Filled.ViewDay else Icons.Filled.SwapVert, contentDescription = null) }
                     BarButton(
+                        if (score.cropMargins) "Mostrar as margens" else "Cortar as margens brancas",
+                        { onCropChange(!score.cropMargins) },
+                        highlighted = score.cropMargins,
+                    ) { Icon(Icons.Filled.Crop, contentDescription = null) }
+                    BarButton(
                         "Anotar com a S Pen",
                         { inkTool = if (inkTool == null) InkTool.PEN else null },
                         highlighted = inkTool != null,
@@ -367,26 +453,142 @@ private fun slotWidth(boxW: Dp, perScreen: Int): Dp = (boxW - 6.dp * (perScreen 
 private fun fit(aspect: Float, maxW: Dp, maxH: Dp): Pair<Dp, Dp> =
     if (maxW / maxH > aspect) (maxH * aspect) to maxH else maxW to (maxW / aspect)
 
-/** Uma página do PDF desenhada na largura exata em que aparece, com as anotações por cima. */
+/** Área útil da página (sem as margens brancas), em frações de 0 a 1. */
+private data class CropBox(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = (right - left).coerceAtLeast(0.05f)
+    val height: Float get() = (bottom - top).coerceAtLeast(0.05f)
+    /** Quanto a proporção da página muda ao cortar. */
+    val aspectFactor: Float get() = width / height
+}
+
 @Composable
-private fun PdfPage(doc: PdfDoc, page: Int, width: Dp, height: Dp, ink: @Composable (Int, Int) -> Modifier) {
-    val widthPx = with(LocalDensity.current) { width.roundToPx() }.coerceAtLeast(1)
-    val bitmap by produceState<ImageBitmap?>(doc.cached(page, widthPx), doc, page, widthPx) {
-        if (value == null) value = doc.render(page, widthPx)
+private fun rememberCrop(doc: PdfDoc, page: Int, enabled: Boolean): CropBox? {
+    if (!enabled) return null
+    val state = produceState(doc.cachedCrop(page), doc, page) { if (value == null) value = doc.crop(page) }
+    return state.value
+}
+
+/** Nitidez extra ao dar zoom: renderiza em degraus para não redesenhar a cada movimento. */
+private fun zoomStep(zoom: Float): Float = when {
+    zoom < 1.4f -> 1f
+    zoom < 2.2f -> 2f
+    else -> 3f
+}
+
+/**
+ * Uma página do PDF desenhada no tamanho em que aparece, com as anotações por cima. Com
+ * [crop], só a área útil aparece; a página inteira continua por baixo (as anotações ficam no
+ * mesmo lugar, com ou sem corte).
+ */
+@Composable
+private fun PdfPage(
+    doc: PdfDoc,
+    page: Int,
+    width: Dp,
+    height: Dp,
+    ink: @Composable (Int, Int) -> Modifier,
+    crop: CropBox? = null,
+    zoom: Float = 1f,
+) {
+    val density = LocalDensity.current
+    val c = crop ?: CropBox(0f, 0f, 1f, 1f)
+    val fullW = width / c.width
+    val fullH = height / c.height
+    val fullWidthPx = with(density) { fullW.roundToPx() }.coerceAtLeast(1)
+    val renderPx = (fullWidthPx * zoomStep(zoom)).roundToInt()
+    var bitmap by remember(doc, page) { mutableStateOf(doc.cached(page, renderPx)) }
+    LaunchedEffect(doc, page, renderPx) {
+        // Mantém a imagem atual enquanto a nova (mais nítida) é desenhada.
+        doc.render(page, renderPx)?.let { bitmap = it }
     }
-    Box(
-        Modifier
-            .size(width, height)
-            .background(Color.White)
-            .then(ink(page, widthPx))
-    ) {
-        val image = bitmap
-        if (image == null) {
-            CircularProgressIndicator(Modifier.align(Alignment.Center))
-        } else {
-            Image(image, contentDescription = "Página ${page + 1}", contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+    Box(Modifier.size(width, height).clipToBounds().background(Color.White)) {
+        Box(
+            Modifier
+                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                .offset(x = -fullW * c.left, y = -fullH * c.top)
+                .size(fullW, fullH)
+                .then(ink(page, fullWidthPx))
+        ) {
+            val image = bitmap
+            if (image == null) {
+                CircularProgressIndicator(Modifier.align(Alignment.Center))
+            } else {
+                Image(image, contentDescription = "Página ${page + 1}", contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
+            }
         }
     }
+}
+
+/**
+ * Meia página virada: em cima, a metade de cima da próxima página; embaixo, a metade de baixo
+ * da atual, que ainda está sendo tocada.
+ */
+@Composable
+private fun HalfTurn(doc: PdfDoc, page: Int, slotW: Dp, boxH: Dp, ink: @Composable (Int, Int) -> Modifier, cropOn: Boolean, zoom: Float) {
+    val cropNow = rememberCrop(doc, page, cropOn)
+    val cropNext = rememberCrop(doc, page + 1, cropOn)
+    val (w, h) = fit(doc.aspect(page) * (cropNow?.aspectFactor ?: 1f), slotW, boxH)
+    val (w2, h2) = fit(doc.aspect(page + 1) * (cropNext?.aspectFactor ?: 1f), slotW, boxH)
+    Column(Modifier.width(maxOf(w, w2)), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(w2, h2 / 2).clipToBounds()) {
+            Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)) {
+                PdfPage(doc, page + 1, w2, h2, ink, cropNext, zoom)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.primary))
+        Box(Modifier.size(w, h / 2).clipToBounds()) {
+            Box(Modifier.wrapContentSize(Alignment.BottomStart, unbounded = true).align(Alignment.BottomStart)) {
+                PdfPage(doc, page, w, h, ink, cropNow, zoom)
+            }
+        }
+    }
+}
+
+/**
+ * Pinça com dois dedos para dar zoom; com zoom, um dedo arrasta a página. A S Pen não entra
+ * aqui (ela anota). Um dedo sem zoom fica livre para virar a página.
+ */
+@Composable
+private fun Modifier.pinchZoom(zoom: Float, offset: Offset, onChange: (Float, Offset) -> Unit): Modifier {
+    val currentZoom by rememberUpdatedState(zoom)
+    val currentOffset by rememberUpdatedState(offset)
+    val change by rememberUpdatedState(onChange)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            var z = currentZoom
+            var o = currentOffset
+            do {
+                val event = awaitPointerEvent()
+                val fingers = event.changes.count { it.pressed && it.type == PointerType.Touch }
+                val center = Offset(size.width / 2f, size.height / 2f)
+                if (fingers >= 2) {
+                    val newZ = (z * event.calculateZoom()).coerceIn(1f, 4f)
+                    val applied = newZ / z
+                    val centroid = event.calculateCentroid(useCurrent = true)
+                    o = (o * applied) + (centroid - center) * (1 - applied) + event.calculatePan()
+                    z = newZ
+                    o = clampPan(o, z, size.width.toFloat(), size.height.toFloat())
+                    change(z, o)
+                    event.changes.forEach { it.consume() }
+                } else if (fingers == 1 && z > 1.01f) {
+                    val pan = event.calculatePan()
+                    if (pan != Offset.Zero) {
+                        o = clampPan(o + pan, z, size.width.toFloat(), size.height.toFloat())
+                        change(z, o)
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            } while (event.changes.any { it.pressed })
+            if (z <= 1.01f) change(1f, Offset.Zero)
+        }
+    }
+}
+
+private fun clampPan(o: Offset, zoom: Float, w: Float, h: Float): Offset {
+    val maxX = w * (zoom - 1) / 2
+    val maxY = h * (zoom - 1) / 2
+    return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
 }
 
 /**
@@ -406,6 +608,56 @@ private class PdfDoc(file: File) : Closeable {
 
     private val cache = object : LruCache<String, ImageBitmap>(96 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
+    }
+
+    private val crops = HashMap<Int, CropBox>()
+
+    fun cachedCrop(page: Int): CropBox? = synchronized(crops) { crops[page] }
+
+    /** Acha a área com conteúdo da página (fora das margens brancas), numa versão pequena dela. */
+    suspend fun crop(page: Int): CropBox = withContext(Dispatchers.IO) {
+        cachedCrop(page)?.let { return@withContext it }
+        val full = CropBox(0f, 0f, 1f, 1f)
+        val box = synchronized(this@PdfDoc) {
+            if (closed || page !in 0 until pageCount) return@withContext full
+            runCatching {
+                val p = renderer.openPage(page)
+                try {
+                    val w = 300
+                    val h = (w / aspect(page)).roundToInt().coerceAtLeast(1)
+                    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    bmp.eraseColor(android.graphics.Color.WHITE)
+                    p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val px = IntArray(w * h)
+                    bmp.getPixels(px, 0, w, 0, 0, w, h)
+                    bmp.recycle()
+                    var minX = w; var minY = h; var maxX = -1; var maxY = -1
+                    for (y in 0 until h) for (x in 0 until w) {
+                        val c = px[y * w + x]
+                        val lum = ((c shr 16 and 0xFF) * 3 + (c shr 8 and 0xFF) * 6 + (c and 0xFF)) / 10
+                        if (lum < 225) {
+                            if (x < minX) minX = x
+                            if (x > maxX) maxX = x
+                            if (y < minY) minY = y
+                            if (y > maxY) maxY = y
+                        }
+                    }
+                    if (maxX < 0) full else {
+                        val pad = 0.015f
+                        CropBox(
+                            (minX / w.toFloat() - pad).coerceAtLeast(0f),
+                            (minY / h.toFloat() - pad).coerceAtLeast(0f),
+                            ((maxX + 1) / w.toFloat() + pad).coerceAtMost(1f),
+                            ((maxY + 1) / h.toFloat() + pad).coerceAtMost(1f),
+                        )
+                    }
+                } finally {
+                    p.close()
+                }
+            }.getOrDefault(full)
+        }
+        synchronized(crops) { crops[page] = box }
+        box
     }
 
     fun aspect(page: Int): Float = aspects.getOrElse(page) { 0.707f }.takeIf { it > 0f } ?: 0.707f
