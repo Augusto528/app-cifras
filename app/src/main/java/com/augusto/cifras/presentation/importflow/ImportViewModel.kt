@@ -45,6 +45,8 @@ data class ImportUiState(
 class ImportViewModel(
     private val songs: SongRepository,
     sharedText: String?,
+    /** Pasta aberta na biblioteca ao importar; a música nova vai para ela. */
+    private val targetFolderId: String? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -197,6 +199,7 @@ class ImportViewModel(
                 bpm = previous?.bpm,
                 durationSeconds = previous?.durationSeconds,
                 lastOpenedAt = previous?.lastOpenedAt,
+                folderId = previous?.folderId ?: targetFolderId,
             )
             songs.save(song)
             _uiState.update { it.copy(savedId = song.id) }

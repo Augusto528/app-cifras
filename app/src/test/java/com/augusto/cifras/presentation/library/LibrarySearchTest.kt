@@ -34,4 +34,14 @@ class LibrarySearchTest {
             LibrarySearch.filter(songs, LibraryFilters(artist = "Joao Gilberto")).map { it.id },
         )
     }
+
+    @Test
+    fun folderShowsOnlyItsSongsButSearchLooksEverywhere() {
+        val inRoot = song("1", "Garota de Ipanema", "Tom Jobim", "olha que coisa")
+        val inFolder = song("2", "Ave Maria", "Schubert", "ave").copy(folderId = "missa")
+        val all = listOf(inRoot, inFolder)
+        assertEquals(listOf("1"), LibrarySearch.inFolder(all, null, LibraryFilters()).map { it.id })
+        assertEquals(listOf("2"), LibrarySearch.inFolder(all, "missa", LibraryFilters()).map { it.id })
+        assertEquals(2, LibrarySearch.inFolder(all, "missa", LibraryFilters(query = "a")).size)
+    }
 }

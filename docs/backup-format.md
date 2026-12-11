@@ -32,6 +32,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `songs` | lista | Músicas (ver abaixo). |
 | `setlists` | lista | Repertórios (ver abaixo). |
 | `scores` | lista | Partituras em PDF (ver abaixo). Ausente em backups antigos. |
+| `folders` | lista | Pastas e subpastas (ver abaixo). Ausente em backups antigos. |
 
 ### Música (`songs[]`)
 
@@ -53,6 +54,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `bpm` | número ou nulo | Andamento, para o metrônomo. |
 | `durationSeconds` | número ou nulo | Duração da música, para a rolagem automática. |
 | `playCapo` | número ou nulo | Capotraste que você usa ao tocar (nulo = o da cifra). |
+| `folderId` | texto ou nulo | Pasta onde a música está (id de `folders`); nulo = fora das pastas. |
 
 ### Cifra estruturada (`content`)
 
@@ -102,6 +104,17 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `pageCount` | número | Número de páginas do PDF. |
 | `createdAt`, `updatedAt` | número | Datas em milissegundos. |
 | `ink` | objeto | Anotações à mão por página: a chave é o número da página a partir de 0. As coordenadas ficam em 1/40 da largura da página. O PDF em si não é alterado. |
+
+| `folderId` | texto ou nulo | Pasta onde a partitura está; nulo = fora das pastas. |
+
+### Pasta (`folders[]`)
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `id` | texto | Identificador único (UUID). |
+| `name` | texto | Nome da pasta. |
+| `parentId` | texto ou nulo | Pasta de cima; nulo = pasta do início. Uma pasta de cima que não existe faz a pasta ir para o início. |
+| `createdAt` | número | Data de criação em milissegundos. |
 
 ### Anotações à mão (`ink`)
 

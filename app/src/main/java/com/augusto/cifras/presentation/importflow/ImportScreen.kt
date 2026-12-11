@@ -65,6 +65,7 @@ import com.augusto.cifras.presentation.components.ChordSheet
 @Composable
 fun ImportScreen(
     sharedText: String?,
+    folderId: String? = null,
     onBack: () -> Unit,
     onBrowse: (String) -> Unit,
     onSaved: (String) -> Unit,
@@ -73,7 +74,7 @@ fun ImportScreen(
     val container = context.appContainer
     val viewModel: ImportViewModel = viewModel(
         key = "import-${sharedText.hashCode()}",
-        factory = viewModelFactory { initializer { ImportViewModel(container.songRepository, sharedText) } },
+        factory = viewModelFactory { initializer { ImportViewModel(container.songRepository, sharedText, folderId) } },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

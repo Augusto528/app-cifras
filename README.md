@@ -64,6 +64,9 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Partituras:** na tela inicial, toque em "Partituras" (ao lado de "Cifras") e importe PDFs pelo
   botão "+". Elas abrem num leitor próprio, podem ser anotadas com a S Pen e entram nos repertórios
   junto com as cifras.
+- **Pastas:** cifras e partituras podem ficar em pastas e subpastas. As pastas aparecem numa
+  fileira no topo da tela inicial ("Ver mais" mostra todas); crie pelo botão "+" e mova pelo menu
+  de cada cifra ou partitura. A pesquisa procura em todas as pastas.
 - **Backup:** Configurações → Backup e restauração. O arquivo é um .zip com as músicas, os
   repertórios e os PDFs das partituras. Formato em [docs/backup-format.md](docs/backup-format.md).
 

@@ -36,7 +36,7 @@ class ScoreRepository(
      * Copia um PDF escolhido pelo usuário para o app. Devolve nulo se o arquivo não for um PDF
      * que o Android consiga abrir.
      */
-    suspend fun import(uri: Uri): Score? = withContext(Dispatchers.IO) {
+    suspend fun import(uri: Uri, folderId: String? = null): Score? = withContext(Dispatchers.IO) {
         val id = UUID.randomUUID().toString()
         val file = File(folder, "$id.pdf")
         val ok = runCatching {
@@ -49,7 +49,7 @@ class ScoreRepository(
         }
         val name = displayName(uri)?.removeSuffix(".pdf")?.removeSuffix(".PDF")?.replace('_', ' ')?.trim()
         val now = clock()
-        val score = Score(id, name?.ifBlank { null } ?: "Partitura", "", file.name, pages, now, now)
+        val score = Score(id, name?.ifBlank { null } ?: "Partitura", "", file.name, pages, now, now, folderId = folderId)
         dao.upsert(score.toEntity())
         score
     }
@@ -88,6 +88,6 @@ class ScoreRepository(
 }
 
 internal fun ScoreEntity.toDomain() =
-    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink))
+    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), folderId)
 internal fun Score.toEntity() =
-    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink))
+    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), folderId)

@@ -75,10 +75,10 @@ class ScoreLibraryViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Copia os PDFs escolhidos para o app; devolve quantos deram certo e quantos falharam. */
-    fun import(uris: List<Uri>, onDone: (ok: Int, failed: Int) -> Unit) {
+    fun import(uris: List<Uri>, folderId: String?, onDone: (ok: Int, failed: Int) -> Unit) {
         viewModelScope.launch {
             var ok = 0
-            uris.forEach { if (scores.import(it) != null) ok++ }
+            uris.forEach { if (scores.import(it, folderId) != null) ok++ }
             onDone(ok, uris.size - ok)
         }
     }
@@ -126,15 +126,18 @@ private fun matches(score: Score, query: String): Boolean {
 fun ScoreLibrary(
     viewModel: ScoreLibraryViewModel,
     query: String,
+    folderId: String?,
     onOpen: (String) -> Unit,
     onImport: () -> Unit,
+    onMove: (Score) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val setlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf<Score?>(null) }
     var deleting by remember { mutableStateOf<Score?>(null) }
     var adding by remember { mutableStateOf<Score?>(null) }
-    val visible = state.scores.filter { matches(it, query) }
+    // Com pesquisa, procura em todas as pastas; sem pesquisa, mostra a pasta aberta.
+    val visible = if (query.isBlank()) state.scores.filter { it.folderId == folderId } else state.scores.filter { matches(it, query) }
 
     when {
         state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -160,9 +163,16 @@ fun ScoreLibrary(
             )
             TextButton(onClick = onImport, modifier = Modifier.padding(top = 16.dp)) { Text("Importar PDF") }
         }
-        visible.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("Nenhuma partitura encontrada.")
-        }
+        visible.isEmpty() -> Text(
+            when {
+                query.isNotBlank() -> "Nenhuma partitura encontrada."
+                folderId == null -> "Nenhuma partitura fora das pastas."
+                else -> "Nenhuma partitura nesta pasta. Use o botão + para importar uma aqui, " +
+                    "ou \"Mover para pasta\" no menu de uma partitura."
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(24.dp),
+        )
         else -> LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 320.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
@@ -177,6 +187,7 @@ fun ScoreLibrary(
                     onRename = { renaming = score },
                     onAddToSetlist = { adding = score },
                     onDelete = { deleting = score },
+                    onMove = { onMove(score) },
                 )
             }
         }
@@ -215,6 +226,7 @@ private fun ScoreCard(
     onRename: () -> Unit,
     onAddToSetlist: () -> Unit,
     onDelete: () -> Unit,
+    onMove: () -> Unit,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
@@ -257,6 +269,7 @@ private fun ScoreCard(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menuOpen = false; onRename() })
+                    DropdownMenuItem(text = { Text("Mover para pasta") }, onClick = { menuOpen = false; onMove() })
                     DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
                 }
             }

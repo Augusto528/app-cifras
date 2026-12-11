@@ -2,6 +2,8 @@ package com.augusto.cifras.data.db
 
 import com.augusto.cifras.data.dao.ScoreDao
 import com.augusto.cifras.data.entity.ScoreEntity
+import com.augusto.cifras.data.entity.FolderEntity
+import com.augusto.cifras.data.dao.FolderDao
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
@@ -19,14 +21,15 @@ import com.augusto.cifras.data.entity.SongEntity
  * biblioteca. Os esquemas de cada versão ficam em app/schemas.
  */
 @Database(
-    entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class],
-    version = 4,
+    entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class, FolderEntity::class],
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun songDao(): SongDao
     abstract fun setlistDao(): SetlistDao
     abstract fun scoreDao(): ScoreDao
+    abstract fun folderDao(): FolderDao
 
     companion object {
         private const val NAME = "cifras.db"
@@ -93,9 +96,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Versão 5: pastas e subpastas para cifras e partituras. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folders` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`parent_id` TEXT, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `folder_id` TEXT")
+                db.execSQL("ALTER TABLE `scores` ADD COLUMN `folder_id` TEXT")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

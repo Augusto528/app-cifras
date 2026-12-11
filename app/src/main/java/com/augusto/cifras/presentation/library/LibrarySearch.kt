@@ -15,6 +15,13 @@ data class LibraryFilters(
 }
 
 object LibrarySearch {
+    /**
+     * Músicas que aparecem na pasta aberta. Com algo digitado na pesquisa, procura na
+     * biblioteca inteira, como no Drive; sem pesquisa, mostra só o que está na pasta.
+     */
+    fun inFolder(songs: List<SongSummary>, folderId: String?, f: LibraryFilters): List<SongSummary> =
+        if (f.query.isNotBlank()) songs else songs.filter { it.folderId == folderId }
+
     /** Últimas músicas abertas, da mais recente para a mais antiga. */
     fun recent(songs: List<SongSummary>, limit: Int = 10): List<SongSummary> =
         songs.filter { it.lastOpenedAt != null }.sortedByDescending { it.lastOpenedAt }.take(limit)

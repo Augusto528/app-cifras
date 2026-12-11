@@ -64,6 +64,7 @@ internal fun SongEntity.toDomain() = Song(
     durationSeconds = durationSeconds,
     playCapo = playCapo,
     lastOpenedAt = lastOpenedAt,
+    folderId = folderId,
 )
 
 internal fun Song.toEntity() = SongEntity(
@@ -86,6 +87,7 @@ internal fun Song.toEntity() = SongEntity(
     durationSeconds = durationSeconds,
     playCapo = playCapo,
     lastOpenedAt = lastOpenedAt,
+    folderId = folderId,
 )
 
 internal fun SongSummaryRow.toDomain() = SongSummary(
@@ -97,4 +99,5 @@ internal fun SongSummaryRow.toDomain() = SongSummary(
     updatedAt = updatedAt,
     searchText = searchText,
     lastOpenedAt = lastOpenedAt,
+    folderId = folderId,
 )

@@ -1,5 +1,9 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.domain.model.Score
+import com.augusto.cifras.domain.model.Folder
+import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.activity.result.contract.ActivityResultContracts
@@ -80,19 +84,19 @@ import com.augusto.cifras.domain.model.SongSummary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
-    onAddSong: () -> Unit,
+    onAddSong: (folderId: String?) -> Unit,
     onOpenSong: (String) -> Unit,
     onEditSong: (String) -> Unit,
     onOpenSetlists: () -> Unit,
     onOpenSettings: () -> Unit,
-    onImport: () -> Unit,
+    onImport: (folderId: String?) -> Unit,
     onOpenChords: () -> Unit,
     onCreateSetlist: () -> Unit,
     onOpenScore: (String) -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
-        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository) } }
+        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository) } }
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<SongSummary?>(null) }
@@ -106,10 +110,35 @@ fun LibraryScreen(
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
             showScores = true
-            scoreViewModel.import(uris) { ok, failed -> importToast(context, ok, failed) }
+            scoreViewModel.import(uris, state.folderId) { ok, failed -> importToast(context, ok, failed) }
         }
     }
     val importPdf = { pickPdf.launch(arrayOf("application/pdf")) }
+
+    // Pastas: diálogos abertos e ações.
+    var creatingFolder by remember { mutableStateOf(false) }
+    var renamingFolder by remember { mutableStateOf<Folder?>(null) }
+    var movingFolder by remember { mutableStateOf<Folder?>(null) }
+    var deletingFolder by remember { mutableStateOf<Folder?>(null) }
+    var seeAllFolders by remember { mutableStateOf(false) }
+    var movingSong by remember { mutableStateOf<SongSummary?>(null) }
+    var movingScore by remember { mutableStateOf<Score?>(null) }
+    val folderActions = FolderActions(
+        open = viewModel::openFolder,
+        rename = { renamingFolder = it },
+        move = { movingFolder = it },
+        delete = { deletingFolder = it },
+    )
+    BackHandler(enabled = state.folderId != null) {
+        viewModel.openFolder(state.path.getOrNull(state.path.size - 2)?.id)
+    }
+    val searching = if (showScores) scoreQuery.isNotBlank() else state.filters.query.isNotBlank()
+    val folderHeader: @Composable () -> Unit = {
+        if (!searching) {
+            FolderBreadcrumb(state.path, viewModel::openFolder)
+            FolderRow(state.subfolders, folderActions, onSeeAll = { seeAllFolders = true })
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -131,10 +160,11 @@ fun LibraryScreen(
             LibraryActions(
                 onOpenChords = onOpenChords,
                 onOpenSetlists = onOpenSetlists,
-                onAddSong = onAddSong,
-                onImport = onImport,
+                onAddSong = { onAddSong(state.folderId) },
+                onImport = { onImport(state.folderId) },
                 onCreateSetlist = onCreateSetlist,
                 onImportPdf = importPdf,
+                onNewFolder = { creatingFolder = true },
             )
         },
     ) { padding ->
@@ -161,7 +191,15 @@ fun LibraryScreen(
                     },
                     singleLine = true,
                 )
-                ScoreLibrary(scoreViewModel, scoreQuery, onOpen = onOpenScore, onImport = importPdf)
+                folderHeader()
+                ScoreLibrary(
+                    scoreViewModel,
+                    scoreQuery,
+                    folderId = state.folderId,
+                    onOpen = onOpenScore,
+                    onImport = importPdf,
+                    onMove = { movingScore = it },
+                )
                 return@Column
             }
             OutlinedTextField(
@@ -184,12 +222,20 @@ fun LibraryScreen(
             if (state.totalCount > 0) {
                 FilterBar(state, viewModel)
             }
+            folderHeader()
 
             when {
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                state.totalCount == 0 -> EmptyLibrary(onAddSong, onImport)
+                state.totalCount == 0 && state.folderId == null && state.subfolders.isEmpty() ->
+                    EmptyLibrary({ onAddSong(null) }, { onImport(null) })
+                state.songs.isEmpty() && !state.filters.isActive -> Text(
+                    if (state.folderId == null) "Nenhuma cifra fora das pastas." else "Nenhuma cifra nesta pasta. " +
+                        "Use o botão + para adicionar uma aqui, ou \"Mover para pasta\" no menu de uma cifra.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
                 state.songs.isEmpty() -> Column(
                     Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -205,7 +251,7 @@ fun LibraryScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    if (!state.filters.isActive && state.recent.isNotEmpty()) {
+                    if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
                         item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
                             RecentRow(state.recent, onOpenSong)
                         }
@@ -217,6 +263,8 @@ fun LibraryScreen(
                             onEdit = { onEditSong(song.id) },
                             onToggleFavorite = { viewModel.toggleFavorite(song) },
                             onDelete = { pendingDelete = song },
+                            onMove = { movingSong = song },
+                            folderName = if (state.filters.query.isNotBlank()) state.tree[song.folderId]?.name else null,
                         )
                     }
                 }
@@ -238,6 +286,60 @@ fun LibraryScreen(
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } },
         )
     }
+
+    if (creatingFolder) {
+        FolderNameDialog("Nova pasta", "", "Criar", onDismiss = { creatingFolder = false }) { name ->
+            viewModel.createFolder(name)
+            creatingFolder = false
+        }
+    }
+    renamingFolder?.let { folder ->
+        FolderNameDialog("Renomear pasta", folder.name, "Salvar", onDismiss = { renamingFolder = null }) { name ->
+            viewModel.renameFolder(folder.id, name)
+            renamingFolder = null
+        }
+    }
+    movingFolder?.let { folder ->
+        FolderPickerDialog(
+            tree = state.tree,
+            title = "Mover \"${folder.name}\"",
+            startFolderId = folder.parentId,
+            blocked = state.tree.descendants(folder.id),
+            onDismiss = { movingFolder = null },
+            onPick = { target -> viewModel.moveFolder(folder.id, target); movingFolder = null },
+            onCreateFolder = { name, parent -> viewModel.createFolder(name, parent) },
+        )
+    }
+    deletingFolder?.let { folder ->
+        DeleteFolderDialog(
+            folder,
+            onDismiss = { deletingFolder = null },
+            onConfirm = { viewModel.deleteFolder(folder.id); deletingFolder = null },
+        )
+    }
+    if (seeAllFolders) {
+        AllFoldersDialog(state.subfolders, folderActions, onDismiss = { seeAllFolders = false })
+    }
+    movingSong?.let { song ->
+        FolderPickerDialog(
+            tree = state.tree,
+            title = "Mover \"${song.title}\"",
+            startFolderId = song.folderId,
+            onDismiss = { movingSong = null },
+            onPick = { target -> viewModel.moveSong(song.id, target); movingSong = null },
+            onCreateFolder = { name, parent -> viewModel.createFolder(name, parent) },
+        )
+    }
+    movingScore?.let { score ->
+        FolderPickerDialog(
+            tree = state.tree,
+            title = "Mover \"${score.title}\"",
+            startFolderId = score.folderId,
+            onDismiss = { movingScore = null },
+            onPick = { target -> viewModel.moveScore(score.id, target); movingScore = null },
+            onCreateFolder = { name, parent -> viewModel.createFolder(name, parent) },
+        )
+    }
 }
 
 @Composable
@@ -247,6 +349,9 @@ private fun SongCard(
     onEdit: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
+    onMove: () -> Unit,
+    /** Pasta da música, mostrada nos resultados da pesquisa. */
+    folderName: String? = null,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
@@ -263,7 +368,7 @@ private fun SongCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    song.artist.ifBlank { "Artista não informado" },
+                    listOfNotNull(song.artist.ifBlank { "Artista não informado" }, folderName?.let { "em $it" }).joinToString("  ·  "),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -296,6 +401,7 @@ private fun SongCard(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Editar") }, onClick = { menuOpen = false; onEdit() })
+                    DropdownMenuItem(text = { Text("Mover para pasta") }, onClick = { menuOpen = false; onMove() })
                     DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
                 }
             }
@@ -410,6 +516,7 @@ private fun LibraryActions(
     onImport: () -> Unit,
     onCreateSetlist: () -> Unit,
     onImportPdf: () -> Unit,
+    onNewFolder: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -447,6 +554,11 @@ private fun LibraryActions(
                     text = { Text("Importar partitura (PDF)") },
                     leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
                     onClick = { menu = false; onImportPdf() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Nova pasta") },
+                    leadingIcon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
+                    onClick = { menu = false; onNewFolder() },
                 )
                 DropdownMenuItem(
                     text = { Text("Criar repertório") },

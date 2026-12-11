@@ -16,4 +16,6 @@ data class Score(
      * coordenadas ficam em 1/40 da largura da página, então acompanham o zoom. O PDF não muda.
      */
     val ink: SongInk = SongInk.EMPTY,
+    /** Pasta onde a partitura está; nulo = raiz da biblioteca. */
+    val folderId: String? = null,
 )

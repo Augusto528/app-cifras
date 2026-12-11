@@ -45,6 +45,8 @@ data class SongEditorUiState(
 class SongEditorViewModel(
     private val repository: SongRepository,
     private val songId: String?,
+    /** Pasta aberta na biblioteca; a música nova vai para ela. */
+    private val newFolderId: String? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -134,6 +136,7 @@ class SongEditorViewModel(
                 durationSeconds = parseDuration(state.duration),
                 playCapo = base?.playCapo,
                 lastOpenedAt = base?.lastOpenedAt,
+                folderId = if (base != null) base.folderId else newFolderId,
             )
             repository.save(song)
             _uiState.update { it.copy(isSaving = false, hasChanges = false, savedId = song.id) }

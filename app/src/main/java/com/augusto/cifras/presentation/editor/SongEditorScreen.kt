@@ -63,6 +63,7 @@ e a letra na linha de baixo
 @Composable
 fun SongEditorScreen(
     songId: String?,
+    folderId: String? = null,
     onClose: () -> Unit,
     onSaved: (String) -> Unit,
     onDeleted: () -> Unit,
@@ -70,7 +71,7 @@ fun SongEditorScreen(
     val container = LocalContext.current.appContainer
     val viewModel: SongEditorViewModel = viewModel(
         key = "editor-$songId",
-        factory = viewModelFactory { initializer { SongEditorViewModel(container.songRepository, songId) } },
+        factory = viewModelFactory { initializer { SongEditorViewModel(container.songRepository, songId, folderId) } },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDiscard by remember { mutableStateOf(false) }

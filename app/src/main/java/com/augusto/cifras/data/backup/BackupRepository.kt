@@ -1,5 +1,8 @@
 package com.augusto.cifras.data.backup
 
+import com.augusto.cifras.data.repository.FolderRepository
+import com.augusto.cifras.domain.model.Folder
+import com.augusto.cifras.domain.backup.BackupFolder
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -46,6 +49,7 @@ class BackupRepository(
     private val appVersion: String?,
     private val scores: ScoreRepository,
     private val cacheDir: File,
+    private val folders: FolderRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** PDFs do último backup lido, extraídos para uma pasta temporária até a restauração. */
@@ -134,8 +138,9 @@ class BackupRepository(
                 )
             },
             scores = scores.getAll().map {
-                BackupScore(it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink)
+                BackupScore(it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink, it.folderId)
             },
+            folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt) },
         )
         return json.encodeToString(BackupFile.serializer(), file)
     }
@@ -172,11 +177,12 @@ class BackupRepository(
         val existingIds = songDao.getAll().map { it.id }.toSet()
         val actions = BackupPlanner.resolve(plan, strategy, { UUID.randomUUID().toString() }, existingIds)
 
-        val scoreIdMap = restoreScores(strategy)
+        val folderIds = restoreFolders()
+        val scoreIdMap = restoreScores(strategy, folderIds)
 
         db.withTransaction {
-            actions.insert.forEach { songDao.upsert(it.toEntity()) }
-            actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity()) }
+            actions.insert.forEach { songDao.upsert(it.toEntity(folderIds)) }
+            actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity(folderIds)) }
 
             val existingSetlists = setlistDao.getAll().associateBy { it.id }
             for (s in plan.setlists) {
@@ -221,9 +227,24 @@ class BackupRepository(
         content = content, createdAt = createdAt, updatedAt = updatedAt, isFavorite = isFavorite,
         transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
         notes = notes, ink = ink, bpm = bpm, durationSeconds = durationSeconds, playCapo = playCapo,
+        folderId = folderId,
     )
 
-    private fun BackupSong.toEntity(): SongEntity {
+    /** Grava as pastas do backup; devolve os ids de todas as pastas que existem depois disso. */
+    private suspend fun restoreFolders(): Set<String> {
+        val repo = folders ?: return emptySet()
+        val incoming = lastRead?.folders.orEmpty()
+        val now = clock()
+        val known = repo.getAll().map { it.id }.toSet() + incoming.map { it.id }
+        incoming.forEach { f ->
+            // Pasta de cima que não existe (ou a própria pasta): vai para a raiz.
+            val parent = f.parentId?.takeIf { it in known && it != f.id }
+            repo.saveFromBackup(Folder(f.id, f.name.ifBlank { "Pasta" }, parent, f.createdAt.takeIf { it > 0 } ?: now))
+        }
+        return repo.getAll().map { it.id }.toSet()
+    }
+
+    private fun BackupSong.toEntity(folderIds: Set<String>): SongEntity {
         val now = clock()
         return Song(
             id = id, title = title.ifBlank { "Sem título" }, artist = artist, originalKey = originalKey,
@@ -232,6 +253,7 @@ class BackupRepository(
             isFavorite = isFavorite, transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
             notes = notes, ink = ink, bpm = bpm?.coerceIn(20, 300), durationSeconds = durationSeconds,
             playCapo = playCapo?.coerceIn(0, 12),
+            folderId = folderId?.takeIf { it in folderIds },
         ).toEntity()
     }
 
@@ -239,7 +261,7 @@ class BackupRepository(
      * Copia as partituras do último backup lido. Uma partitura que já existe (mesmo id) só é
      * substituída com "substituir"; nos outros casos, a da biblioteca é mantida.
      */
-    private suspend fun restoreScores(strategy: ConflictStrategy): Map<String, String> {
+    private suspend fun restoreScores(strategy: ConflictStrategy, folderIds: Set<String>): Map<String, String> {
         val file = lastRead ?: return emptyMap()
         val map = mutableMapOf<String, String>()
         for (b in file.scores) {
@@ -267,6 +289,7 @@ class BackupRepository(
                     createdAt = b.createdAt.takeIf { it > 0 } ?: now,
                     updatedAt = b.updatedAt.takeIf { it > 0 } ?: now,
                     ink = b.ink,
+                    folderId = b.folderId?.takeIf { it in folderIds },
                 )
             )
             map[b.id] = b.id

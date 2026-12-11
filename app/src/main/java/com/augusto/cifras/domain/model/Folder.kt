@@ -1,0 +1,51 @@
+package com.augusto.cifras.domain.model
+
+/** Pasta da biblioteca. Guarda cifras e partituras; [parentId] nulo = pasta da raiz. */
+data class Folder(
+    val id: String,
+    val name: String,
+    val parentId: String?,
+    val createdAt: Long,
+)
+
+/** Consultas sobre a árvore de pastas, sem acesso ao banco. */
+class FolderTree(val folders: List<Folder>) {
+    private val byId = folders.associateBy { it.id }
+    private val byParent = folders.groupBy { it.parentId }
+
+    operator fun get(id: String?): Folder? = id?.let(byId::get)
+
+    /** Subpastas diretas, em ordem alfabética. */
+    fun children(parentId: String?): List<Folder> =
+        byParent[parentId].orEmpty().sortedBy { it.name.lowercase() }
+
+    /** Caminho da raiz até a pasta (inclusive). Uma pasta que não existe dá caminho vazio. */
+    fun path(id: String?): List<Folder> {
+        val out = ArrayList<Folder>()
+        var current = this[id]
+        val seen = HashSet<String>()
+        while (current != null && seen.add(current.id)) {
+            out += current
+            current = this[current.parentId]
+        }
+        return out.asReversed()
+    }
+
+    /** A pasta e todas as que estão dentro dela, em qualquer nível. */
+    fun descendants(id: String): Set<String> {
+        val out = LinkedHashSet<String>()
+        val queue = ArrayDeque(listOf(id))
+        while (queue.isNotEmpty()) {
+            val next = queue.removeFirst()
+            if (out.add(next)) queue.addAll(byParent[next].orEmpty().map { it.id })
+        }
+        return out
+    }
+
+    /** Uma pasta não pode ir para dentro dela mesma nem de uma subpasta sua. */
+    fun canMove(folderId: String, targetParentId: String?): Boolean =
+        targetParentId == null || targetParentId !in descendants(folderId)
+
+    /** Pasta existente, ou nulo (raiz) se ela não existe mais. */
+    fun existing(id: String?): String? = this[id]?.id
+}

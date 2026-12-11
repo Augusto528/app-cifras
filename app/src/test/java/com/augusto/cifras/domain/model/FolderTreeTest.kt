@@ -1,0 +1,55 @@
+package com.augusto.cifras.domain.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class FolderTreeTest {
+
+    private val tree = FolderTree(
+        listOf(
+            Folder("missa", "Missa", null, 0),
+            Folder("entrada", "Entrada", "missa", 0),
+            Folder("comunhao", "Comunhão", "missa", 0),
+            Folder("natal", "Natal", "entrada", 0),
+            Folder("bossa", "Bossa nova", null, 0),
+        )
+    )
+
+    @Test
+    fun childrenAreSortedByName() {
+        assertEquals(listOf("Bossa nova", "Missa"), tree.children(null).map { it.name })
+        assertEquals(listOf("Comunhão", "Entrada"), tree.children("missa").map { it.name })
+    }
+
+    @Test
+    fun pathGoesFromRootToFolder() {
+        assertEquals(listOf("missa", "entrada", "natal"), tree.path("natal").map { it.id })
+        assertTrue(tree.path(null).isEmpty())
+        assertTrue(tree.path("apagada").isEmpty())
+    }
+
+    @Test
+    fun folderCannotMoveIntoItselfOrItsSubfolders() {
+        assertFalse(tree.canMove("missa", "missa"))
+        assertFalse(tree.canMove("missa", "natal"))
+        assertTrue(tree.canMove("natal", "bossa"))
+        assertTrue(tree.canMove("natal", null))
+        assertEquals(setOf("missa", "entrada", "comunhao", "natal"), tree.descendants("missa"))
+    }
+
+    @Test
+    fun deletedFolderFallsBackToRoot() {
+        assertNull(tree.existing("apagada"))
+        assertEquals("bossa", tree.existing("bossa"))
+    }
+
+    @Test
+    fun cycleInBrokenDataDoesNotHang() {
+        val broken = FolderTree(listOf(Folder("a", "A", "b", 0), Folder("b", "B", "a", 0)))
+        assertEquals(2, broken.path("a").size)
+        assertEquals(setOf("a", "b"), broken.descendants("a"))
+    }
+}

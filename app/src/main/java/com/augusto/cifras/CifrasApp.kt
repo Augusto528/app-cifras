@@ -1,6 +1,7 @@
 package com.augusto.cifras
 
 import com.augusto.cifras.data.repository.ScoreRepository
+import com.augusto.cifras.data.repository.FolderRepository
 import android.app.Application
 import android.content.Context
 import com.augusto.cifras.data.backup.BackupRepository
@@ -41,12 +42,13 @@ class AppContainer(private val context: Context) {
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(context) }
 
     val scoreRepository: ScoreRepository by lazy { ScoreRepository(context, database.scoreDao()) }
+    val folderRepository: FolderRepository by lazy { FolderRepository(database.folderDao()) }
 
     val backupRepository: BackupRepository by lazy {
         val version = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull()
-        BackupRepository(database, version, scoreRepository, context.cacheDir)
+        BackupRepository(database, version, scoreRepository, context.cacheDir, folderRepository)
     }
 
     /** Tarefas rápidas ao abrir o app, como completar dados de versões antigas. */

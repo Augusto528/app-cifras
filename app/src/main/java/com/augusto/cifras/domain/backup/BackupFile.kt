@@ -17,6 +17,8 @@ data class BackupFile(
     val setlists: List<BackupSetlist> = emptyList(),
     /** Partituras; os PDFs vão no mesmo arquivo .zip, em scores/<id>.pdf. */
     val scores: List<BackupScore> = emptyList(),
+    /** Pastas e subpastas. */
+    val folders: List<BackupFolder> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "cifras-backup"
@@ -43,6 +45,7 @@ data class BackupSong(
     val bpm: Int? = null,
     val durationSeconds: Int? = null,
     val playCapo: Int? = null,
+    val folderId: String? = null,
 )
 
 @Serializable
@@ -69,4 +72,13 @@ data class BackupScore(
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
     val ink: com.augusto.cifras.domain.model.SongInk = com.augusto.cifras.domain.model.SongInk.EMPTY,
+    val folderId: String? = null,
+)
+
+@Serializable
+data class BackupFolder(
+    val id: String,
+    val name: String,
+    val parentId: String? = null,
+    val createdAt: Long = 0,
 )

@@ -7,7 +7,7 @@ data object LibraryRoute
 
 /** Editor de música. [songId] nulo cria uma música nova. */
 @Serializable
-data class SongEditorRoute(val songId: String? = null)
+data class SongEditorRoute(val songId: String? = null, val folderId: String? = null)
 
 /**
  * Visualização de uma música. Com [setlistId], a tela navega pelas músicas do repertório
@@ -37,8 +37,8 @@ data object ChordDictionaryRoute
 
 /** Importação de cifra. [sharedText] vem do compartilhamento do Android (link ou texto). */
 @Serializable
-data class ImportRoute(val sharedText: String? = null)
+data class ImportRoute(val sharedText: String? = null, val folderId: String? = null)
 
 /** Navegador do app para buscar uma música no site e importá-la. */
 @Serializable
-data class WebImportRoute(val url: String)
+data class WebImportRoute(val url: String, val folderId: String? = null)

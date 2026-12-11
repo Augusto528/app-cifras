@@ -32,14 +32,14 @@ fun AppNavHost(
     NavHost(navController = navController, startDestination = LibraryRoute) {
         composable<LibraryRoute> {
             LibraryScreen(
-                onAddSong = { navController.navigate(SongEditorRoute()) },
+                onAddSong = { folder -> navController.navigate(SongEditorRoute(folderId = folder)) },
                 onOpenSong = { id -> navController.navigate(SongViewerRoute(id)) },
                 onOpenScore = { id -> navController.navigate(SongViewerRoute(scoreId = id)) },
                 onEditSong = { id -> navController.navigate(SongEditorRoute(id)) },
                 onOpenSetlists = { navController.navigate(SetlistsRoute()) },
                 onCreateSetlist = { navController.navigate(SetlistsRoute(create = true)) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
-                onImport = { navController.navigate(ImportRoute()) },
+                onImport = { folder -> navController.navigate(ImportRoute(folderId = folder)) },
                 onOpenChords = { navController.navigate(ChordDictionaryRoute) },
             )
         }
@@ -58,6 +58,7 @@ fun AppNavHost(
             val route = entry.toRoute<SongEditorRoute>()
             SongEditorScreen(
                 songId = route.songId,
+                folderId = route.folderId,
                 onClose = { navController.popBackStack() },
                 onSaved = { id ->
                     if (route.songId == null) {
@@ -93,8 +94,9 @@ fun AppNavHost(
             val route = entry.toRoute<ImportRoute>()
             ImportScreen(
                 sharedText = route.sharedText,
+                folderId = route.folderId,
                 onBack = { navController.popBackStack() },
-                onBrowse = { url -> navController.navigate(WebImportRoute(url)) },
+                onBrowse = { url -> navController.navigate(WebImportRoute(url, route.folderId)) },
                 onSaved = { id ->
                     navController.navigate(SongViewerRoute(id)) {
                         popUpTo<ImportRoute> { inclusive = true }
@@ -109,7 +111,7 @@ fun AppNavHost(
                 onClose = { navController.popBackStack() },
                 onImported = { text ->
                     // Abre a prévia com o texto da página, no lugar do navegador e da tela anterior.
-                    navController.navigate(ImportRoute(text)) {
+                    navController.navigate(ImportRoute(text, route.folderId)) {
                         popUpTo<WebImportRoute> { inclusive = true }
                     }
                 },

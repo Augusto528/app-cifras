@@ -16,4 +16,5 @@ data class ScoreEntity(
     @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long? = null,
     /** Anotações à mão por página ([com.augusto.cifras.domain.model.SongInk] em JSON). */
     @ColumnInfo(defaultValue = "") val ink: String = "",
+    @ColumnInfo(name = "folder_id") val folderId: String? = null,
 )
