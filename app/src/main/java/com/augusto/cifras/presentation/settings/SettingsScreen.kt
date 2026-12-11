@@ -161,7 +161,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         FontChips(SheetFont.entries.filter { !it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
                                     }
                                 }
-                                Option("Cor dos acordes") {
+                                Option("Colunas da cifra") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (1..AppSettings.MAX_COLUMNS).forEach { n ->
+                                FilterChip(
+                                    selected = settings.sheetColumns == n,
+                                    onClick = { scope.launch { repo.setSheetColumns(n) } },
+                                    label = { Text(if (n == 1) "1 coluna" else "$n colunas") },
+                                )
+                            }
+                        }
+                        Text(
+                            "Também dá para trocar na barra de baixo da cifra e no modo palco. Várias colunas funcionam melhor com o tablet deitado.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Option("Cor dos acordes") {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(
                                             selected = settings.chordColor == null,

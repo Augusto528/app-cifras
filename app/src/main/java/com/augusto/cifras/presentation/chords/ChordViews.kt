@@ -57,8 +57,14 @@ fun ChordStrip(
     onChordClick: (String) -> Unit,
     modifier: Modifier = Modifier,
     startPadding: Dp = 16.dp,
+    /** Falso no modo palco, onde o botão fica no canto do cabeçalho. */
+    showToggle: Boolean = true,
 ) {
     if (chords.isEmpty()) return
+    if (!showToggle) {
+        if (expanded) ChordChips(chords, onChordClick, modifier.fillMaxWidth().padding(start = startPadding))
+        return
+    }
     Row(modifier.fillMaxWidth().padding(start = startPadding - 8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(
             onClick = onToggle,

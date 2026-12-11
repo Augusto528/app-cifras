@@ -70,6 +70,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
 import com.augusto.cifras.domain.music.AccidentalPreference
+import com.augusto.cifras.domain.model.SheetColumns
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.ui.draw.rotate
 import com.augusto.cifras.presentation.chords.ChordDialog
 import com.augusto.cifras.presentation.chords.ChordStrip
 import com.augusto.cifras.presentation.components.ChordSheet
@@ -151,6 +157,7 @@ fun SongViewerScreen(
             onChordClick = { openChord = it },
             onToggleChords = viewModel::toggleChordStrip,
             onPickKey = { pickingKey = true },
+            onCycleColumns = viewModel::cycleColumns,
         )
         keyPicker()
         // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
@@ -214,6 +221,7 @@ fun SongViewerScreen(
                     onSpeed = viewModel::changeScrollSpeed,
                     onTranspose = viewModel::transposeBy,
                     onPickKey = { pickingKey = true },
+                    onCycleColumns = viewModel::cycleColumns,
                     onFontSize = viewModel::changeFontSize,
                     onCycleAccidentals = viewModel::cycleAccidentals,
                 )
@@ -274,11 +282,13 @@ private fun SheetArea(
     onChordClick: ((String) -> Unit)? = null,
 ) {
     val song = state.song ?: return
+    val columns = state.settings.sheetColumns
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .horizontalScroll(rememberScrollState())
+            // Em uma coluna, a cifra inteira rola para o lado; em várias, cada coluna rola sozinha.
+            .then(if (columns == 1) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
             .then(contentPadding)
     ) {
         if (showInfo) SongInfo(state)
@@ -288,7 +298,7 @@ private fun SheetArea(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 16.dp),
             )
-        } else {
+        } else if (columns == 1) {
             ChordSheet(
                 content = state.content,
                 fontSize = state.settings.sheetFontSize,
@@ -296,6 +306,21 @@ private fun SheetArea(
                 // Espaço no fim para a última linha poder subir até o meio da tela.
                 modifier = Modifier.padding(top = 16.dp, bottom = 320.dp),
             )
+        } else {
+            // Colunas de altura parecida, lidas da esquerda para a direita.
+            val parts = remember(state.content, columns) { SheetColumns.split(state.content, columns) }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 120.dp),
+                horizontalArrangement = Arrangement.spacedBy(32.dp),
+            ) {
+                repeat(columns) { i ->
+                    Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                        parts.getOrNull(i)?.let { part ->
+                            ChordSheet(content = part, fontSize = state.settings.sheetFontSize, onChordClick = onChordClick)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -319,6 +344,7 @@ private fun StageMode(
     onChordClick: (String) -> Unit,
     onToggleChords: () -> Unit,
     onPickKey: () -> Unit,
+    onCycleColumns: () -> Unit,
 ) {
     val song = state.song ?: return
     var controlsVisible by remember { mutableStateOf(true) }
@@ -367,6 +393,21 @@ private fun StageMode(
                         )
                     }
                 }
+                if (state.chords.isNotEmpty()) {
+                    // Só o "V", sem texto: aponta para baixo com os acordes recolhidos.
+                    val rotation by animateFloatAsState(if (state.settings.showChordStrip) 180f else 0f, label = "chevron")
+                    IconButton(
+                        onClick = onToggleChords,
+                        modifier = Modifier.align(Alignment.TopStart).offset(x = (-12).dp, y = (-8).dp),
+                    ) {
+                        Icon(
+                            Icons.Filled.ExpandMore,
+                            contentDescription = if (state.settings.showChordStrip) "Recolher acordes" else "Mostrar acordes",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.rotate(rotation),
+                        )
+                    }
+                }
                 Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End) {
                     state.displayedKey?.let { key ->
                         Text(
@@ -392,6 +433,7 @@ private fun StageMode(
                 onChordClick = onChordClick,
                 modifier = Modifier.padding(top = 8.dp),
                 startPadding = 40.dp,
+                showToggle = false,
             )
             SheetArea(state, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false)
         }
@@ -433,10 +475,21 @@ private fun StageMode(
                     StageDivider()
                     IconButton(onClick = { touch(); onFontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte") }
                     IconButton(onClick = { touch(); onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
+                    StageDivider()
+                    ColumnsButton(state.settings.sheetColumns) { touch(); onCycleColumns() }
                 }
             }
         }
     }
+    }
+}
+
+/** Alterna 1, 2 e 3 colunas; mostra quantas estão em uso. */
+@Composable
+private fun ColumnsButton(columns: Int, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Icon(Icons.Filled.ViewColumn, contentDescription = "Colunas")
+        Text("$columns", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -528,6 +581,7 @@ private fun ViewerControls(
     onSpeed: (Float) -> Unit,
     onTranspose: (Int) -> Unit,
     onPickKey: () -> Unit,
+    onCycleColumns: () -> Unit,
     onFontSize: (Float) -> Unit,
     onCycleAccidentals: () -> Unit,
 ) {
@@ -582,6 +636,10 @@ private fun ViewerControls(
             IconButton(onClick = { onFontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte") }
             Text("${state.settings.sheetFontSize.toInt()}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(28.dp))
             IconButton(onClick = { onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
+
+            ControlDivider()
+
+            ColumnsButton(state.settings.sheetColumns, onCycleColumns)
         }
     }
 }

@@ -179,6 +179,12 @@ class SongViewerViewModel(
         viewModelScope.launch { songs.setFavorite(song.id, !song.isFavorite) }
     }
 
+    /** Alterna entre 1, 2 e 3 colunas. */
+    fun cycleColumns() {
+        val next = uiState.value.settings.sheetColumns % AppSettings.MAX_COLUMNS + 1
+        viewModelScope.launch { settingsRepository.setSheetColumns(next) }
+    }
+
     fun toggleChordStrip() {
         val show = !uiState.value.settings.showChordStrip
         viewModelScope.launch { settingsRepository.setShowChordStrip(show) }

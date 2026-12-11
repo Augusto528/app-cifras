@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.augusto.cifras.domain.music.AccidentalPreference
@@ -72,10 +73,13 @@ data class AppSettings(
     val chordInstrument: ChordInstrument = ChordInstrument.VIOLAO,
     /** Faixa de acordes no topo da cifra aberta ou recolhida. */
     val showChordStrip: Boolean = true,
+    /** Cifra em 1, 2 ou 3 colunas. */
+    val sheetColumns: Int = 1,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
     companion object {
+        const val MAX_COLUMNS = 3
         const val DEFAULT_FONT_SIZE = 18f
         const val MIN_FONT_SIZE = 12f
         const val MAX_FONT_SIZE = 40f
@@ -100,6 +104,7 @@ class SettingsRepository(private val context: Context) {
         val SHEET_FONT = stringPreferencesKey("sheet_font")
         val CHORD_INSTRUMENT = stringPreferencesKey("chord_instrument")
         val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
+        val SHEET_COLUMNS = intPreferencesKey("sheet_columns")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -114,6 +119,7 @@ class SettingsRepository(private val context: Context) {
             sheetFont = enumOrNull<SheetFont>(prefs[Keys.SHEET_FONT]) ?: SheetFont.ROBOTO_MONO,
             chordInstrument = enumOrNull<ChordInstrument>(prefs[Keys.CHORD_INSTRUMENT]) ?: ChordInstrument.VIOLAO,
             showChordStrip = prefs[Keys.SHOW_CHORD_STRIP] ?: true,
+            sheetColumns = (prefs[Keys.SHEET_COLUMNS] ?: 1).coerceIn(1, AppSettings.MAX_COLUMNS),
         )
     }
 
@@ -132,6 +138,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAccidentalPreference(value: AccidentalPreference) = put(Keys.ACCIDENTALS, value.name)
     suspend fun setSheetFont(value: SheetFont) = put(Keys.SHEET_FONT, value.name)
     suspend fun setChordInstrument(value: ChordInstrument) = put(Keys.CHORD_INSTRUMENT, value.name)
+    suspend fun setSheetColumns(value: Int) {
+        context.dataStore.edit { it[Keys.SHEET_COLUMNS] = value.coerceIn(1, AppSettings.MAX_COLUMNS) }
+    }
+
     suspend fun setShowChordStrip(value: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_CHORD_STRIP] = value }
     }
