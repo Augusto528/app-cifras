@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.augusto.cifras.importer.source.CifraClubImport
 import com.augusto.cifras.importer.web.PageTextExtractor
 
 const val CIFRA_CLUB_HOME = "https://www.cifraclub.com.br/"
@@ -57,6 +58,21 @@ fun WebImportScreen(
     var loading by remember { mutableStateOf(true) }
     var canGoBack by remember { mutableStateOf(false) }
     var reading by remember { mutableStateOf(false) }
+    // Importação pedida numa página de música: espera a versão para impressão carregar.
+    var importOnLoad by remember { mutableStateOf(false) }
+
+    fun extract(wv: WebView) {
+        reading = true
+        wv.evaluateJavascript(PageTextExtractor.SCRIPT) { raw ->
+            reading = false
+            val text = PageTextExtractor.toImportText(raw)
+            if (text == null) {
+                Toast.makeText(context, "Abra a página de uma música para importar.", Toast.LENGTH_LONG).show()
+            } else {
+                onImported(text)
+            }
+        }
+    }
 
     BackHandler(enabled = canGoBack) { webView?.goBack() }
 
@@ -76,15 +92,15 @@ fun WebImportScreen(
                         enabled = !loading && !reading,
                         onClick = {
                             val wv = webView ?: return@Button
-                            reading = true
-                            wv.evaluateJavascript(PageTextExtractor.SCRIPT) { raw ->
-                                reading = false
-                                val text = PageTextExtractor.toImportText(raw)
-                                if (text == null) {
-                                    Toast.makeText(context, "Abra a página de uma música para importar.", Toast.LENGTH_LONG).show()
-                                } else {
-                                    onImported(text)
-                                }
+                            // No Cifra Club, a versão para impressão traz a cifra inteira, sem
+                            // anúncios e sem as quebras de linha da tela estreita.
+                            val printUrl = CifraClubImport.printUrlFor(wv.url)
+                            if (printUrl != null) {
+                                importOnLoad = true
+                                reading = true
+                                wv.loadUrl(printUrl)
+                            } else {
+                                extract(wv)
                             }
                         },
                         modifier = Modifier.padding(end = 4.dp),
@@ -118,6 +134,11 @@ fun WebImportScreen(
 
                             override fun onPageFinished(view: WebView, url: String?) {
                                 loading = false
+                                if (importOnLoad) {
+                                    importOnLoad = false
+                                    // Dá um instante para a página terminar de montar a cifra.
+                                    view.postDelayed({ extract(view) }, 400)
+                                }
                                 title = view.title.orEmpty()
                                 canGoBack = view.canGoBack()
                             }

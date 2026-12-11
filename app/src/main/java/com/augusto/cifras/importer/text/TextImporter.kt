@@ -33,7 +33,7 @@ object TextImporter {
             key = parsed.key.orEmpty(),
             capo = parsed.capo ?: 0,
             tuning = parsed.tuning.orEmpty(),
-            body = ChordSheetFormatter.format(parsed.content),
+            body = ChordSheetFormatter.format(WrappedChordLines.merge(parsed.content)),
             sourceUrl = sourceUrl,
         )
     }

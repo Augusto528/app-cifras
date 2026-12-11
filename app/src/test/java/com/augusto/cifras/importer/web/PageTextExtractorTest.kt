@@ -37,3 +37,48 @@ class PageTextExtractorTest {
         assertNull(PageTextExtractor.toImportText("null"))
     }
 }
+
+class CifraClubImportFixesTest {
+
+    private fun result(pres: List<String>, rawPres: List<String> = pres): String {
+        val obj = kotlinx.serialization.json.buildJsonObject {
+            put("url", "https://www.cifraclub.com.br/joao-gilberto/o-pato/")
+            put("title", "O Pato"); put("artist", "João Gilberto"); put("key", "tom: G")
+            put("pres", kotlinx.serialization.json.JsonArray(pres.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            put("rawPres", kotlinx.serialization.json.JsonArray(rawPres.map { kotlinx.serialization.json.JsonPrimitive(it) }))
+            put("pre", pres.joinToString("\n")); put("body", "Menu\nAnúncio\nTom: G")
+        }.toString()
+        return Json.encodeToString(String.serializer(), obj)
+    }
+
+    @Test
+    fun `blocos sem acordes da pagina ficam de fora`() {
+        val raw = result(listOf("Publicidade\nVeja também", "[Intro] G7M  E7(9)\n\nG7M        E7(9)\nO pato vinha cantando"))
+        val text = PageTextExtractor.toImportText(raw)!!
+        assertEquals(false, text.contains("Publicidade"))
+        assertEquals(true, text.contains("O pato vinha cantando"))
+    }
+
+    @Test
+    fun `leitura renderizada e usada so quando a limpa nao tem acordes`() {
+        val raw = result(pres = listOf("", ""), rawPres = listOf("G7M        E7(9)\nO pato vinha cantando"))
+        assertEquals(true, PageTextExtractor.toImportText(raw)!!.contains("E7(9)"))
+    }
+
+    @Test
+    fun `introducao quebrada em torre volta a ser uma linha`() {
+        val text = "O Pato\nJoão Gilberto\n\n[Intro] G7M\nE7(9)\nA7\nD7(9)\nG7M\n\n[Primeira Parte]\nG7M        E7(9)\nO pato vinha cantando"
+        val body = TextImporter.import(text).body
+        val introLine = body.lines().first { it.contains("G7M") }
+        assertEquals(true, introLine.contains("E7(9)") && introLine.contains("A7") && introLine.contains("D7(9)"))
+        // A linha com letra não é afetada.
+        assertEquals(true, body.contains("O pato vinha cantando"))
+    }
+
+    @Test
+    fun `introducao normal nao muda`() {
+        val text = "[Intro] G  D  Em  C\n        Am  D\n\nG        D\nLetra aqui"
+        val body = TextImporter.import(text).body
+        assertEquals(true, body.lines().any { it.trim().startsWith("G") && it.contains("Em") && it.contains("C") })
+    }
+}

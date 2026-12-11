@@ -174,6 +174,11 @@ class SongViewerViewModel(
         viewModelScope.launch { songs.setFavorite(song.id, !song.isFavorite) }
     }
 
+    fun toggleChordStrip() {
+        val show = !uiState.value.settings.showChordStrip
+        viewModelScope.launch { settingsRepository.setShowChordStrip(show) }
+    }
+
     /** Só é chamado fora do modo palco. */
     fun setChordInstrument(instrument: ChordInstrument) {
         viewModelScope.launch { settingsRepository.setChordInstrument(instrument) }

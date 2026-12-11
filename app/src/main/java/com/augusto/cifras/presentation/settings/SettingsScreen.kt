@@ -5,6 +5,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -30,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -71,6 +87,12 @@ fun SettingsScreen(onBack: () -> Unit) {
     val settings by repo.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val scope = rememberCoroutineScope()
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    // Valores dos controles deslizantes enquanto arrasta: a prévia acompanha ao vivo e o valor
+    // é salvo ao soltar.
+    var pending by remember(settings.sheetFontSize) { mutableFloatStateOf(settings.sheetFontSize) }
+    var pendingSpeed by remember(settings.defaultScrollSpeed) { mutableFloatStateOf(settings.defaultScrollSpeed) }
+
+    var area by rememberSaveable { mutableStateOf(SettingsArea.APARENCIA) }
 
     Scaffold(
         topBar = {
@@ -82,141 +104,191 @@ fun SettingsScreen(onBack: () -> Unit) {
             )
         },
     ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .widthIn(max = 900.dp)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                SettingGroup("Aparência")
-                Option("Tema") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ThemeMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = settings.themeMode == mode,
-                                onClick = { scope.launch { repo.setThemeMode(mode) } },
-                                label = {
-                                    Text(when (mode) {
-                                        ThemeMode.SYSTEM -> "Igual ao sistema"
-                                        ThemeMode.LIGHT -> "Claro"
-                                        ThemeMode.DARK -> "Escuro"
-                                    })
-                                },
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            val wide = maxWidth >= 600.dp
+            val content: @Composable () -> Unit = {
+                Column(
+                    Modifier
+                        .widthIn(max = 760.dp)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    SettingGroup(area.label)
+                    when (area) {
+                        SettingsArea.APARENCIA -> {
+                                Option("Tema") {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ThemeMode.entries.forEach { mode ->
+                                            FilterChip(
+                                                selected = settings.themeMode == mode,
+                                                onClick = { scope.launch { repo.setThemeMode(mode) } },
+                                                label = {
+                                                    Text(when (mode) {
+                                                        ThemeMode.SYSTEM -> "Igual ao sistema"
+                                                        ThemeMode.LIGHT -> "Claro"
+                                                        ThemeMode.DARK -> "Escuro"
+                                                    })
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                Option("Cor de destaque do app") {
+                                    ColorPalette(selected = settings.accentColor, dark = dark) { c ->
+                                        scope.launch { repo.setAccentColor(c) }
+                                    }
+                                }
+                        }
+                        SettingsArea.CIFRA -> {
+                            Text("Prévia", style = MaterialTheme.typography.titleSmall)
+                            PreviewBox(pending)
+                                Option("Tamanho da fonte da cifra: ${pending.toInt()}") {
+                                    Slider(
+                                        value = pending,
+                                        onValueChange = { pending = it },
+                                        onValueChangeFinished = { scope.launch { repo.setSheetFontSize(pending) } },
+                                        valueRange = AppSettings.MIN_FONT_SIZE..AppSettings.MAX_FONT_SIZE,
+                                        steps = ((AppSettings.MAX_FONT_SIZE - AppSettings.MIN_FONT_SIZE) / 2f).toInt() - 1,
+                                    )
+                                }
+                                Option("Fonte da cifra") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Monoespaçadas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        FontChips(SheetFont.entries.filter { it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
+                                        Text("Proporcionais", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        FontChips(SheetFont.entries.filter { !it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
+                                    }
+                                }
+                                Option("Cor dos acordes") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = settings.chordColor == null,
+                                            onClick = { scope.launch { repo.setChordColor(null) } },
+                                            label = { Text("Mesma cor de destaque") },
+                                        )
+                                        ColorPalette(selected = settings.chordColor, dark = dark) { c ->
+                                            scope.launch { repo.setChordColor(c) }
+                                        }
+                                    }
+                                }
+                                Option("Estilo dos acordes") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(
+                                            selected = settings.chordStyle == ChordStyle.COLOR,
+                                            onClick = { scope.launch { repo.setChordStyle(ChordStyle.COLOR) } },
+                                            label = { Text("Só colorido") },
+                                        )
+                                        FilterChip(
+                                            selected = settings.chordStyle == ChordStyle.HIGHLIGHT,
+                                            onClick = { scope.launch { repo.setChordStyle(ChordStyle.HIGHLIGHT) } },
+                                            label = { Text("Com fundo marcado") },
+                                        )
+                                    }
+                                }
+                                Option("Sustenidos ou bemóis na transposição") {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AccidentalPreference.entries.forEach { pref ->
+                                            FilterChip(
+                                                selected = settings.accidentalPreference == pref,
+                                                onClick = { scope.launch { repo.setAccidentalPreference(pref) } },
+                                                label = {
+                                                    Text(when (pref) {
+                                                        AccidentalPreference.AUTO -> "Automático pelo tom"
+                                                        AccidentalPreference.SHARPS -> "Sempre sustenido (♯)"
+                                                        AccidentalPreference.FLATS -> "Sempre bemol (♭)"
+                                                    })
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                        }
+                        SettingsArea.ROLAGEM -> {
+                                Option("Velocidade padrão da rolagem: ${pendingSpeed.toInt()}") {
+                                    Slider(
+                                        value = pendingSpeed,
+                                        onValueChange = { pendingSpeed = it },
+                                        onValueChangeFinished = { scope.launch { repo.setDefaultScrollSpeed(pendingSpeed) } },
+                                        valueRange = AppSettings.MIN_SCROLL_SPEED..AppSettings.MAX_SCROLL_SPEED,
+                                        steps = (AppSettings.MAX_SCROLL_SPEED - AppSettings.MIN_SCROLL_SPEED).toInt() - 1,
+                                    )
+                                    Text(
+                                        "Cada música guarda a própria velocidade quando você a ajusta na cifra.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                        }
+                        SettingsArea.ACORDES -> {
+                                Option("Instrumento dos diagramas") {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        InstrumentSelector(settings.chordInstrument, { scope.launch { repo.setChordInstrument(it) } })
+                                        Text(
+                                            "Vale para a faixa de acordes da cifra e para o modo palco.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Option("Faixa de acordes no topo da cifra") {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Switch(
+                                            checked = settings.showChordStrip,
+                                            onCheckedChange = { v -> scope.launch { repo.setShowChordStrip(v) } },
+                                        )
+                                        Text(
+                                            if (settings.showChordStrip) "Aberta" else "Recolhida (o botão \"Acordes\" continua lá)",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
+                        }
+                        SettingsArea.BACKUP -> BackupSection()
+                    }
+                    Spacer(Modifier.height(32.dp))
+                }
+            }
+            if (wide) {
+                Row(Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.width(240.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        SettingsArea.entries.forEach { a ->
+                            NavigationDrawerItem(
+                                label = { Text(a.label) },
+                                icon = { Icon(a.icon, contentDescription = null) },
+                                selected = a == area,
+                                onClick = { area = a },
                             )
                         }
                     }
+                    VerticalDivider()
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { content() }
                 }
-                Option("Cor de destaque do app") {
-                    ColorPalette(selected = settings.accentColor, dark = dark) { c ->
-                        scope.launch { repo.setAccentColor(c) }
-                    }
-                }
-
-                HorizontalDivider()
-                SettingGroup("Cifra")
-                Option("Cor dos acordes") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = settings.chordColor == null,
-                            onClick = { scope.launch { repo.setChordColor(null) } },
-                            label = { Text("Mesma cor de destaque") },
-                        )
-                        ColorPalette(selected = settings.chordColor, dark = dark) { c ->
-                            scope.launch { repo.setChordColor(c) }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    PrimaryScrollableTabRow(selectedTabIndex = area.ordinal) {
+                        SettingsArea.entries.forEach { a ->
+                            Tab(selected = a == area, onClick = { area = a }, text = { Text(a.label) })
                         }
                     }
+                    content()
                 }
-                Option("Fonte da cifra") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Monoespaçadas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FontChips(SheetFont.entries.filter { it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
-                        Text("Proporcionais", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        FontChips(SheetFont.entries.filter { !it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
-                    }
-                }
-                Option("Estilo dos acordes") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = settings.chordStyle == ChordStyle.COLOR,
-                            onClick = { scope.launch { repo.setChordStyle(ChordStyle.COLOR) } },
-                            label = { Text("Só colorido") },
-                        )
-                        FilterChip(
-                            selected = settings.chordStyle == ChordStyle.HIGHLIGHT,
-                            onClick = { scope.launch { repo.setChordStyle(ChordStyle.HIGHLIGHT) } },
-                            label = { Text("Com fundo marcado") },
-                        )
-                    }
-                }
-                Option("Tamanho da fonte da cifra: ${settings.sheetFontSize.toInt()}") {
-                    var pending by remember(settings.sheetFontSize) { mutableFloatStateOf(settings.sheetFontSize) }
-                    Slider(
-                        value = pending,
-                        onValueChange = { pending = it },
-                        onValueChangeFinished = { scope.launch { repo.setSheetFontSize(pending) } },
-                        valueRange = AppSettings.MIN_FONT_SIZE..AppSettings.MAX_FONT_SIZE,
-                        steps = ((AppSettings.MAX_FONT_SIZE - AppSettings.MIN_FONT_SIZE) / 2f).toInt() - 1,
-                    )
-                }
-                Option("Velocidade padrão da rolagem: ${settings.defaultScrollSpeed.toInt()}") {
-                    var pendingSpeed by remember(settings.defaultScrollSpeed) { mutableFloatStateOf(settings.defaultScrollSpeed) }
-                    Slider(
-                        value = pendingSpeed,
-                        onValueChange = { pendingSpeed = it },
-                        onValueChangeFinished = { scope.launch { repo.setDefaultScrollSpeed(pendingSpeed) } },
-                        valueRange = AppSettings.MIN_SCROLL_SPEED..AppSettings.MAX_SCROLL_SPEED,
-                        steps = (AppSettings.MAX_SCROLL_SPEED - AppSettings.MIN_SCROLL_SPEED).toInt() - 1,
-                    )
-                    Text(
-                        "Cada música guarda a própria velocidade quando você a ajusta na cifra.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Option("Sustenidos ou bemóis na transposição") {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AccidentalPreference.entries.forEach { pref ->
-                            FilterChip(
-                                selected = settings.accidentalPreference == pref,
-                                onClick = { scope.launch { repo.setAccidentalPreference(pref) } },
-                                label = {
-                                    Text(when (pref) {
-                                        AccidentalPreference.AUTO -> "Automático pelo tom"
-                                        AccidentalPreference.SHARPS -> "Sempre sustenido (♯)"
-                                        AccidentalPreference.FLATS -> "Sempre bemol (♭)"
-                                    })
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Text("Prévia", style = MaterialTheme.typography.titleSmall)
-                PreviewBox(settings.sheetFontSize)
-
-                HorizontalDivider()
-                SettingGroup("Dicionário de acordes")
-                Option("Instrumento dos diagramas") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        InstrumentSelector(settings.chordInstrument, { scope.launch { repo.setChordInstrument(it) } })
-                        Text(
-                            "Vale para a faixa de acordes da cifra e para o modo palco.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                HorizontalDivider()
-                SettingGroup("Backup e restauração")
-                BackupSection()
-                Spacer(Modifier.height(32.dp))
             }
         }
     }
+}
+
+/** Áreas das Configurações, na barra lateral. */
+private enum class SettingsArea(val label: String, val icon: ImageVector) {
+    APARENCIA("Aparência", Icons.Filled.Palette),
+    CIFRA("Cifra e fonte", Icons.Filled.TextFields),
+    ROLAGEM("Rolagem e palco", Icons.Filled.SwapVert),
+    ACORDES("Acordes", Icons.Filled.MusicNote),
+    BACKUP("Backup e restauração", Icons.Filled.Backup),
 }
 
 @Composable

@@ -63,3 +63,22 @@ internal fun slugToTitle(slug: String): String =
         .replaceFirstChar { it.uppercaseChar() }
 
 private val SMALL_WORDS = setOf("de", "da", "do", "das", "dos", "e", "o", "a", "os", "as", "em", "no", "na")
+
+/** Endereços do Cifra Club usados pelo navegador do app ao importar. */
+object CifraClubImport {
+    private val NOT_SONGS = setOf("estilos", "top", "busca", "academy", "news", "letras", "contribuir", "app", "cursos")
+
+    /**
+     * Versão para impressão da página de música aberta, ou nulo se não for uma página de música
+     * do Cifra Club (ou se já for a versão para impressão).
+     */
+    fun printUrlFor(url: String?): String? {
+        val uri = runCatching { URI(url ?: return null) }.getOrNull() ?: return null
+        if (!CifraClubSource.matches(uri)) return null
+        val path = uri.path.orEmpty()
+        if (path.contains("imprimir")) return null
+        val parts = path.split('/').filter { it.isNotBlank() && !it.contains('.') }
+        if (parts.size != 2 || parts[0] in NOT_SONGS) return null
+        return CifraClubSource.browserUrl(uri)
+    }
+}

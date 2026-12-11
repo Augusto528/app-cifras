@@ -3,6 +3,7 @@ package com.augusto.cifras.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -69,6 +70,8 @@ data class AppSettings(
     val defaultScrollSpeed: Float = DEFAULT_SCROLL_SPEED,
     val sheetFont: SheetFont = SheetFont.ROBOTO_MONO,
     val chordInstrument: ChordInstrument = ChordInstrument.VIOLAO,
+    /** Faixa de acordes no topo da cifra aberta ou recolhida. */
+    val showChordStrip: Boolean = true,
 ) {
     val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
 
@@ -96,6 +99,7 @@ class SettingsRepository(private val context: Context) {
         val SCROLL_SPEED = floatPreferencesKey("default_scroll_speed")
         val SHEET_FONT = stringPreferencesKey("sheet_font")
         val CHORD_INSTRUMENT = stringPreferencesKey("chord_instrument")
+        val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -109,6 +113,7 @@ class SettingsRepository(private val context: Context) {
             defaultScrollSpeed = prefs[Keys.SCROLL_SPEED] ?: AppSettings.DEFAULT_SCROLL_SPEED,
             sheetFont = enumOrNull<SheetFont>(prefs[Keys.SHEET_FONT]) ?: SheetFont.ROBOTO_MONO,
             chordInstrument = enumOrNull<ChordInstrument>(prefs[Keys.CHORD_INSTRUMENT]) ?: ChordInstrument.VIOLAO,
+            showChordStrip = prefs[Keys.SHOW_CHORD_STRIP] ?: true,
         )
     }
 
@@ -127,6 +132,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAccidentalPreference(value: AccidentalPreference) = put(Keys.ACCIDENTALS, value.name)
     suspend fun setSheetFont(value: SheetFont) = put(Keys.SHEET_FONT, value.name)
     suspend fun setChordInstrument(value: ChordInstrument) = put(Keys.CHORD_INSTRUMENT, value.name)
+    suspend fun setShowChordStrip(value: Boolean) {
+        context.dataStore.edit { it[Keys.SHOW_CHORD_STRIP] = value }
+    }
     suspend fun setThemeMode(value: ThemeMode) = put(Keys.THEME, value.name)
     suspend fun setAccentColor(value: PaletteColor) = put(Keys.ACCENT, value.name)
     suspend fun setChordStyle(value: ChordStyle) = put(Keys.CHORD_STYLE, value.name)

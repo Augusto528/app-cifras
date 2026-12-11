@@ -13,6 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,18 +45,46 @@ import com.augusto.cifras.domain.music.ChordParser
 import com.augusto.cifras.domain.music.Note
 import com.augusto.cifras.settings.ChordInstrument
 
-/** Faixa com os acordes da música; um toque abre o diagrama. */
+/**
+ * Faixa com os acordes da música; um toque abre o diagrama. Um botão discreto no começo recolhe
+ * ou mostra a faixa.
+ */
 @Composable
 fun ChordStrip(
     chords: List<String>,
+    expanded: Boolean,
+    onToggle: () -> Unit,
     onChordClick: (String) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    startPadding: Dp = 16.dp,
 ) {
     if (chords.isEmpty()) return
+    Row(modifier.fillMaxWidth().padding(start = startPadding - 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(
+            onClick = onToggle,
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        ) {
+            Text(
+                "Acordes",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Icon(
+                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = if (expanded) "Recolher acordes" else "Mostrar acordes",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
+        if (expanded) ChordChips(chords, onChordClick, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun ChordChips(chords: List<String>, onChordClick: (String) -> Unit, modifier: Modifier) {
     LazyRow(
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = contentPadding,
+        modifier = modifier,
+        contentPadding = PaddingValues(end = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(chords) { symbol ->

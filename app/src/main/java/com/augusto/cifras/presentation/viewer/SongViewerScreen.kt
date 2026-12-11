@@ -137,6 +137,7 @@ fun SongViewerScreen(
             onNext = viewModel::next,
             onExit = { stageMode = false },
             onChordClick = { openChord = it },
+            onToggleChords = viewModel::toggleChordStrip,
         )
         // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
         openChord?.let { symbol ->
@@ -210,7 +211,13 @@ fun SongViewerScreen(
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.notFound || song == null -> Text("Esta música não existe mais.", Modifier.align(Alignment.Center))
                 else -> Column(Modifier.fillMaxSize()) {
-                    ChordStrip(state.chords, onChordClick = { openChord = it }, modifier = Modifier.padding(top = 4.dp))
+                    ChordStrip(
+                        state.chords,
+                        expanded = state.settings.showChordStrip,
+                        onToggle = viewModel::toggleChordStrip,
+                        onChordClick = { openChord = it },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     SheetArea(state, verticalScroll, Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
                 }
             }
@@ -287,6 +294,7 @@ private fun StageMode(
     onNext: () -> Unit,
     onExit: () -> Unit,
     onChordClick: (String) -> Unit,
+    onToggleChords: () -> Unit,
 ) {
     val song = state.song ?: return
     var controlsVisible by remember { mutableStateOf(true) }
@@ -355,9 +363,11 @@ private fun StageMode(
             }
             ChordStrip(
                 state.chords,
+                expanded = state.settings.showChordStrip,
+                onToggle = onToggleChords,
                 onChordClick = onChordClick,
                 modifier = Modifier.padding(top = 8.dp),
-                contentPadding = PaddingValues(horizontal = 40.dp),
+                startPadding = 40.dp,
             )
             SheetArea(state, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false)
         }
