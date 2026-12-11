@@ -60,7 +60,7 @@ fun SetlistsScreen(
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SetlistsViewModel = viewModel(
-        factory = viewModelFactory { initializer { SetlistsViewModel(container.setlistRepository) } }
+        factory = viewModelFactory { initializer { SetlistsViewModel(container.setlistRepository, container.deletions) } }
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(startCreating) }

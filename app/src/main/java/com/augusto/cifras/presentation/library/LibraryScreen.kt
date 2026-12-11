@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.setlists.DuplicateAddDialog
 import com.augusto.cifras.presentation.setlists.SongPickerDialog
 import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
 import androidx.compose.foundation.layout.heightIn
@@ -99,12 +100,12 @@ fun LibraryScreen(
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
-        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository, container.setlistRepository) } }
+        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository, container.setlistRepository, container.deletions) } }
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<SongSummary?>(null) }
     val scoreViewModel: ScoreLibraryViewModel = viewModel(
-        factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository, container.folderRepository) } }
+        factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository, container.folderRepository, container.deletions) } }
     )
     // Aba ativa da tela inicial: cifras ou partituras.
     var showScores by rememberSaveable { mutableStateOf(false) }
@@ -133,6 +134,8 @@ fun LibraryScreen(
     val selection = remember { Selection() }
     val allSetlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     val scoreState by scoreViewModel.uiState.collectAsStateWithLifecycle()
+    DuplicateAddDialog(viewModel.adder)
+    DuplicateAddDialog(scoreViewModel.adder)
     BackHandler(enabled = selection.active) { selection.clear() }
     val selectionTargets = { Targets(selection.songs.toList(), selection.scores.toList()) }
     val folderActions = FolderActions(

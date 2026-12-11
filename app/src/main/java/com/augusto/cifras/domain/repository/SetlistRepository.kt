@@ -12,6 +12,9 @@ interface SetlistRepository {
     suspend fun create(name: String): String
     suspend fun rename(id: String, name: String)
     suspend fun delete(id: String)
+    /** Ids das cifras e partituras que já estão no repertório. */
+    suspend fun itemIds(setlistId: String): Set<String>
+    suspend fun nameOf(setlistId: String): String?
     suspend fun addSongs(setlistId: String, songIds: List<String>)
     suspend fun addScores(setlistId: String, scoreIds: List<String>)
     /** Tom e capo só deste item do repertório (nulo volta ao da música). */

@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.setlists.SetlistAdder
+import com.augusto.cifras.data.repository.Deletions
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +69,7 @@ class ScoreLibraryViewModel(
     private val scores: ScoreRepository,
     private val setlists: SetlistRepository,
     private val folders: com.augusto.cifras.data.repository.FolderRepository,
+    private val deletions: Deletions? = null,
 ) : ViewModel() {
 
     val uiState: StateFlow<ScoreLibraryUiState> = scores.observeAll()
@@ -98,12 +101,12 @@ class ScoreLibraryViewModel(
     }
 
     fun delete(id: String) {
-        viewModelScope.launch { scores.delete(id) }
+        viewModelScope.launch { deletions?.deleteScore(id) ?: scores.delete(id) }
     }
 
-    fun addToSetlist(setlistId: String, scoreId: String) {
-        viewModelScope.launch { setlists.addScores(setlistId, listOf(scoreId)) }
-    }
+    val adder = SetlistAdder(setlists, viewModelScope)
+
+    fun addToSetlist(setlistId: String, scoreId: String) = adder.add(setlistId, emptyList(), listOf(scoreId))
 
     fun createSetlistWith(name: String, scoreId: String) {
         viewModelScope.launch {

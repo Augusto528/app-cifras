@@ -1,5 +1,6 @@
 package com.augusto.cifras
 
+import com.augusto.cifras.presentation.components.UndoHost
 import kotlinx.coroutines.launch
 import android.content.Intent
 import android.os.Bundle
@@ -31,7 +32,7 @@ class MainActivity : ComponentActivity() {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = initialSettings)
             val shared by sharedText
             CifrasTheme(settings) {
-                AppNavHost(sharedText = shared, onSharedTextConsumed = { sharedText.value = null })
+                UndoHost { AppNavHost(sharedText = shared, onSharedTextConsumed = { sharedText.value = null }) }
             }
         }
     }

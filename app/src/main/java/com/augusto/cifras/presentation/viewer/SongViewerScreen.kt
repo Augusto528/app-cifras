@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.presentation.setlists.DuplicateAddDialog
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -148,6 +149,7 @@ fun SongViewerScreen(
             }
         },
     )
+    DuplicateAddDialog(viewModel.adder)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val allSetlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     val song = state.song

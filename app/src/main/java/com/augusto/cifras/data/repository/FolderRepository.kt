@@ -63,6 +63,13 @@ class FolderRepository(
         if (scoreIds.isNotEmpty()) dao.addScores(scoreIds.map { FolderScoreEntity(folderId, it) })
     }
 
+    /** Cifras e partituras que já estão na pasta. */
+    suspend fun memberIds(folderId: String): Set<String> =
+        dao.getSongLinks().filter { it.folderId == folderId }.map { it.songId }.toSet() +
+            dao.getScoreLinks().filter { it.folderId == folderId }.map { it.scoreId }
+
+    suspend fun nameOf(folderId: String): String? = dao.getById(folderId)?.name
+
     suspend fun removeSong(folderId: String, songId: String) = dao.removeSong(folderId, songId)
 
     suspend fun removeScore(folderId: String, scoreId: String) = dao.removeScore(folderId, scoreId)

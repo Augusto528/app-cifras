@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.editor
 
+import com.augusto.cifras.data.repository.Deletions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.domain.model.Song
@@ -49,6 +50,7 @@ class SongEditorViewModel(
     private val newFolderId: String? = null,
     private val folders: com.augusto.cifras.data.repository.FolderRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val deletions: Deletions? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SongEditorUiState())
@@ -148,7 +150,7 @@ class SongEditorViewModel(
     fun delete() {
         val id = original?.id ?: return
         viewModelScope.launch {
-            repository.delete(id)
+            deletions?.deleteSong(id) ?: repository.delete(id)
             _uiState.update { it.copy(hasChanges = false, deleted = true) }
         }
     }

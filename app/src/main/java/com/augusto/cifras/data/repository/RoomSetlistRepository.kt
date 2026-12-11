@@ -43,6 +43,11 @@ class RoomSetlistRepository(
 
     override suspend fun setEntryCapo(entryId: Long, capo: Int?) = dao.setEntryCapo(entryId, capo)
 
+    override suspend fun itemIds(setlistId: String): Set<String> =
+        dao.getEntriesOf(setlistId).mapNotNull { it.songId ?: it.scoreId }.toSet()
+
+    override suspend fun nameOf(setlistId: String): String? = dao.getSetlist(setlistId)?.name
+
     override suspend fun addSongs(setlistId: String, songIds: List<String>) {
         if (songIds.isNotEmpty()) dao.addSongs(setlistId, songIds, clock())
     }

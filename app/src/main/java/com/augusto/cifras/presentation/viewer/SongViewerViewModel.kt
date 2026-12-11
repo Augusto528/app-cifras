@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.presentation.setlists.SetlistAdder
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.domain.model.ChordLyricLine
@@ -169,9 +170,11 @@ class SongViewerViewModel(
         if (pos.hasPrevious) index.value = pos.index - 1
     }
 
+    val adder = SetlistAdder(setlists, viewModelScope)
+
     fun addToSetlist(targetSetlistId: String) {
         val song = uiState.value.song ?: return
-        viewModelScope.launch { setlists.addSongs(targetSetlistId, listOf(song.id)) }
+        adder.add(targetSetlistId, listOf(song.id), emptyList())
     }
 
     fun createSetlistWith(name: String) {

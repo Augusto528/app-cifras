@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.setlists
 
+import com.augusto.cifras.data.repository.Deletions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.domain.model.Score
@@ -18,7 +19,10 @@ import kotlinx.coroutines.launch
 
 data class SetlistsUiState(val isLoading: Boolean = true, val setlists: List<Setlist> = emptyList())
 
-class SetlistsViewModel(private val repository: SetlistRepository) : ViewModel() {
+class SetlistsViewModel(
+    private val repository: SetlistRepository,
+    private val deletions: Deletions? = null,
+) : ViewModel() {
     val uiState: StateFlow<SetlistsUiState> = repository.observeSetlists()
         .map { SetlistsUiState(isLoading = false, setlists = it) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetlistsUiState())
@@ -34,7 +38,7 @@ class SetlistsViewModel(private val repository: SetlistRepository) : ViewModel()
     }
 
     fun delete(id: String) {
-        viewModelScope.launch { repository.delete(id) }
+        viewModelScope.launch { deletions?.deleteSetlist(id) ?: repository.delete(id) }
     }
 }
 
@@ -52,6 +56,7 @@ class SetlistDetailViewModel(
     private val setlists: SetlistRepository,
     songs: SongRepository,
     scores: ScoreRepository,
+    private val deletions: Deletions? = null,
 ) : ViewModel() {
 
     val uiState: StateFlow<SetlistDetailUiState> = combine(
@@ -64,20 +69,17 @@ class SetlistDetailViewModel(
         else SetlistDetailUiState(isLoading = false, name = name, entries = entries, library = library, scores = scoreList)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetlistDetailUiState())
 
-    fun addSongs(songIds: List<String>) {
-        viewModelScope.launch { setlists.addSongs(setlistId, songIds) }
-    }
+    val adder = SetlistAdder(setlists, viewModelScope)
+
+    fun addSongs(songIds: List<String>) = adder.add(setlistId, songIds, emptyList())
 
     /** Adiciona cifras e partituras, nessa ordem, no fim do repertório. */
-    fun add(songIds: List<String>, scoreIds: List<String>) {
-        viewModelScope.launch {
-            if (songIds.isNotEmpty()) setlists.addSongs(setlistId, songIds)
-            if (scoreIds.isNotEmpty()) setlists.addScores(setlistId, scoreIds)
-        }
-    }
+    fun add(songIds: List<String>, scoreIds: List<String>) = adder.add(setlistId, songIds, scoreIds)
 
     fun remove(entry: SetlistEntry) {
-        viewModelScope.launch { setlists.removeEntry(setlistId, entry.entryId) }
+        viewModelScope.launch {
+            deletions?.removeEntry(entry.entryId, entry.title) ?: setlists.removeEntry(setlistId, entry.entryId)
+        }
     }
 
     /** Move a música da posição [from] para [to] e salva a nova ordem. */
@@ -95,6 +97,6 @@ class SetlistDetailViewModel(
     }
 
     fun delete() {
-        viewModelScope.launch { setlists.delete(setlistId) }
+        viewModelScope.launch { deletions?.deleteSetlist(setlistId) ?: setlists.delete(setlistId) }
     }
 }

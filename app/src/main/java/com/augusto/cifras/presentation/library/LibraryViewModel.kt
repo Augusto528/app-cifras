@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.setlists.SetlistAdder
+import com.augusto.cifras.data.repository.Deletions
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.data.repository.FolderRepository
@@ -48,6 +50,7 @@ class LibraryViewModel(
     private val folders: FolderRepository,
     scores: ScoreRepository,
     private val setlists: SetlistRepository,
+    private val deletions: Deletions? = null,
 ) : ViewModel() {
 
     val allSetlists: StateFlow<List<Setlist>> = setlists.observeSetlists()
@@ -122,7 +125,7 @@ class LibraryViewModel(
     }
 
     fun delete(id: String) {
-        viewModelScope.launch { repository.delete(id) }
+        viewModelScope.launch { deletions?.deleteSong(id) ?: repository.delete(id) }
     }
 
     fun toggleFavorite(song: SongSummary) {
@@ -146,14 +149,29 @@ class LibraryViewModel(
     }
 
     fun deleteFolder(id: String) {
-        viewModelScope.launch { folders.delete(id) }
+        viewModelScope.launch { deletions?.deleteFolder(id) ?: folders.delete(id) }
     }
 
     /** Coloca cifras e partituras numa pasta; elas continuam na biblioteca e nas outras pastas. */
     fun addToFolder(songIds: List<String>, scoreIds: List<String>, folderId: String) {
         viewModelScope.launch {
-            folders.addSongs(folderId, songIds)
-            folders.addScores(folderId, scoreIds)
+            val present = folders.memberIds(folderId)
+            val repeated = (songIds + scoreIds).count { it in present }
+            folders.addSongs(folderId, songIds.filter { it !in present })
+            folders.addScores(folderId, scoreIds.filter { it !in present })
+            if (repeated > 0) {
+                // Na pasta cada item aparece uma vez só; o aviso diz o que já estava lá.
+                val name = folders.nameOf(folderId).orEmpty()
+                val total = songIds.size + scoreIds.size
+                deletions?.notice(
+                    when {
+                        total == 1 -> "Já estava na pasta \"$name\""
+                        repeated == total -> "Todas já estavam na pasta \"$name\""
+                        repeated == 1 -> "1 já estava na pasta \"$name\"; as outras foram adicionadas"
+                        else -> "$repeated já estavam na pasta \"$name\"; as outras foram adicionadas"
+                    },
+                )
+            }
         }
     }
 
@@ -167,12 +185,11 @@ class LibraryViewModel(
     }
 
     /** Adiciona ao fim do repertório, cifras primeiro e depois partituras, na ordem da seleção. */
-    fun addToSetlist(setlistId: String, songIds: List<String>, scoreIds: List<String>) {
-        viewModelScope.launch {
-            if (songIds.isNotEmpty()) setlists.addSongs(setlistId, songIds)
-            if (scoreIds.isNotEmpty()) setlists.addScores(setlistId, scoreIds)
-        }
-    }
+    fun addToSetlist(setlistId: String, songIds: List<String>, scoreIds: List<String>) =
+        adder.add(setlistId, songIds, scoreIds)
+
+    /** Avisa quando algo já está no repertório escolhido. */
+    val adder = SetlistAdder(setlists, viewModelScope)
 
     fun createSetlistWith(name: String, songIds: List<String>, scoreIds: List<String>) {
         viewModelScope.launch {

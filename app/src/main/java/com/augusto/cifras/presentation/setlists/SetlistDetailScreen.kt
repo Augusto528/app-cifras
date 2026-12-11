@@ -65,10 +65,11 @@ fun SetlistDetailScreen(
     val viewModel: SetlistDetailViewModel = viewModel(
         key = "setlist-$setlistId",
         factory = viewModelFactory {
-            initializer { SetlistDetailViewModel(setlistId, container.setlistRepository, container.songRepository, container.scoreRepository) }
+            initializer { SetlistDetailViewModel(setlistId, container.setlistRepository, container.songRepository, container.scoreRepository, container.deletions) }
         },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    DuplicateAddDialog(viewModel.adder)
     var picking by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
