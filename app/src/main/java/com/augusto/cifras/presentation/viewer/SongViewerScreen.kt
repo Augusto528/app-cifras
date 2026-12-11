@@ -107,6 +107,18 @@ fun SongViewerScreen(
 
     var addingToSetlist by remember { mutableStateOf(false) }
     var openChord by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingKey by rememberSaveable { mutableStateOf(false) }
+    val keyPicker: @Composable () -> Unit = {
+        if (pickingKey) {
+            KeyPickerDialog(
+                baseKey = state.baseKey,
+                currentSteps = state.transposeSteps,
+                preference = state.settings.accidentalPreference,
+                onPick = { steps -> viewModel.setTranspose(steps); pickingKey = false },
+                onDismiss = { pickingKey = false },
+            )
+        }
+    }
     var stageMode by rememberSaveable { mutableStateOf(false) }
     var scrolling by remember { mutableStateOf(false) }
 
@@ -138,7 +150,9 @@ fun SongViewerScreen(
             onExit = { stageMode = false },
             onChordClick = { openChord = it },
             onToggleChords = viewModel::toggleChordStrip,
+            onPickKey = { pickingKey = true },
         )
+        keyPicker()
         // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
         openChord?.let { symbol ->
             ChordDialog(symbol, state.settings.chordInstrument, onInstrumentChange = null, onDismiss = { openChord = null })
@@ -199,7 +213,7 @@ fun SongViewerScreen(
                     onToggleScroll = { scrolling = !scrolling },
                     onSpeed = viewModel::changeScrollSpeed,
                     onTranspose = viewModel::transposeBy,
-                    onResetTranspose = viewModel::resetTranspose,
+                    onPickKey = { pickingKey = true },
                     onFontSize = viewModel::changeFontSize,
                     onCycleAccidentals = viewModel::cycleAccidentals,
                 )
@@ -218,7 +232,12 @@ fun SongViewerScreen(
                         onChordClick = { openChord = it },
                         modifier = Modifier.padding(top = 4.dp),
                     )
-                    SheetArea(state, verticalScroll, Modifier.padding(horizontal = 24.dp, vertical = 16.dp))
+                    SheetArea(
+                        state,
+                        verticalScroll,
+                        Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                        onChordClick = { openChord = it },
+                    )
                 }
             }
         }
@@ -232,6 +251,8 @@ fun SongViewerScreen(
             onDismiss = { openChord = null },
         )
     }
+
+    keyPicker()
 
     if (addingToSetlist) {
         AddToSetlistDialog(
@@ -250,6 +271,7 @@ private fun SheetArea(
     scrollState: ScrollState,
     contentPadding: Modifier,
     showInfo: Boolean = true,
+    onChordClick: ((String) -> Unit)? = null,
 ) {
     val song = state.song ?: return
     Column(
@@ -270,6 +292,7 @@ private fun SheetArea(
             ChordSheet(
                 content = state.content,
                 fontSize = state.settings.sheetFontSize,
+                onChordClick = onChordClick,
                 // Espaço no fim para a última linha poder subir até o meio da tela.
                 modifier = Modifier.padding(top = 16.dp, bottom = 320.dp),
             )
@@ -295,6 +318,7 @@ private fun StageMode(
     onExit: () -> Unit,
     onChordClick: (String) -> Unit,
     onToggleChords: () -> Unit,
+    onPickKey: () -> Unit,
 ) {
     val song = state.song ?: return
     var controlsVisible by remember { mutableStateOf(true) }
@@ -402,7 +426,9 @@ private fun StageMode(
                     ScrollControls(state.scrollSpeed, scrolling, onToggle = { touch(); onToggleScroll() }, onSpeed = { touch(); onSpeed(it) })
                     StageDivider()
                     IconButton(onClick = { touch(); onTranspose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = "Diminuir meio tom") }
-                    Text(state.displayedKey ?: "Tom", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { touch(); onPickKey() }) {
+                        Text(state.displayedKey ?: "Tom", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    }
                     IconButton(onClick = { touch(); onTranspose(1) }) { Icon(Icons.Filled.Add, contentDescription = "Aumentar meio tom") }
                     StageDivider()
                     IconButton(onClick = { touch(); onFontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte") }
@@ -448,7 +474,10 @@ private fun SetlistBar(pos: SetlistPosition, onPrevious: () -> Unit, onNext: () 
     Column {
         HorizontalDivider()
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onPrevious, enabled = pos.hasPrevious) {
@@ -498,7 +527,7 @@ private fun ViewerControls(
     onToggleScroll: () -> Unit,
     onSpeed: (Float) -> Unit,
     onTranspose: (Int) -> Unit,
-    onResetTranspose: () -> Unit,
+    onPickKey: () -> Unit,
     onFontSize: (Float) -> Unit,
     onCycleAccidentals: () -> Unit,
 ) {
@@ -507,7 +536,7 @@ private fun ViewerControls(
         Row(
             Modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -520,7 +549,7 @@ private fun ViewerControls(
 
             Text("Tom", style = MaterialTheme.typography.labelLarge)
             IconButton(onClick = { onTranspose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = "Diminuir meio tom") }
-            TextButton(onClick = onResetTranspose, enabled = state.transposeSteps != 0) {
+            TextButton(onClick = onPickKey) {
                 val steps = state.transposeSteps
                 Text(
                     (state.displayedKey ?: "") + when {

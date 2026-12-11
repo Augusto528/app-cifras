@@ -1,6 +1,10 @@
 package com.augusto.cifras.presentation.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import com.augusto.cifras.domain.chords.SongChords
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,6 +55,8 @@ fun ChordSheet(
     fontSize: Float,
     modifier: Modifier = Modifier,
     font: SheetFont = LocalSheetFont.current,
+    /** Toque num acorde da cifra; nulo desliga (modo palco e prévias). */
+    onChordClick: ((String) -> Unit)? = null,
 ) {
     val colors = LocalSheetColors.current
     val family = font.fontFamily()
@@ -75,6 +81,7 @@ fun ChordSheet(
             color = colors.tab,
         ),
         monospace = font.monospace,
+        onChordClick = onChordClick,
     )
     val sectionGap = with(LocalDensity.current) { (fontSize * 1.1f).sp.toDp() }
 
@@ -92,6 +99,7 @@ private data class SheetStyles(
     val label: TextStyle,
     val tab: TextStyle,
     val monospace: Boolean,
+    val onChordClick: ((String) -> Unit)?,
 )
 
 @Composable
@@ -123,7 +131,7 @@ private fun SectionBlock(section: Section, styles: SheetStyles, colors: SheetCol
 @Composable
 private fun MonospaceChordLine(line: ChordLyricLine, styles: SheetStyles, colors: SheetColors) {
     val rows = ChordSheetFormatter.formatLine(line)
-    Text(chordRow(rows[0], colors), style = styles.chord, softWrap = false)
+    Text(chordRow(rows[0], colors, styles.onChordClick), style = styles.chord, softWrap = false)
     rows.getOrNull(1)?.let { Text(it, style = styles.base, softWrap = false) }
 }
 
@@ -137,12 +145,15 @@ private fun ProportionalChordLine(line: ChordLyricLine, styles: SheetStyles, col
                 val chord = segment.chord
                 if (chord != null) {
                     val highlight = colors.chordStyle == ChordStyle.HIGHLIGHT
+                    val click = styles.onChordClick
+                    val symbol = SongChords.clean(chord)
                     Text(
                         chord,
                         style = styles.chord,
                         softWrap = false,
                         modifier = Modifier
                             .then(if (highlight) Modifier.background(colors.chordHighlight) else Modifier)
+                            .then(if (click != null && symbol != null) Modifier.clickable { click(symbol) } else Modifier)
                             .padding(end = gap),
                     )
                 } else {
@@ -157,13 +168,31 @@ private fun ProportionalChordLine(line: ChordLyricLine, styles: SheetStyles, col
     }
 }
 
-/** Linha de acordes; no estilo "marcado", cada acorde ganha um fundo colorido. */
-private fun chordRow(text: String, colors: SheetColors): AnnotatedString {
-    if (colors.chordStyle != ChordStyle.HIGHLIGHT) return AnnotatedString(text)
+/**
+ * Linha de acordes; no estilo "marcado", cada acorde ganha um fundo colorido. Com
+ * [onChordClick], cada acorde reconhecido vira um link que abre o diagrama.
+ */
+private fun chordRow(text: String, colors: SheetColors, onChordClick: ((String) -> Unit)?): AnnotatedString {
+    val highlight = colors.chordStyle == ChordStyle.HIGHLIGHT
+    if (!highlight && onChordClick == null) return AnnotatedString(text)
     return buildAnnotatedString {
         append(text)
         Regex("\\S+").findAll(text).forEach { m ->
-            addStyle(SpanStyle(background = colors.chordHighlight), m.range.first, m.range.last + 1)
+            val start = m.range.first
+            val end = m.range.last + 1
+            if (highlight) addStyle(SpanStyle(background = colors.chordHighlight), start, end)
+            val symbol = if (onChordClick != null) SongChords.clean(m.value) else null
+            if (symbol != null) {
+                addLink(
+                    LinkAnnotation.Clickable(
+                        tag = symbol,
+                        styles = TextLinkStyles(style = SpanStyle()),
+                        linkInteractionListener = { onChordClick!!(symbol) },
+                    ),
+                    start,
+                    end,
+                )
+            }
         }
     }
 }

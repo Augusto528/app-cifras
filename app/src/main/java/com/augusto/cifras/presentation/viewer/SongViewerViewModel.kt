@@ -43,6 +43,8 @@ data class SongViewerUiState(
     val scrollSpeed: Float = AppSettings.DEFAULT_SCROLL_SPEED,
     /** Acordes da música no tom exibido, na ordem em que aparecem. */
     val chords: List<String> = emptyList(),
+    /** Tom de referência (o original, ou o primeiro acorde) para o seletor de tom. */
+    val baseKey: String? = null,
 )
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
@@ -97,6 +99,7 @@ class SongViewerViewModel(
                     song = song,
                     content = content,
                     chords = SongChords.of(content),
+                    baseKey = song.originalKey ?: firstChordAsKey(song.content),
                     transposeSteps = steps,
                     displayedKey = Transposer.transposeKey(song.originalKey, steps, settings.accidentalPreference)
                         ?: song.originalKey,
@@ -151,6 +154,8 @@ class SongViewerViewModel(
     }
 
     fun resetTranspose() = setSteps(0)
+
+    fun setTranspose(steps: Int) = setSteps(Transposer.normalizeSteps(steps))
 
     private fun setSteps(steps: Int) {
         val id = uiState.value.song?.id ?: return

@@ -69,8 +69,23 @@ private fun buildScheme(accent: PaletteColor, dark: Boolean) = if (dark) {
         primaryContainer = lerp(Color(accent.argb), Color.Black, 0.45f),
         onPrimaryContainer = lerp(Color(accent.argb), Color.White, 0.8f),
         secondaryContainer = lerp(Color(accent.argb), Color(0xFF2A2828), 0.75f),
+        secondary = lerp(primary, Color.White, 0.3f),
+        tertiary = lerp(primary, Color.White, 0.55f),
         background = Color(0xFF141212),
         surface = Color(0xFF141212),
+        // Superfícies neutras em todo o app (sem o roxo padrão do Material), levemente puxadas
+        // para a cor de destaque. Painéis, barras e janelas usam esta mesma escala.
+        surfaceDim = Color(0xFF141212),
+        surfaceBright = tint(0xFF3A3636, accent),
+        surfaceContainerLowest = Color(0xFF0E0C0C),
+        surfaceContainerLow = tint(0xFF1B1919, accent),
+        surfaceContainer = tint(0xFF201D1D, accent),
+        surfaceContainerHigh = tint(0xFF2A2727, accent),
+        surfaceContainerHighest = tint(0xFF353131, accent),
+        surfaceVariant = tint(0xFF2F2B2B, accent),
+        onSurfaceVariant = Color(0xFFCFC8C8),
+        outline = Color(0xFF8E8787),
+        outlineVariant = Color(0xFF4A4545),
     )
 } else {
     val primary = Color(accent.argb)
@@ -80,7 +95,23 @@ private fun buildScheme(accent: PaletteColor, dark: Boolean) = if (dark) {
         primaryContainer = lerp(primary, Color.White, 0.8f),
         onPrimaryContainer = lerp(primary, Color.Black, 0.7f),
         secondaryContainer = lerp(primary, Color.White, 0.88f),
+        secondary = lerp(primary, Color.Black, 0.25f),
+        tertiary = lerp(primary, Color.Black, 0.5f),
         background = Color(0xFFFFFBFF),
         surface = Color(0xFFFFFBFF),
+        surfaceDim = tint(0xFFE0DADA, accent),
+        surfaceBright = Color(0xFFFFFBFF),
+        surfaceContainerLowest = Color(0xFFFFFFFF),
+        surfaceContainerLow = tint(0xFFF8F3F3, accent),
+        surfaceContainer = tint(0xFFF3EEEE, accent),
+        surfaceContainerHigh = tint(0xFFEDE8E8, accent),
+        surfaceContainerHighest = tint(0xFFE7E2E2, accent),
+        surfaceVariant = tint(0xFFEAE4E4, accent),
+        onSurfaceVariant = Color(0xFF4F4949),
+        outline = Color(0xFF7F7878),
+        outlineVariant = Color(0xFFD2CBCB),
     )
 }
+
+/** Cinza neutro com um toque da cor de destaque. */
+private fun tint(neutral: Long, accent: PaletteColor): Color = lerp(Color(neutral), Color(accent.argb), 0.04f)
