@@ -1,10 +1,14 @@
 package com.augusto.cifras.data.dao
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.augusto.cifras.data.entity.FolderEntity
+import com.augusto.cifras.data.entity.FolderScoreEntity
+import com.augusto.cifras.data.entity.FolderSongEntity
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -30,28 +34,38 @@ interface FolderDao {
     @Query("UPDATE folders SET parent_id = :to WHERE parent_id = :from")
     suspend fun moveSubfolders(from: String, to: String?)
 
-    @Query("UPDATE songs SET folder_id = :to WHERE folder_id = :from")
-    suspend fun moveSongs(from: String, to: String?)
-
-    @Query("UPDATE scores SET folder_id = :to WHERE folder_id = :from")
-    suspend fun moveScores(from: String, to: String?)
-
-    @Query("UPDATE songs SET folder_id = :folderId WHERE id IN (:ids)")
-    suspend fun setSongsFolder(ids: List<String>, folderId: String?)
-
-    @Query("UPDATE scores SET folder_id = :folderId WHERE id IN (:ids)")
-    suspend fun setScoresFolder(ids: List<String>, folderId: String?)
-
     @Query("DELETE FROM folders WHERE id = :id")
     suspend fun deleteById(id: String)
 
-    /** Exclui a pasta; o que estava dentro dela (cifras, partituras e subpastas) sobe um nível. */
+    /** Exclui a pasta; as subpastas sobem um nível. As cifras continuam na biblioteca. */
     @Transaction
-    suspend fun deleteKeepingContent(id: String) {
+    suspend fun deleteKeepingSubfolders(id: String) {
         val folder = getById(id) ?: return
         moveSubfolders(id, folder.parentId)
-        moveSongs(id, folder.parentId)
-        moveScores(id, folder.parentId)
         deleteById(id)
     }
+
+    @Query("SELECT * FROM folder_songs")
+    fun observeSongLinks(): Flow<List<FolderSongEntity>>
+
+    @Query("SELECT * FROM folder_scores")
+    fun observeScoreLinks(): Flow<List<FolderScoreEntity>>
+
+    @Query("SELECT * FROM folder_songs")
+    suspend fun getSongLinks(): List<FolderSongEntity>
+
+    @Query("SELECT * FROM folder_scores")
+    suspend fun getScoreLinks(): List<FolderScoreEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addSongs(links: List<FolderSongEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addScores(links: List<FolderScoreEntity>)
+
+    @Query("DELETE FROM folder_songs WHERE folder_id = :folderId AND song_id = :songId")
+    suspend fun removeSong(folderId: String, songId: String)
+
+    @Query("DELETE FROM folder_scores WHERE folder_id = :folderId AND score_id = :scoreId")
+    suspend fun removeScore(folderId: String, scoreId: String)
 }

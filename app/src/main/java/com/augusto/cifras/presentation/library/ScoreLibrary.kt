@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -65,6 +66,7 @@ data class ScoreLibraryUiState(val isLoading: Boolean = true, val scores: List<S
 class ScoreLibraryViewModel(
     private val scores: ScoreRepository,
     private val setlists: SetlistRepository,
+    private val folders: com.augusto.cifras.data.repository.FolderRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<ScoreLibraryUiState> = scores.observeAll()
@@ -78,7 +80,14 @@ class ScoreLibraryViewModel(
     fun import(uris: List<Uri>, folderId: String?, onDone: (ok: Int, failed: Int) -> Unit) {
         viewModelScope.launch {
             var ok = 0
-            uris.forEach { if (scores.import(it, folderId) != null) ok++ }
+            uris.forEach { uri ->
+                val score = scores.import(uri)
+                if (score != null) {
+                    ok++
+                    // Importada com uma pasta aberta: entra nela também.
+                    folderId?.let { folders.addScores(it, listOf(score.id)) }
+                }
+            }
             onDone(ok, uris.size - ok)
         }
     }
@@ -126,10 +135,13 @@ private fun matches(score: Score, query: String): Boolean {
 fun ScoreLibrary(
     viewModel: ScoreLibraryViewModel,
     query: String,
-    folderId: String?,
+    /** Partituras da pasta aberta; nulo no início, que mostra todas. */
+    members: Set<String>?,
     onOpen: (String) -> Unit,
     onImport: () -> Unit,
-    onMove: (Score) -> Unit,
+    selection: Selection,
+    onAddToFolder: (Score) -> Unit,
+    onRemoveFromFolder: ((Score) -> Unit)?,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val setlists by viewModel.allSetlists.collectAsStateWithLifecycle()
@@ -137,7 +149,11 @@ fun ScoreLibrary(
     var deleting by remember { mutableStateOf<Score?>(null) }
     var adding by remember { mutableStateOf<Score?>(null) }
     // Com pesquisa, procura em todas as pastas; sem pesquisa, mostra a pasta aberta.
-    val visible = if (query.isBlank()) state.scores.filter { it.folderId == folderId } else state.scores.filter { matches(it, query) }
+    val visible = if (query.isBlank()) {
+        if (members == null) state.scores else state.scores.filter { it.id in members }
+    } else {
+        state.scores.filter { matches(it, query) }
+    }
 
     when {
         state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -166,9 +182,8 @@ fun ScoreLibrary(
         visible.isEmpty() -> Text(
             when {
                 query.isNotBlank() -> "Nenhuma partitura encontrada."
-                folderId == null -> "Nenhuma partitura fora das pastas."
-                else -> "Nenhuma partitura nesta pasta. Use o botão + para importar uma aqui, " +
-                    "ou \"Mover para pasta\" no menu de uma partitura."
+                else -> "Nenhuma partitura nesta pasta. Use \"Adicionar à pasta\" no menu de uma partitura " +
+                    "(ou segure para escolher várias), ou importe um PDF com a pasta aberta."
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(24.dp),
@@ -187,7 +202,9 @@ fun ScoreLibrary(
                     onRename = { renaming = score },
                     onAddToSetlist = { adding = score },
                     onDelete = { deleting = score },
-                    onMove = { onMove(score) },
+                    onAddToFolder = { onAddToFolder(score) },
+                    onRemoveFromFolder = onRemoveFromFolder?.let { remove -> { remove(score) } },
+                    selection = selection,
                 )
             }
         }
@@ -226,20 +243,32 @@ private fun ScoreCard(
     onRename: () -> Unit,
     onAddToSetlist: () -> Unit,
     onDelete: () -> Unit,
-    onMove: () -> Unit,
+    onAddToFolder: () -> Unit,
+    onRemoveFromFolder: (() -> Unit)?,
+    selection: Selection,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    val selected = score.id in selection.scores
+    Card(
+        colors = selectedCardColors(selected),
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableCard(selection.active, onClick) { selection.toggleScore(score.id) },
+    ) {
         Row(
-            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                Icons.Filled.PictureAsPdf,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(end = 12.dp),
-            )
+            if (selection.active) {
+                SelectionMark(selected)
+            } else {
+                Icon(
+                    Icons.Filled.PictureAsPdf,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 12.dp),
+                )
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     score.title,
@@ -260,16 +289,19 @@ private fun ScoreCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onAddToSetlist) {
+            if (!selection.active) IconButton(onClick = onAddToSetlist) {
                 Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
             }
-            Box {
+            if (!selection.active) Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menuOpen = false; onRename() })
-                    DropdownMenuItem(text = { Text("Mover para pasta") }, onClick = { menuOpen = false; onMove() })
+                    DropdownMenuItem(text = { Text("Adicionar à pasta") }, onClick = { menuOpen = false; onAddToFolder() })
+                    onRemoveFromFolder?.let { remove ->
+                        DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
+                    }
                     DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
                 }
             }

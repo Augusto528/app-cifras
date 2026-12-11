@@ -36,12 +36,14 @@ class LibrarySearchTest {
     }
 
     @Test
-    fun folderShowsOnlyItsSongsButSearchLooksEverywhere() {
-        val inRoot = song("1", "Garota de Ipanema", "Tom Jobim", "olha que coisa")
-        val inFolder = song("2", "Ave Maria", "Schubert", "ave").copy(folderId = "missa")
-        val all = listOf(inRoot, inFolder)
-        assertEquals(listOf("1"), LibrarySearch.inFolder(all, null, LibraryFilters()).map { it.id })
-        assertEquals(listOf("2"), LibrarySearch.inFolder(all, "missa", LibraryFilters()).map { it.id })
-        assertEquals(2, LibrarySearch.inFolder(all, "missa", LibraryFilters(query = "a")).size)
+    fun homeShowsEverythingAndFolderShowsOnlyItsSongs() {
+        val a = song("1", "Garota de Ipanema", "Tom Jobim", "olha que coisa")
+        val b = song("2", "Ave Maria", "Schubert", "ave")
+        val all = listOf(a, b)
+        // No início aparecem todas, mesmo as que estão em pastas.
+        assertEquals(listOf("1", "2"), LibrarySearch.inFolder(all, null, LibraryFilters()).map { it.id })
+        assertEquals(listOf("2"), LibrarySearch.inFolder(all, setOf("2"), LibraryFilters()).map { it.id })
+        // A pesquisa procura em tudo.
+        assertEquals(2, LibrarySearch.inFolder(all, setOf("2"), LibraryFilters(query = "a")).size)
     }
 }

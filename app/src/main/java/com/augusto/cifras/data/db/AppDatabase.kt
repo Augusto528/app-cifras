@@ -3,6 +3,8 @@ package com.augusto.cifras.data.db
 import com.augusto.cifras.data.dao.ScoreDao
 import com.augusto.cifras.data.entity.ScoreEntity
 import com.augusto.cifras.data.entity.FolderEntity
+import com.augusto.cifras.data.entity.FolderScoreEntity
+import com.augusto.cifras.data.entity.FolderSongEntity
 import com.augusto.cifras.data.dao.FolderDao
 import android.content.Context
 import androidx.room.Database
@@ -21,8 +23,9 @@ import com.augusto.cifras.data.entity.SongEntity
  * biblioteca. Os esquemas de cada versão ficam em app/schemas.
  */
 @Database(
-    entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class, FolderEntity::class],
-    version = 5,
+    entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class, FolderEntity::class,
+        FolderSongEntity::class, FolderScoreEntity::class],
+    version = 6,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -108,9 +111,42 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Versão 6: as pastas passam a agrupar, sem tirar da biblioteca. Uma cifra ou partitura
+         * pode estar em várias pastas. O que já estava numa pasta continua nela.
+         */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folder_songs` (`folder_id` TEXT NOT NULL, `song_id` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`folder_id`, `song_id`), " +
+                        "FOREIGN KEY(`folder_id`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`song_id`) REFERENCES `songs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_folder_songs_song_id` ON `folder_songs` (`song_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folder_scores` (`folder_id` TEXT NOT NULL, `score_id` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`folder_id`, `score_id`), " +
+                        "FOREIGN KEY(`folder_id`) REFERENCES `folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`score_id`) REFERENCES `scores`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_folder_scores_score_id` ON `folder_scores` (`score_id`)")
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `folder_songs` (`folder_id`, `song_id`) SELECT `folder_id`, `id` FROM `songs` " +
+                        "WHERE `folder_id` IN (SELECT `id` FROM `folders`)"
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `folder_scores` (`folder_id`, `score_id`) SELECT `folder_id`, `id` FROM `scores` " +
+                        "WHERE `folder_id` IN (SELECT `id` FROM `folders`)"
+                )
+                db.execSQL("UPDATE `songs` SET `folder_id` = NULL")
+                db.execSQL("UPDATE `scores` SET `folder_id` = NULL")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

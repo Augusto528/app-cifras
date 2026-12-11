@@ -2,18 +2,34 @@ package com.augusto.cifras.data.repository
 
 import com.augusto.cifras.data.dao.FolderDao
 import com.augusto.cifras.data.entity.FolderEntity
+import com.augusto.cifras.data.entity.FolderScoreEntity
+import com.augusto.cifras.data.entity.FolderSongEntity
 import com.augusto.cifras.domain.model.Folder
+import com.augusto.cifras.domain.model.FolderLinks
 import com.augusto.cifras.domain.model.FolderTree
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
-/** Pastas e subpastas da biblioteca, para cifras e partituras. */
+/**
+ * Pastas e subpastas da biblioteca. As pastas agrupam cifras e partituras (uma mesma cifra pode
+ * estar em várias pastas), sem tirá-las da lista principal.
+ */
 class FolderRepository(
     private val dao: FolderDao,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     fun observeAll(): Flow<List<Folder>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
+
+    /** Quais cifras e partituras estão em cada pasta. */
+    fun observeLinks(): Flow<FolderLinks> =
+        combine(dao.observeSongLinks(), dao.observeScoreLinks()) { songs, scores ->
+            FolderLinks(
+                songs.groupBy({ it.folderId }, { it.songId }).mapValues { it.value.toSet() },
+                scores.groupBy({ it.folderId }, { it.scoreId }).mapValues { it.value.toSet() },
+            )
+        }
 
     suspend fun getAll(): List<Folder> = dao.getAll().map { it.toDomain() }
 
@@ -27,7 +43,7 @@ class FolderRepository(
         if (name.isNotBlank()) dao.rename(id, name.trim())
     }
 
-    /** Move a pasta para dentro de outra (nulo = raiz). Recusa mover para dentro dela mesma. */
+    /** Move a pasta para dentro de outra (nulo = início). Recusa mover para dentro dela mesma. */
     suspend fun move(id: String, parentId: String?): Boolean {
         val tree = FolderTree(getAll())
         if (!tree.canMove(id, parentId)) return false
@@ -35,15 +51,19 @@ class FolderRepository(
         return true
     }
 
-    suspend fun delete(id: String) = dao.deleteKeepingContent(id)
+    suspend fun delete(id: String) = dao.deleteKeepingSubfolders(id)
 
-    suspend fun moveSongs(ids: List<String>, folderId: String?) {
-        if (ids.isNotEmpty()) dao.setSongsFolder(ids, folderId)
+    suspend fun addSongs(folderId: String, songIds: List<String>) {
+        if (songIds.isNotEmpty()) dao.addSongs(songIds.map { FolderSongEntity(folderId, it) })
     }
 
-    suspend fun moveScores(ids: List<String>, folderId: String?) {
-        if (ids.isNotEmpty()) dao.setScoresFolder(ids, folderId)
+    suspend fun addScores(folderId: String, scoreIds: List<String>) {
+        if (scoreIds.isNotEmpty()) dao.addScores(scoreIds.map { FolderScoreEntity(folderId, it) })
     }
+
+    suspend fun removeSong(folderId: String, songId: String) = dao.removeSong(folderId, songId)
+
+    suspend fun removeScore(folderId: String, scoreId: String) = dao.removeScore(folderId, scoreId)
 
     suspend fun saveFromBackup(folder: Folder) =
         dao.upsert(FolderEntity(folder.id, folder.name, folder.parentId, folder.createdAt))

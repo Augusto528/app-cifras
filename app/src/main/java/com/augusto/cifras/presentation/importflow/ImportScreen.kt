@@ -74,7 +74,7 @@ fun ImportScreen(
     val container = context.appContainer
     val viewModel: ImportViewModel = viewModel(
         key = "import-${sharedText.hashCode()}",
-        factory = viewModelFactory { initializer { ImportViewModel(container.songRepository, sharedText, folderId) } },
+        factory = viewModelFactory { initializer { ImportViewModel(container.songRepository, sharedText, folderId, container.folderRepository) } },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

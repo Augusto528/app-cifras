@@ -54,7 +54,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `bpm` | número ou nulo | Andamento, para o metrônomo. |
 | `durationSeconds` | número ou nulo | Duração da música, para a rolagem automática. |
 | `playCapo` | número ou nulo | Capotraste que você usa ao tocar (nulo = o da cifra). |
-| `folderId` | texto ou nulo | Pasta onde a música está (id de `folders`); nulo = fora das pastas. |
+| `folderIds` | lista de texto | Pastas onde a música está (ids de `folders`). Uma música pode estar em várias pastas e continua na biblioteca. Backups antigos podem ter `folderId` (uma pasta só), que também é lido. |
 
 ### Cifra estruturada (`content`)
 
@@ -105,7 +105,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `createdAt`, `updatedAt` | número | Datas em milissegundos. |
 | `ink` | objeto | Anotações à mão por página: a chave é o número da página a partir de 0. As coordenadas ficam em 1/40 da largura da página. O PDF em si não é alterado. |
 
-| `folderId` | texto ou nulo | Pasta onde a partitura está; nulo = fora das pastas. |
+| `folderIds` | lista de texto | Pastas onde a partitura está (aceita também `folderId`, de backups antigos). |
 
 ### Pasta (`folders[]`)
 

@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 interface SongDao {
 
     @Query(
-        "SELECT id, title, artist, original_key, is_favorite, updated_at, search_text, last_opened_at, folder_id FROM songs " +
+        "SELECT id, title, artist, original_key, is_favorite, updated_at, search_text, last_opened_at FROM songs " +
             "ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE"
     )
     fun observeSummaries(): Flow<List<SongSummaryRow>>

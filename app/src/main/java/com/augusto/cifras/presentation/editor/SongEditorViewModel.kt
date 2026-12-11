@@ -47,6 +47,7 @@ class SongEditorViewModel(
     private val songId: String?,
     /** Pasta aberta na biblioteca; a música nova vai para ela. */
     private val newFolderId: String? = null,
+    private val folders: com.augusto.cifras.data.repository.FolderRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -136,9 +137,10 @@ class SongEditorViewModel(
                 durationSeconds = parseDuration(state.duration),
                 playCapo = base?.playCapo,
                 lastOpenedAt = base?.lastOpenedAt,
-                folderId = if (base != null) base.folderId else newFolderId,
             )
             repository.save(song)
+            // Música nova criada com uma pasta aberta: entra nela também.
+            if (base == null && newFolderId != null) folders?.addSongs(newFolderId, listOf(song.id))
             _uiState.update { it.copy(isSaving = false, hasChanges = false, savedId = song.id) }
         }
     }

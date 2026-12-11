@@ -1,5 +1,7 @@
 package com.augusto.cifras.data.backup
 
+import com.augusto.cifras.data.entity.FolderScoreEntity
+import com.augusto.cifras.data.entity.FolderSongEntity
 import com.augusto.cifras.data.repository.FolderRepository
 import com.augusto.cifras.domain.model.Folder
 import com.augusto.cifras.domain.backup.BackupFolder
@@ -121,10 +123,12 @@ class BackupRepository(
         val songs = db.songDao().getAll()
         val setlists = db.setlistDao().getAll()
         val entries = db.setlistDao().getAllEntries().groupBy { it.setlistId }
+        val songFolders = db.folderDao().getSongLinks().groupBy({ it.songId }, { it.folderId })
+        val scoreFolders = db.folderDao().getScoreLinks().groupBy({ it.scoreId }, { it.folderId })
         val file = BackupFile(
             exportedAt = clock(),
             appVersion = appVersion,
-            songs = songs.map { it.toDomain().toBackup() },
+            songs = songs.map { it.toDomain().toBackup(songFolders[it.id].orEmpty()) },
             setlists = setlists.map { s ->
                 BackupSetlist(
                     id = s.id,
@@ -138,7 +142,10 @@ class BackupRepository(
                 )
             },
             scores = scores.getAll().map {
-                BackupScore(it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink, it.folderId)
+                BackupScore(
+                    it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink,
+                    folderIds = scoreFolders[it.id].orEmpty(),
+                )
             },
             folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt) },
         )
@@ -178,11 +185,28 @@ class BackupRepository(
         val actions = BackupPlanner.resolve(plan, strategy, { UUID.randomUUID().toString() }, existingIds)
 
         val folderIds = restoreFolders()
-        val scoreIdMap = restoreScores(strategy, folderIds)
+        val scoreIdMap = restoreScores(strategy)
 
         db.withTransaction {
-            actions.insert.forEach { songDao.upsert(it.toEntity(folderIds)) }
-            actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity(folderIds)) }
+            actions.insert.forEach { songDao.upsert(it.toEntity()) }
+            actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity()) }
+
+            // Pastas de cada música e partitura (só as pastas que existem).
+            val backup = lastRead
+            if (backup != null) {
+                db.folderDao().addSongs(
+                    backup.songs.flatMap { b ->
+                        val id = actions.idMap[b.id] ?: return@flatMap emptyList()
+                        b.allFolderIds.filter { it in folderIds }.map { FolderSongEntity(it, id) }
+                    }
+                )
+                db.folderDao().addScores(
+                    backup.scores.flatMap { b ->
+                        val id = scoreIdMap[b.id] ?: return@flatMap emptyList()
+                        b.allFolderIds.filter { it in folderIds }.map { FolderScoreEntity(it, id) }
+                    }
+                )
+            }
 
             val existingSetlists = setlistDao.getAll().associateBy { it.id }
             for (s in plan.setlists) {
@@ -222,12 +246,12 @@ class BackupRepository(
         )
     }
 
-    private fun Song.toBackup() = BackupSong(
+    private fun Song.toBackup(folderIds: List<String>) = BackupSong(
         id = id, title = title, artist = artist, originalKey = originalKey, tuning = tuning, capo = capo,
         content = content, createdAt = createdAt, updatedAt = updatedAt, isFavorite = isFavorite,
         transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
         notes = notes, ink = ink, bpm = bpm, durationSeconds = durationSeconds, playCapo = playCapo,
-        folderId = folderId,
+        folderIds = folderIds,
     )
 
     /** Grava as pastas do backup; devolve os ids de todas as pastas que existem depois disso. */
@@ -244,7 +268,7 @@ class BackupRepository(
         return repo.getAll().map { it.id }.toSet()
     }
 
-    private fun BackupSong.toEntity(folderIds: Set<String>): SongEntity {
+    private fun BackupSong.toEntity(): SongEntity {
         val now = clock()
         return Song(
             id = id, title = title.ifBlank { "Sem título" }, artist = artist, originalKey = originalKey,
@@ -253,7 +277,6 @@ class BackupRepository(
             isFavorite = isFavorite, transposeSteps = transposeSteps, scrollSpeed = scrollSpeed,
             notes = notes, ink = ink, bpm = bpm?.coerceIn(20, 300), durationSeconds = durationSeconds,
             playCapo = playCapo?.coerceIn(0, 12),
-            folderId = folderId?.takeIf { it in folderIds },
         ).toEntity()
     }
 
@@ -261,7 +284,7 @@ class BackupRepository(
      * Copia as partituras do último backup lido. Uma partitura que já existe (mesmo id) só é
      * substituída com "substituir"; nos outros casos, a da biblioteca é mantida.
      */
-    private suspend fun restoreScores(strategy: ConflictStrategy, folderIds: Set<String>): Map<String, String> {
+    private suspend fun restoreScores(strategy: ConflictStrategy): Map<String, String> {
         val file = lastRead ?: return emptyMap()
         val map = mutableMapOf<String, String>()
         for (b in file.scores) {
@@ -289,7 +312,6 @@ class BackupRepository(
                     createdAt = b.createdAt.takeIf { it > 0 } ?: now,
                     updatedAt = b.updatedAt.takeIf { it > 0 } ?: now,
                     ink = b.ink,
-                    folderId = b.folderId?.takeIf { it in folderIds },
                 )
             )
             map[b.id] = b.id

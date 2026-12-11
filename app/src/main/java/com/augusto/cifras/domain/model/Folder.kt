@@ -49,3 +49,16 @@ class FolderTree(val folders: List<Folder>) {
     /** Pasta existente, ou nulo (raiz) se ela não existe mais. */
     fun existing(id: String?): String? = this[id]?.id
 }
+
+/** O que está dentro de cada pasta: ids de cifras e de partituras, por id da pasta. */
+data class FolderLinks(
+    val songs: Map<String, Set<String>> = emptyMap(),
+    val scores: Map<String, Set<String>> = emptyMap(),
+) {
+    fun songsIn(folderId: String): Set<String> = songs[folderId].orEmpty()
+    fun scoresIn(folderId: String): Set<String> = scores[folderId].orEmpty()
+
+    /** Pastas onde a cifra está. */
+    fun foldersOfSong(songId: String): List<String> = songs.filterValues { songId in it }.keys.toList()
+    fun foldersOfScore(scoreId: String): List<String> = scores.filterValues { scoreId in it }.keys.toList()
+}

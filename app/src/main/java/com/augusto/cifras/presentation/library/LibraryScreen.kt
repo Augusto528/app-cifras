@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
+import androidx.compose.foundation.layout.heightIn
 import com.augusto.cifras.domain.model.Score
 import com.augusto.cifras.domain.model.Folder
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -96,12 +98,12 @@ fun LibraryScreen(
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
-        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository) } }
+        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository, container.setlistRepository) } }
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<SongSummary?>(null) }
     val scoreViewModel: ScoreLibraryViewModel = viewModel(
-        factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository) } }
+        factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository, container.folderRepository) } }
     )
     // Aba ativa da tela inicial: cifras ou partituras.
     var showScores by rememberSaveable { mutableStateOf(false) }
@@ -121,28 +123,61 @@ fun LibraryScreen(
     var movingFolder by remember { mutableStateOf<Folder?>(null) }
     var deletingFolder by remember { mutableStateOf<Folder?>(null) }
     var seeAllFolders by remember { mutableStateOf(false) }
-    var movingSong by remember { mutableStateOf<SongSummary?>(null) }
-    var movingScore by remember { mutableStateOf<Score?>(null) }
+    // Itens a pôr numa pasta ou num repertório (um só, pelo menu, ou vários, pela seleção).
+    var folderToSetlist by remember { mutableStateOf(false) }
+    var folderTarget by remember { mutableStateOf<Targets?>(null) }
+    var setlistTarget by remember { mutableStateOf<Targets?>(null) }
+    val selection = remember { Selection() }
+    val allSetlists by viewModel.allSetlists.collectAsStateWithLifecycle()
+    val scoreState by scoreViewModel.uiState.collectAsStateWithLifecycle()
+    BackHandler(enabled = selection.active) { selection.clear() }
+    val selectionTargets = { Targets(selection.songs.toList(), selection.scores.toList()) }
     val folderActions = FolderActions(
         open = viewModel::openFolder,
         rename = { renamingFolder = it },
         move = { movingFolder = it },
         delete = { deletingFolder = it },
     )
-    BackHandler(enabled = state.folderId != null) {
+    BackHandler(enabled = state.folderId != null && !selection.active) {
         viewModel.openFolder(state.path.getOrNull(state.path.size - 2)?.id)
     }
     val searching = if (showScores) scoreQuery.isNotBlank() else state.filters.query.isNotBlank()
     val folderHeader: @Composable () -> Unit = {
         if (!searching) {
-            FolderBreadcrumb(state.path, viewModel::openFolder)
+            FolderBreadcrumb(state.path, viewModel::openFolder) {
+                // Discreto: só o ícone; o toque abre a confirmação, que explica o que acontece.
+                IconButton(onClick = { folderToSetlist = true }) {
+                    Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Criar repertório com esta pasta")
+                }
+            }
             FolderRow(state.subfolders, folderActions, onSeeAll = { seeAllFolders = true })
         }
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (selection.active) {
+                SelectionTopBar(
+                    count = selection.count,
+                    onClose = selection::clear,
+                    onSelectAll = {
+                        if (showScores) {
+                            val members = state.scoresInFolder
+                            selection.selectScores(scoreState.scores.filter { members == null || it.id in members }.map { it.id })
+                        } else {
+                            selection.selectSongs(state.songs.map { it.id })
+                        }
+                    },
+                    onAddToFolder = { folderTarget = selectionTargets() },
+                    onAddToSetlist = { setlistTarget = selectionTargets() },
+                    onRemoveFromFolder = if (state.folderId != null) {
+                        {
+                            viewModel.removeFromFolder(selection.songs.toList(), selection.scores.toList())
+                            selection.clear()
+                        }
+                    } else null,
+                )
+            } else TopAppBar(
                 title = {
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         LibraryTab("Cifras", selected = !showScores) { showScores = false }
@@ -195,10 +230,14 @@ fun LibraryScreen(
                 ScoreLibrary(
                     scoreViewModel,
                     scoreQuery,
-                    folderId = state.folderId,
+                    members = state.scoresInFolder,
                     onOpen = onOpenScore,
                     onImport = importPdf,
-                    onMove = { movingScore = it },
+                    selection = selection,
+                    onAddToFolder = { folderTarget = Targets(emptyList(), listOf(it.id)) },
+                    onRemoveFromFolder = if (state.folderId != null) {
+                        { score -> viewModel.removeFromFolder(emptyList(), listOf(score.id)) }
+                    } else null,
                 )
                 return@Column
             }
@@ -228,11 +267,11 @@ fun LibraryScreen(
                 state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
-                state.totalCount == 0 && state.folderId == null && state.subfolders.isEmpty() ->
+                state.totalCount == 0 && state.folderId == null ->
                     EmptyLibrary({ onAddSong(null) }, { onImport(null) })
                 state.songs.isEmpty() && !state.filters.isActive -> Text(
-                    if (state.folderId == null) "Nenhuma cifra fora das pastas." else "Nenhuma cifra nesta pasta. " +
-                        "Use o botão + para adicionar uma aqui, ou \"Mover para pasta\" no menu de uma cifra.",
+                    "Nenhuma cifra nesta pasta. Use \"Adicionar à pasta\" no menu de uma cifra, ou segure " +
+                        "uma cifra na tela inicial para escolher várias de uma vez.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(24.dp),
                 )
@@ -263,8 +302,11 @@ fun LibraryScreen(
                             onEdit = { onEditSong(song.id) },
                             onToggleFavorite = { viewModel.toggleFavorite(song) },
                             onDelete = { pendingDelete = song },
-                            onMove = { movingSong = song },
-                            folderName = if (state.filters.query.isNotBlank()) state.tree[song.folderId]?.name else null,
+                            onAddToFolder = { folderTarget = Targets(listOf(song.id), emptyList()) },
+                            onRemoveFromFolder = if (state.folderId != null) {
+                                { viewModel.removeFromFolder(listOf(song.id), emptyList()) }
+                            } else null,
+                            selection = selection,
                         )
                     }
                 }
@@ -320,24 +362,83 @@ fun LibraryScreen(
     if (seeAllFolders) {
         AllFoldersDialog(state.subfolders, folderActions, onDismiss = { seeAllFolders = false })
     }
-    movingSong?.let { song ->
+    folderTarget?.let { t ->
+        val single = t.songs.singleOrNull()?.let { id -> state.links.foldersOfSong(id) }
+            ?: t.scores.singleOrNull()?.takeIf { t.songs.isEmpty() }?.let { id -> state.links.foldersOfScore(id) }
         FolderPickerDialog(
             tree = state.tree,
-            title = "Mover \"${song.title}\"",
-            startFolderId = song.folderId,
-            onDismiss = { movingSong = null },
-            onPick = { target -> viewModel.moveSong(song.id, target); movingSong = null },
+            title = if (t.count == 1) "Adicionar à pasta" else "Adicionar ${t.count} itens à pasta",
+            startFolderId = state.folderId,
+            confirmLabel = "Adicionar aqui",
+            allowRoot = false,
+            marked = single.orEmpty().toSet(),
+            onDismiss = { folderTarget = null },
+            onPick = { target ->
+                if (target != null) {
+                    viewModel.addToFolder(t.songs, t.scores, target)
+                    val name = state.tree[target]?.name.orEmpty()
+                    android.widget.Toast.makeText(
+                        context,
+                        if (t.count == 1) "Adicionada à pasta $name" else "${t.count} itens adicionados à pasta $name",
+                        android.widget.Toast.LENGTH_SHORT,
+                    ).show()
+                }
+                folderTarget = null
+                selection.clear()
+            },
             onCreateFolder = { name, parent -> viewModel.createFolder(name, parent) },
         )
     }
-    movingScore?.let { score ->
-        FolderPickerDialog(
-            tree = state.tree,
-            title = "Mover \"${score.title}\"",
-            startFolderId = score.folderId,
-            onDismiss = { movingScore = null },
-            onPick = { target -> viewModel.moveScore(score.id, target); movingScore = null },
-            onCreateFolder = { name, parent -> viewModel.createFolder(name, parent) },
+    if (folderToSetlist) {
+        val folderName = state.path.lastOrNull()?.name.orEmpty()
+        val (songs, scores) = remember(state.folderId) { viewModel.folderContents() }
+        val parts = listOfNotNull(
+            songs.size.takeIf { it > 0 }?.let { if (it == 1) "1 cifra" else "$it cifras" },
+            scores.size.takeIf { it > 0 }?.let { if (it == 1) "1 partitura" else "$it partituras" },
+        ).joinToString(" e ")
+        AlertDialog(
+            onDismissRequest = { folderToSetlist = false },
+            title = { Text("Virar repertório") },
+            text = {
+                Text(
+                    if (parts.isEmpty()) "A pasta \"$folderName\" está vazia."
+                    else "Criar o repertório \"$folderName\" com $parts desta pasta, em ordem alfabética? " +
+                        "Depois dá para mudar a ordem no repertório."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.createSetlistWith(folderName, songs.map { it.id }, scores.map { it.id })
+                        android.widget.Toast.makeText(context, "Repertório \"$folderName\" criado", android.widget.Toast.LENGTH_SHORT).show()
+                        folderToSetlist = false
+                    },
+                    enabled = parts.isNotEmpty(),
+                ) { Text("Criar") }
+            },
+            dismissButton = { TextButton(onClick = { folderToSetlist = false }) { Text("Cancelar") } },
+        )
+    }
+    setlistTarget?.let { t ->
+        AddToSetlistDialog(
+            setlists = allSetlists,
+            onDismiss = { setlistTarget = null },
+            onPick = { id ->
+                viewModel.addToSetlist(id, t.songs, t.scores)
+                val name = allSetlists.firstOrNull { it.id == id }?.name.orEmpty()
+                android.widget.Toast.makeText(
+                    context,
+                    if (t.count == 1) "Adicionada ao repertório $name" else "${t.count} itens adicionados ao repertório $name",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                setlistTarget = null
+                selection.clear()
+            },
+            onCreate = { name ->
+                viewModel.createSetlistWith(name, t.songs, t.scores)
+                setlistTarget = null
+                selection.clear()
+            },
         )
     }
 }
@@ -349,16 +450,23 @@ private fun SongCard(
     onEdit: () -> Unit,
     onToggleFavorite: () -> Unit,
     onDelete: () -> Unit,
-    onMove: () -> Unit,
-    /** Pasta da música, mostrada nos resultados da pesquisa. */
-    folderName: String? = null,
+    onAddToFolder: () -> Unit,
+    onRemoveFromFolder: (() -> Unit)?,
+    selection: Selection,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+    val selected = song.id in selection.songs
+    Card(
+        colors = selectedCardColors(selected),
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableCard(selection.active, onClick) { selection.toggleSong(song.id) },
+    ) {
         Row(
-            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (selection.active) SelectionMark(selected)
             Column(Modifier.weight(1f)) {
                 Text(
                     song.title,
@@ -368,14 +476,14 @@ private fun SongCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    listOfNotNull(song.artist.ifBlank { "Artista não informado" }, folderName?.let { "em $it" }).joinToString("  ·  "),
+                    song.artist.ifBlank { "Artista não informado" },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onToggleFavorite) {
+            if (!selection.active) IconButton(onClick = onToggleFavorite) {
                 Icon(
                     if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                     contentDescription = if (song.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
@@ -395,13 +503,16 @@ private fun SongCard(
                     )
                 }
             }
-            Box {
+            if (!selection.active) Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Editar") }, onClick = { menuOpen = false; onEdit() })
-                    DropdownMenuItem(text = { Text("Mover para pasta") }, onClick = { menuOpen = false; onMove() })
+                    DropdownMenuItem(text = { Text("Adicionar à pasta") }, onClick = { menuOpen = false; onAddToFolder() })
+                    onRemoveFromFolder?.let { remove ->
+                        DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
+                    }
                     DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
                 }
             }
@@ -622,4 +733,9 @@ private fun LibraryTab(label: String, selected: Boolean, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
         )
     }
+}
+
+/** Cifras e partituras escolhidas para uma ação. */
+private data class Targets(val songs: List<String>, val scores: List<String>) {
+    val count: Int get() = songs.size + scores.size
 }

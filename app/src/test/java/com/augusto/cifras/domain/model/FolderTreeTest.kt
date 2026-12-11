@@ -52,4 +52,12 @@ class FolderTreeTest {
         assertEquals(2, broken.path("a").size)
         assertEquals(setOf("a", "b"), broken.descendants("a"))
     }
+
+    @Test
+    fun songCanBeInManyFolders() {
+        val links = FolderLinks(songs = mapOf("missa" to setOf("s1", "s2"), "natal" to setOf("s1")))
+        assertEquals(setOf("missa", "natal"), links.foldersOfSong("s1").toSet())
+        assertEquals(setOf("s1", "s2"), links.songsIn("missa"))
+        assertTrue(links.scoresIn("missa").isEmpty())
+    }
 }

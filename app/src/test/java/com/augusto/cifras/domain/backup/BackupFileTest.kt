@@ -35,4 +35,13 @@ class BackupFileTest {
         assertEquals(listOf("song:a", "score:p"), back.setlists.single().items)
         assertEquals(1, back.scores.single().ink.strokes(2).size)
     }
+
+    @Test
+    fun folderOfVersion26IsStillRead() {
+        val text = """{"format":"cifras-backup","exportedAt":1,
+            "songs":[{"id":"a","title":"A","folderId":"f1"},{"id":"b","title":"B","folderIds":["f1","f2"]}]}"""
+        val file = json.decodeFromString(BackupFile.serializer(), text)
+        assertEquals(listOf("f1"), file.songs[0].allFolderIds)
+        assertEquals(listOf("f1", "f2"), file.songs[1].allFolderIds)
+    }
 }

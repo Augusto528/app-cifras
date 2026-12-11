@@ -5,11 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.data.repository.FolderRepository
 import com.augusto.cifras.data.repository.ScoreRepository
 import com.augusto.cifras.domain.model.Folder
+import com.augusto.cifras.domain.model.FolderLinks
 import com.augusto.cifras.domain.model.FolderTree
 import com.augusto.cifras.domain.model.Score
 import com.augusto.cifras.domain.model.SongSummary
 import com.augusto.cifras.domain.music.TextNormalizer
 import com.augusto.cifras.domain.repository.SongRepository
+import com.augusto.cifras.domain.repository.SetlistRepository
+import com.augusto.cifras.domain.model.Setlist
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,23 +35,44 @@ data class LibraryUiState(
     /** Subpastas da pasta aberta. */
     val subfolders: List<FolderItem> = emptyList(),
     val tree: FolderTree = FolderTree(emptyList()),
-    /** Músicas na pasta aberta (sem filtros), para saber se ela está vazia. */
-    val songsInFolder: Int = 0,
+    val links: FolderLinks = FolderLinks(),
+    /** Partituras da pasta aberta; nulo no início (mostra todas). */
+    val scoresInFolder: Set<String>? = null,
 )
 
 class LibraryViewModel(
     private val repository: SongRepository,
     private val folders: FolderRepository,
     scores: ScoreRepository,
+    private val setlists: SetlistRepository,
 ) : ViewModel() {
+
+    val allSetlists: StateFlow<List<Setlist>> = setlists.observeSetlists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val filters = MutableStateFlow(LibraryFilters())
     private val currentFolder = MutableStateFlow<String?>(null)
 
-    private data class Sources(val songs: List<SongSummary>, val folders: List<Folder>, val scores: List<Score>)
+    private data class Sources(
+        val songs: List<SongSummary>,
+        val folders: List<Folder>,
+        val scores: List<Score>,
+        val links: FolderLinks,
+    )
 
-    private val sources = combine(repository.observeSummaries(), folders.observeAll(), scores.observeAll()) { s, f, sc ->
-        Sources(s, f, sc)
+    private val sources = combine(
+        repository.observeSummaries(), folders.observeAll(), scores.observeAll(), folders.observeLinks(),
+    ) { s, f, sc, l -> Sources(s, f, sc, l) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Sources(emptyList(), emptyList(), emptyList(), FolderLinks()))
+
+    /** Cifras e partituras da pasta aberta, em ordem alfabética (para virar repertório). */
+    fun folderContents(): Pair<List<SongSummary>, List<Score>> {
+        val folder = uiState.value.folderId ?: return emptyList<SongSummary>() to emptyList()
+        val src = sources.value
+        val songIds = src.links.songsIn(folder)
+        val scoreIds = src.links.scoresIn(folder)
+        return src.songs.filter { it.id in songIds }.sortedBy { TextNormalizer.normalize(it.title) } to
+            src.scores.filter { it.id in scoreIds }.sortedBy { TextNormalizer.normalize(it.title) }
     }
 
     val uiState: StateFlow<LibraryUiState> =
@@ -56,7 +80,7 @@ class LibraryViewModel(
             val tree = FolderTree(src.folders)
             // Se a pasta aberta foi excluída, volta para o início.
             val folderId = tree.existing(requested)
-            val inFolder = LibrarySearch.inFolder(src.songs, folderId, f)
+            val inFolder = LibrarySearch.inFolder(src.songs, folderId?.let(src.links::songsIn), f)
             LibraryUiState(
                 isLoading = false,
                 filters = f,
@@ -71,13 +95,14 @@ class LibraryViewModel(
                 subfolders = tree.children(folderId).map { folder ->
                     FolderItem(
                         folder,
-                        src.songs.count { it.folderId == folder.id } +
-                            src.scores.count { it.folderId == folder.id } +
+                        src.links.songsIn(folder.id).size +
+                            src.links.scoresIn(folder.id).size +
                             tree.children(folder.id).size,
                     )
                 },
                 tree = tree,
-                songsInFolder = src.songs.count { it.folderId == folderId },
+                scoresInFolder = folderId?.let(src.links::scoresIn),
+                links = src.links,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
@@ -115,11 +140,36 @@ class LibraryViewModel(
         viewModelScope.launch { folders.delete(id) }
     }
 
-    fun moveSong(id: String, folderId: String?) {
-        viewModelScope.launch { folders.moveSongs(listOf(id), folderId) }
+    /** Coloca cifras e partituras numa pasta; elas continuam na biblioteca e nas outras pastas. */
+    fun addToFolder(songIds: List<String>, scoreIds: List<String>, folderId: String) {
+        viewModelScope.launch {
+            folders.addSongs(folderId, songIds)
+            folders.addScores(folderId, scoreIds)
+        }
     }
 
-    fun moveScore(id: String, folderId: String?) {
-        viewModelScope.launch { folders.moveScores(listOf(id), folderId) }
+    /** Tira da pasta aberta; os itens continuam na biblioteca. */
+    fun removeFromFolder(songIds: List<String>, scoreIds: List<String>) {
+        val folder = uiState.value.folderId ?: return
+        viewModelScope.launch {
+            songIds.forEach { folders.removeSong(folder, it) }
+            scoreIds.forEach { folders.removeScore(folder, it) }
+        }
+    }
+
+    /** Adiciona ao fim do repertório, cifras primeiro e depois partituras, na ordem da seleção. */
+    fun addToSetlist(setlistId: String, songIds: List<String>, scoreIds: List<String>) {
+        viewModelScope.launch {
+            if (songIds.isNotEmpty()) setlists.addSongs(setlistId, songIds)
+            if (scoreIds.isNotEmpty()) setlists.addScores(setlistId, scoreIds)
+        }
+    }
+
+    fun createSetlistWith(name: String, songIds: List<String>, scoreIds: List<String>) {
+        viewModelScope.launch {
+            val id = setlists.create(name)
+            if (songIds.isNotEmpty()) setlists.addSongs(id, songIds)
+            if (scoreIds.isNotEmpty()) setlists.addScores(id, scoreIds)
+        }
     }
 }

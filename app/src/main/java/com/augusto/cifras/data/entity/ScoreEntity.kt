@@ -16,5 +16,6 @@ data class ScoreEntity(
     @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long? = null,
     /** Anotações à mão por página ([com.augusto.cifras.domain.model.SongInk] em JSON). */
     @ColumnInfo(defaultValue = "") val ink: String = "",
+    /** Não é mais usado (as pastas ficam em folder_scores); mantido para não refazer a tabela. */
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
 )

@@ -47,6 +47,7 @@ class ImportViewModel(
     sharedText: String?,
     /** Pasta aberta na biblioteca ao importar; a música nova vai para ela. */
     private val targetFolderId: String? = null,
+    private val folders: com.augusto.cifras.data.repository.FolderRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -199,9 +200,9 @@ class ImportViewModel(
                 bpm = previous?.bpm,
                 durationSeconds = previous?.durationSeconds,
                 lastOpenedAt = previous?.lastOpenedAt,
-                folderId = previous?.folderId ?: targetFolderId,
             )
             songs.save(song)
+            if (previous == null && targetFolderId != null) folders?.addSongs(targetFolderId, listOf(song.id))
             _uiState.update { it.copy(savedId = song.id) }
         }
     }

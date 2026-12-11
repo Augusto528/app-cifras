@@ -32,7 +32,7 @@ data class SongEntity(
     @ColumnInfo(name = "duration_seconds") val durationSeconds: Int? = null,
     @ColumnInfo(name = "play_capo") val playCapo: Int? = null,
     @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long? = null,
-    /** Pasta onde a música está; nulo = raiz da biblioteca. */
+    /** Não é mais usado (as pastas ficam em folder_songs); mantido para não refazer a tabela. */
     @ColumnInfo(name = "folder_id") val folderId: String? = null,
 )
 
@@ -46,5 +46,4 @@ data class SongSummaryRow(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "search_text") val searchText: String,
     @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long?,
-    @ColumnInfo(name = "folder_id") val folderId: String?,
 )

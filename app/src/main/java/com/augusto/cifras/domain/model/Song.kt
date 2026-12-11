@@ -29,8 +29,6 @@ data class Song(
      */
     val playCapo: Int? = null,
     val lastOpenedAt: Long? = null,
-    /** Pasta onde a música está; nulo = raiz da biblioteca. */
-    val folderId: String? = null,
 ) {
     val effectivePlayCapo: Int get() = playCapo ?: capo
 }
@@ -46,5 +44,4 @@ data class SongSummary(
     /** Título, artista e letra normalizados para pesquisa. */
     val searchText: String = "",
     val lastOpenedAt: Long? = null,
-    val folderId: String? = null,
 )

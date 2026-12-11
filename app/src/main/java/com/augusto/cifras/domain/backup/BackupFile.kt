@@ -45,8 +45,13 @@ data class BackupSong(
     val bpm: Int? = null,
     val durationSeconds: Int? = null,
     val playCapo: Int? = null,
+    /** Pastas onde a música está (ids de [BackupFile.folders]). */
+    val folderIds: List<String> = emptyList(),
+    /** Formato da versão 26, quando cada música ficava numa pasta só. */
     val folderId: String? = null,
-)
+) {
+    val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
+}
 
 @Serializable
 data class BackupSetlist(
@@ -72,8 +77,11 @@ data class BackupScore(
     val createdAt: Long = 0,
     val updatedAt: Long = 0,
     val ink: com.augusto.cifras.domain.model.SongInk = com.augusto.cifras.domain.model.SongInk.EMPTY,
+    val folderIds: List<String> = emptyList(),
     val folderId: String? = null,
-)
+) {
+    val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
+}
 
 @Serializable
 data class BackupFolder(

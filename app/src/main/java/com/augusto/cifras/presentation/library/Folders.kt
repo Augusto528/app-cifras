@@ -157,11 +157,12 @@ private fun FolderMenu(expanded: Boolean, onDismiss: () -> Unit, folder: Folder,
 
 /** Caminho da pasta aberta: Início › Pasta › Subpasta. Cada parte leva até ela. */
 @Composable
-fun FolderBreadcrumb(path: List<Folder>, onOpen: (String?) -> Unit) {
+fun FolderBreadcrumb(path: List<Folder>, onOpen: (String?) -> Unit, trailing: @Composable () -> Unit = {}) {
     if (path.isEmpty()) return
+    Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
     Row(
         Modifier
-            .fillMaxWidth()
+            .weight(1f)
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -185,6 +186,8 @@ fun FolderBreadcrumb(path: List<Folder>, onOpen: (String?) -> Unit) {
                 )
             }
         }
+    }
+    trailing()
     }
 }
 
@@ -253,6 +256,11 @@ fun FolderPickerDialog(
     onPick: (String?) -> Unit,
     blocked: Set<String> = emptySet(),
     onCreateFolder: ((name: String, parentId: String?) -> Unit)? = null,
+    confirmLabel: String = "Mover para cá",
+    /** Se dá para escolher o início (fora de qualquer pasta). */
+    allowRoot: Boolean = true,
+    /** Pastas onde o item já está, marcadas na lista. */
+    marked: Set<String> = emptySet(),
 ) {
     var current by remember { mutableStateOf(tree.existing(startFolderId)?.takeIf { it !in blocked }) }
     var creating by remember { mutableStateOf(false) }
@@ -296,6 +304,14 @@ fun FolderPickerDialog(
                             Row(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Text(folder.name, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (folder.id in marked) {
+                                    Text(
+                                        "já está aqui",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(end = 4.dp),
+                                    )
+                                }
                                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
                             }
                         }
@@ -303,7 +319,11 @@ fun FolderPickerDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(current) }) { Text("Mover para cá") } },
+        confirmButton = {
+            TextButton(onClick = { onPick(current) }, enabled = allowRoot || current != null) {
+                Text(if (!allowRoot && current == null) "Escolha uma pasta" else confirmLabel)
+            }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
     if (creating && onCreateFolder != null) {
@@ -322,8 +342,8 @@ fun DeleteFolderDialog(folder: Folder, onDismiss: () -> Unit, onConfirm: () -> U
         title = { Text("Excluir a pasta?") },
         text = {
             Text(
-                "A pasta \"${folder.name}\" será excluída. As cifras, partituras e subpastas que estão " +
-                    "nela não são apagadas: elas passam para a pasta de cima."
+                "A pasta \"${folder.name}\" será excluída. As cifras e partituras dela continuam na " +
+                    "biblioteca, e as subpastas passam para a pasta de cima."
             )
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Excluir pasta") } },

@@ -71,7 +71,7 @@ fun SongEditorScreen(
     val container = LocalContext.current.appContainer
     val viewModel: SongEditorViewModel = viewModel(
         key = "editor-$songId",
-        factory = viewModelFactory { initializer { SongEditorViewModel(container.songRepository, songId, folderId) } },
+        factory = viewModelFactory { initializer { SongEditorViewModel(container.songRepository, songId, folderId, container.folderRepository) } },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDiscard by remember { mutableStateOf(false) }
