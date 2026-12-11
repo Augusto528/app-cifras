@@ -34,6 +34,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +54,7 @@ import com.augusto.cifras.domain.model.Setlist
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetlistsScreen(
+    startCreating: Boolean = false,
     onBack: () -> Unit,
     onOpenSetlist: (String) -> Unit,
 ) {
@@ -61,7 +63,7 @@ fun SetlistsScreen(
         factory = viewModelFactory { initializer { SetlistsViewModel(container.setlistRepository) } }
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    var creating by remember { mutableStateOf(false) }
+    var creating by rememberSaveable { mutableStateOf(startCreating) }
     var renaming by remember { mutableStateOf<Setlist?>(null) }
     var deleting by remember { mutableStateOf<Setlist?>(null) }
 

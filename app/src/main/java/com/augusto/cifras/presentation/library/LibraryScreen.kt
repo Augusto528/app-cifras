@@ -1,5 +1,9 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +80,7 @@ fun LibraryScreen(
     onOpenSettings: () -> Unit,
     onImport: () -> Unit,
     onOpenChords: () -> Unit,
+    onCreateSetlist: () -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -89,18 +94,6 @@ fun LibraryScreen(
             TopAppBar(
                 title = { Text("Cifras") },
                 actions = {
-                    TextButton(onClick = onImport) {
-                        Icon(Icons.Filled.Download, contentDescription = null)
-                        Text("Importar", modifier = Modifier.padding(start = 6.dp))
-                    }
-                    TextButton(onClick = onOpenSetlists) {
-                        Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
-                        Text("Repertórios", modifier = Modifier.padding(start = 6.dp))
-                    }
-                    TextButton(onClick = onOpenChords) {
-                        Icon(Icons.Filled.MusicNote, contentDescription = null)
-                        Text("Acordes", modifier = Modifier.padding(start = 6.dp))
-                    }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "Configurações")
                     }
@@ -108,10 +101,12 @@ fun LibraryScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAddSong,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Nova música") },
+            LibraryActions(
+                onOpenChords = onOpenChords,
+                onOpenSetlists = onOpenSetlists,
+                onAddSong = onAddSong,
+                onImport = onImport,
+                onCreateSetlist = onCreateSetlist,
             )
         },
     ) { padding ->
@@ -156,7 +151,7 @@ fun LibraryScreen(
                 }
                 else -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 320.dp),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
@@ -346,5 +341,59 @@ private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Três botões redondos empilhados no canto: acordes (em cima), repertórios (no meio) e, embaixo,
+ * o de inserir, que abre as opções de criação.
+ */
+@Composable
+private fun LibraryActions(
+    onOpenChords: () -> Unit,
+    onOpenSetlists: () -> Unit,
+    onAddSong: () -> Unit,
+    onImport: () -> Unit,
+    onCreateSetlist: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        FloatingActionButton(
+            onClick = onOpenChords,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) { Icon(Icons.Filled.MusicNote, contentDescription = "Acordes") }
+        FloatingActionButton(
+            onClick = onOpenSetlists,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Repertórios") }
+        Box {
+            FloatingActionButton(
+                onClick = { menu = true },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Icon(Icons.Filled.Add, contentDescription = "Adicionar") }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Adicionar música") },
+                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    onClick = { menu = false; onAddSong() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Importar música") },
+                    leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                    onClick = { menu = false; onImport() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Criar repertório") },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                    onClick = { menu = false; onCreateSetlist() },
+                )
+            }
+        }
     }
 }

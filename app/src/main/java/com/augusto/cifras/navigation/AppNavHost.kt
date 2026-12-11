@@ -35,7 +35,8 @@ fun AppNavHost(
                 onAddSong = { navController.navigate(SongEditorRoute()) },
                 onOpenSong = { id -> navController.navigate(SongViewerRoute(id)) },
                 onEditSong = { id -> navController.navigate(SongEditorRoute(id)) },
-                onOpenSetlists = { navController.navigate(SetlistsRoute) },
+                onOpenSetlists = { navController.navigate(SetlistsRoute()) },
+                onCreateSetlist = { navController.navigate(SetlistsRoute(create = true)) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onImport = { navController.navigate(ImportRoute()) },
                 onOpenChords = { navController.navigate(ChordDictionaryRoute) },
@@ -69,8 +70,9 @@ fun AppNavHost(
                 onDeleted = { navController.popBackStack(LibraryRoute, inclusive = false) },
             )
         }
-        composable<SetlistsRoute> {
+        composable<SetlistsRoute> { entry ->
             SetlistsScreen(
+                startCreating = entry.toRoute<SetlistsRoute>().create,
                 onBack = { navController.popBackStack() },
                 onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
             )

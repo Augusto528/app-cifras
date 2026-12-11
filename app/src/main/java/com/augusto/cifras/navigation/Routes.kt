@@ -20,8 +20,9 @@ data class SongViewerRoute(
     val startIndex: Int = 0,
 )
 
+/** Lista de repertórios. [create] abre direto a criação de um repertório novo. */
 @Serializable
-data object SetlistsRoute
+data class SetlistsRoute(val create: Boolean = false)
 
 @Serializable
 data class SetlistDetailRoute(val setlistId: String)
