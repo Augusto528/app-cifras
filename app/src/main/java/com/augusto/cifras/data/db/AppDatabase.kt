@@ -113,7 +113,8 @@ abstract class AppDatabase : RoomDatabase() {
 
         /**
          * Versão 6: as pastas passam a agrupar, sem tirar da biblioteca. Uma cifra ou partitura
-         * pode estar em várias pastas. O que já estava numa pasta continua nela.
+         * pode estar em várias pastas. O que já estava numa pasta continua nela. As pastas
+         * ganham cor.
          */
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -139,6 +140,7 @@ abstract class AppDatabase : RoomDatabase() {
                     "INSERT OR IGNORE INTO `folder_scores` (`folder_id`, `score_id`) SELECT `folder_id`, `id` FROM `scores` " +
                         "WHERE `folder_id` IN (SELECT `id` FROM `folders`)"
                 )
+                db.execSQL("ALTER TABLE `folders` ADD COLUMN `color` INTEGER")
                 db.execSQL("UPDATE `songs` SET `folder_id` = NULL")
                 db.execSQL("UPDATE `scores` SET `folder_id` = NULL")
             }

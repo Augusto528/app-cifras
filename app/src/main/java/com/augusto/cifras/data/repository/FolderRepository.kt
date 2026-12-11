@@ -51,6 +51,8 @@ class FolderRepository(
         return true
     }
 
+    suspend fun setColor(id: String, color: Long?) = dao.setColor(id, color)
+
     suspend fun delete(id: String) = dao.deleteKeepingSubfolders(id)
 
     suspend fun addSongs(folderId: String, songIds: List<String>) {
@@ -66,7 +68,7 @@ class FolderRepository(
     suspend fun removeScore(folderId: String, scoreId: String) = dao.removeScore(folderId, scoreId)
 
     suspend fun saveFromBackup(folder: Folder) =
-        dao.upsert(FolderEntity(folder.id, folder.name, folder.parentId, folder.createdAt))
+        dao.upsert(FolderEntity(folder.id, folder.name, folder.parentId, folder.createdAt, folder.color))
 }
 
-internal fun FolderEntity.toDomain() = Folder(id, name, parentId, createdAt)
+internal fun FolderEntity.toDomain() = Folder(id, name, parentId, createdAt, color)

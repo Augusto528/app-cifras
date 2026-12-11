@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.setlists.SongPickerDialog
 import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
 import androidx.compose.foundation.layout.heightIn
 import com.augusto.cifras.domain.model.Score
@@ -125,6 +126,8 @@ fun LibraryScreen(
     var seeAllFolders by remember { mutableStateOf(false) }
     // Itens a pôr numa pasta ou num repertório (um só, pelo menu, ou vários, pela seleção).
     var folderToSetlist by remember { mutableStateOf(false) }
+    var coloringFolder by remember { mutableStateOf<Folder?>(null) }
+    var pickingForFolder by remember { mutableStateOf(false) }
     var folderTarget by remember { mutableStateOf<Targets?>(null) }
     var setlistTarget by remember { mutableStateOf<Targets?>(null) }
     val selection = remember { Selection() }
@@ -144,12 +147,7 @@ fun LibraryScreen(
     val searching = if (showScores) scoreQuery.isNotBlank() else state.filters.query.isNotBlank()
     val folderHeader: @Composable () -> Unit = {
         if (!searching) {
-            FolderBreadcrumb(state.path, viewModel::openFolder) {
-                // Discreto: só o ícone; o toque abre a confirmação, que explica o que acontece.
-                IconButton(onClick = { folderToSetlist = true }) {
-                    Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Criar repertório com esta pasta")
-                }
-            }
+            FolderBreadcrumb(state.path, viewModel::openFolder)
             FolderRow(state.subfolders, folderActions, onSeeAll = { seeAllFolders = true })
         }
     }
@@ -192,7 +190,20 @@ fun LibraryScreen(
             )
         },
         floatingActionButton = {
-            LibraryActions(
+            val openFolder = state.path.lastOrNull()
+            if (openFolder != null && !selection.active) FolderFabs(
+                folder = openFolder,
+                onToSetlist = { folderToSetlist = true },
+                onRename = { renamingFolder = openFolder },
+                onColor = { coloringFolder = openFolder },
+                onNewSubfolder = { creatingFolder = true },
+                onMoveFolder = { movingFolder = openFolder },
+                onDeleteFolder = { deletingFolder = openFolder },
+                onAddExisting = { pickingForFolder = true },
+                onNewSong = { onAddSong(state.folderId) },
+                onImportSong = { onImport(state.folderId) },
+                onImportPdf = importPdf,
+            ) else LibraryActions(
                 onOpenChords = onOpenChords,
                 onOpenSetlists = onOpenSetlists,
                 onAddSong = { onAddSong(state.folderId) },
@@ -387,6 +398,25 @@ fun LibraryScreen(
                 selection.clear()
             },
             onCreateFolder = { name, parent -> viewModel.createFolder(name, parent) },
+        )
+    }
+    coloringFolder?.let { folder ->
+        FolderColorDialog(folder, onDismiss = { coloringFolder = null }) { color ->
+            viewModel.setFolderColor(folder.id, color)
+            coloringFolder = null
+        }
+    }
+    if (pickingForFolder) {
+        val folderId = state.folderId
+        SongPickerDialog(
+            library = state.library,
+            scores = state.allScores,
+            title = "Adicionar a \"${state.path.lastOrNull()?.name.orEmpty()}\"",
+            onDismiss = { pickingForFolder = false },
+            onConfirm = { songIds, scoreIds ->
+                if (folderId != null) viewModel.addToFolder(songIds, scoreIds, folderId)
+                pickingForFolder = false
+            },
         )
     }
     if (folderToSetlist) {

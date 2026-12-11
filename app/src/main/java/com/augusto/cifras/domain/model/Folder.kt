@@ -6,6 +6,8 @@ data class Folder(
     val name: String,
     val parentId: String?,
     val createdAt: Long,
+    /** Cor da pasta (ARGB); nula = cor padrão do tema. */
+    val color: Long? = null,
 )
 
 /** Consultas sobre a árvore de pastas, sem acesso ao banco. */

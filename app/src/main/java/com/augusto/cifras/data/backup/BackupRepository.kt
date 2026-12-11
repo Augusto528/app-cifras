@@ -147,7 +147,7 @@ class BackupRepository(
                     folderIds = scoreFolders[it.id].orEmpty(),
                 )
             },
-            folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt) },
+            folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color) },
         )
         return json.encodeToString(BackupFile.serializer(), file)
     }
@@ -263,7 +263,7 @@ class BackupRepository(
         incoming.forEach { f ->
             // Pasta de cima que não existe (ou a própria pasta): vai para a raiz.
             val parent = f.parentId?.takeIf { it in known && it != f.id }
-            repo.saveFromBackup(Folder(f.id, f.name.ifBlank { "Pasta" }, parent, f.createdAt.takeIf { it > 0 } ?: now))
+            repo.saveFromBackup(Folder(f.id, f.name.ifBlank { "Pasta" }, parent, f.createdAt.takeIf { it > 0 } ?: now, f.color))
         }
         return repo.getAll().map { it.id }.toSet()
     }

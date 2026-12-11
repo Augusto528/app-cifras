@@ -74,6 +74,7 @@ fun SongPickerDialog(
     onDismiss: () -> Unit,
     onConfirm: (songIds: List<String>, scoreIds: List<String>) -> Unit,
     scores: List<Score> = emptyList(),
+    title: String = "Adicionar ao repertório",
 ) {
     var query by remember { mutableStateOf("") }
     var showScores by remember { mutableStateOf(false) }
@@ -84,7 +85,7 @@ fun SongPickerDialog(
     val total = selected.size + selectedScores.size
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Adicionar ao repertório") },
+        title = { Text(title) },
         text = {
             Column {
                 if (scores.isNotEmpty()) {

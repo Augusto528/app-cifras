@@ -28,6 +28,9 @@ interface FolderDao {
     @Query("UPDATE folders SET name = :name WHERE id = :id")
     suspend fun rename(id: String, name: String)
 
+    @Query("UPDATE folders SET color = :color WHERE id = :id")
+    suspend fun setColor(id: String, color: Long?)
+
     @Query("UPDATE folders SET parent_id = :parentId WHERE id = :id")
     suspend fun setParent(id: String, parentId: String?)
 

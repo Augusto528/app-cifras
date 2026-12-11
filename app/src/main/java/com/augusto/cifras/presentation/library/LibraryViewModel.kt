@@ -36,6 +36,9 @@ data class LibraryUiState(
     val subfolders: List<FolderItem> = emptyList(),
     val tree: FolderTree = FolderTree(emptyList()),
     val links: FolderLinks = FolderLinks(),
+    /** Toda a biblioteca, para escolher o que adicionar a uma pasta. */
+    val library: List<SongSummary> = emptyList(),
+    val allScores: List<Score> = emptyList(),
     /** Partituras da pasta aberta; nulo no início (mostra todas). */
     val scoresInFolder: Set<String>? = null,
 )
@@ -103,6 +106,8 @@ class LibraryViewModel(
                 tree = tree,
                 scoresInFolder = folderId?.let(src.links::scoresIn),
                 links = src.links,
+                library = src.songs,
+                allScores = src.scores,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
@@ -130,6 +135,10 @@ class LibraryViewModel(
 
     fun renameFolder(id: String, name: String) {
         viewModelScope.launch { folders.rename(id, name) }
+    }
+
+    fun setFolderColor(id: String, color: Long?) {
+        viewModelScope.launch { folders.setColor(id, color) }
     }
 
     fun moveFolder(id: String, parentId: String?) {

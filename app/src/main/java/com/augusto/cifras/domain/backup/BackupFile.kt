@@ -89,4 +89,5 @@ data class BackupFolder(
     val name: String,
     val parentId: String? = null,
     val createdAt: Long = 0,
+    val color: Long? = null,
 )

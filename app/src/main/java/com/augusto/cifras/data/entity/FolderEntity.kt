@@ -13,6 +13,8 @@ data class FolderEntity(
     /** Pasta de cima; nulo = raiz. */
     @ColumnInfo(name = "parent_id") val parentId: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    /** Cor da pasta (ARGB); nula = padrão. */
+    val color: Long? = null,
 )
 
 /** Cifra dentro de uma pasta. Uma cifra pode estar em várias pastas e continua na biblioteca. */

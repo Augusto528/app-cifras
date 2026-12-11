@@ -1,5 +1,23 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -120,7 +138,7 @@ private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modif
                 .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Filled.Folder, contentDescription = null, tint = folderTint(item.folder))
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 Text(
                     item.folder.name,
@@ -302,7 +320,7 @@ fun FolderPickerDialog(
                     items(children, key = { it.id }) { folder ->
                         Surface(onClick = { current = folder.id }, modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(Icons.Filled.Folder, contentDescription = null, tint = folderTint(folder))
                                 Text(folder.name, modifier = Modifier.weight(1f).padding(start = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (folder.id in marked) {
                                     Text(
@@ -349,4 +367,140 @@ fun DeleteFolderDialog(folder: Folder, onDismiss: () -> Unit, onConfirm: () -> U
         confirmButton = { TextButton(onClick = onConfirm) { Text("Excluir pasta") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/** Cores para as pastas. */
+val FOLDER_COLORS: List<Long> = listOf(
+    0xFF1E6FD9, 0xFF2E8B57, 0xFFD32F2F, 0xFFF57C00, 0xFFF9A825,
+    0xFF8E24AA, 0xFFD81B60, 0xFF00897B, 0xFF6D4C41, 0xFF546E7A,
+)
+
+@Composable
+fun folderTint(folder: Folder): Color = folder.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+
+/** Escolha da cor da pasta. */
+@Composable
+fun FolderColorDialog(folder: Folder, onDismiss: () -> Unit, onPick: (Long?) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Cor da pasta") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                FOLDER_COLORS.chunked(5).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { c ->
+                            val selected = folder.color == c
+                            Box(
+                                Modifier
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(c))
+                                    .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    .clickable { onPick(c) }
+                            ) {
+                                if (selected) Icon(Icons.Filled.Check, contentDescription = "Cor atual", tint = Color.White, modifier = Modifier.align(Alignment.Center))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick(null) }) { Text("Cor padrão") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/**
+ * Botões redondos dentro de uma pasta, como os da tela inicial: em cima, virar repertório; no
+ * meio, editar a pasta; embaixo, adicionar itens a ela.
+ */
+@Composable
+fun FolderFabs(
+    folder: Folder,
+    onToSetlist: () -> Unit,
+    onRename: () -> Unit,
+    onColor: () -> Unit,
+    onNewSubfolder: () -> Unit,
+    onMoveFolder: () -> Unit,
+    onDeleteFolder: () -> Unit,
+    onAddExisting: () -> Unit,
+    onNewSong: () -> Unit,
+    onImportSong: () -> Unit,
+    onImportPdf: () -> Unit,
+) {
+    var editMenu by remember { mutableStateOf(false) }
+    var addMenu by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        FloatingActionButton(
+            onClick = onToSetlist,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Virar repertório") }
+        Box {
+            FloatingActionButton(
+                onClick = { editMenu = true },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = folderTint(folder),
+            ) { Icon(Icons.Filled.DriveFileRenameOutline, contentDescription = "Editar pasta") }
+            DropdownMenu(expanded = editMenu, onDismissRequest = { editMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Renomear pasta") },
+                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    onClick = { editMenu = false; onRename() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Mudar a cor") },
+                    leadingIcon = { Icon(Icons.Filled.Palette, contentDescription = null) },
+                    onClick = { editMenu = false; onColor() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Nova subpasta") },
+                    leadingIcon = { Icon(Icons.Filled.CreateNewFolder, contentDescription = null) },
+                    onClick = { editMenu = false; onNewSubfolder() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Mover pasta") },
+                    leadingIcon = { Icon(Icons.Filled.DriveFileMove, contentDescription = null) },
+                    onClick = { editMenu = false; onMoveFolder() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Excluir pasta") },
+                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                    onClick = { editMenu = false; onDeleteFolder() },
+                )
+            }
+        }
+        Box {
+            FloatingActionButton(
+                onClick = { addMenu = true },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Icon(Icons.Filled.Add, contentDescription = "Adicionar à pasta") }
+            DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Adicionar da biblioteca") },
+                    leadingIcon = { Icon(Icons.Filled.LibraryAdd, contentDescription = null) },
+                    onClick = { addMenu = false; onAddExisting() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Nova música aqui") },
+                    leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                    onClick = { addMenu = false; onNewSong() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Importar música aqui") },
+                    leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                    onClick = { addMenu = false; onImportSong() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Importar partitura (PDF) aqui") },
+                    leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
+                    onClick = { addMenu = false; onImportPdf() },
+                )
+            }
+        }
+    }
 }
