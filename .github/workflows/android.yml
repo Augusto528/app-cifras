@@ -47,6 +47,16 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: ./gradlew --no-daemon assembleRelease
 
+      - name: Conferir assinatura
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/*.apk | grep -E "Signer #1 certificate (DN|SHA-256)" || true
+          if "$APKSIGNER" verify --print-certs app/build/outputs/apk/release/*.apk | grep -q "CN=Android Debug"; then
+            echo "::warning::APK assinado com a chave de debug (segredos da chave não encontrados)."
+          else
+            echo "Assinado com a chave fixa do app."
+          fi
+
       - name: Renomear APK
         run: cp app/build/outputs/apk/release/app-release.apk "cifras-${{ github.run_number }}.apk"
 
@@ -65,7 +75,7 @@ jobs:
           path: app/build/reports/tests/
 
       - name: Publicar na release "ultima-versao"
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
