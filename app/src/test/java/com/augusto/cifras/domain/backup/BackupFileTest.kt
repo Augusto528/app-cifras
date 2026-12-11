@@ -44,4 +44,37 @@ class BackupFileTest {
         assertEquals(listOf("f1"), file.songs[0].allFolderIds)
         assertEquals(listOf("f1", "f2"), file.songs[1].allFolderIds)
     }
+
+    @Test
+    fun newFieldsOfVersion30RoundTrip() {
+        val file = BackupFile(
+            exportedAt = 9,
+            songs = listOf(
+                BackupSong("a", "Hino", listenUrl = "https://youtu.be/x", playCount = 4),
+                BackupSong("b", "Hino", versionGroup = "a", versionName = "Acústica"),
+            ),
+            setlists = listOf(
+                BackupSetlist(
+                    "s", "Culto",
+                    items = listOf("sep:Louvor", "song:a"),
+                    itemKeys = listOf(BackupItemKey(color = 0xFF2E8B57), BackupItemKey(transposeSteps = 2, note = "só refrão")),
+                ),
+            ),
+            folders = listOf(BackupFolder("f", "Natal", position = 2)),
+        )
+        val back = json.decodeFromString(BackupFile.serializer(), json.encodeToString(BackupFile.serializer(), file))
+        assertEquals(file, back)
+        assertEquals("só refrão", back.setlists.single().itemKeys[1]?.note)
+    }
+
+    @Test
+    fun backupOfVersion29HasNoVersionsOrSeparators() {
+        val text = """{"format":"cifras-backup","exportedAt":1,
+            "songs":[{"id":"a","title":"A"}],
+            "setlists":[{"id":"s","name":"Show","items":["song:a"],"itemKeys":[{"transposeSteps":1}]}]}"""
+        val file = json.decodeFromString(BackupFile.serializer(), text)
+        assertEquals(null, file.songs.single().versionGroup)
+        assertEquals(0, file.songs.single().playCount)
+        assertEquals(1, file.setlists.single().itemKeys.single()?.transposeSteps)
+    }
 }

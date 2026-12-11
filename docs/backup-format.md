@@ -55,6 +55,10 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `durationSeconds` | número ou nulo | Duração da música, para a rolagem automática. |
 | `playCapo` | número ou nulo | Capotraste que você usa ao tocar (nulo = o da cifra). |
 | `folderIds` | lista de texto | Pastas onde a música está (ids de `folders`). Uma música pode estar em várias pastas e continua na biblioteca. Backups antigos podem ter `folderId` (uma pasta só), que também é lido. |
+| `listenUrl` | texto ou nulo | Link do botão "Ouvir" (por exemplo, YouTube). |
+| `playCount`, `lastPlayedAt` | número | Quantas vezes a música foi aberta para tocar e quando (para "Mais tocadas"). |
+| `versionGroup` | texto ou nulo | Nas versões extras de uma música: o id da versão principal. Nulo na principal. |
+| `versionName` | texto ou nulo | Nome da versão ("Acústica", "Meu arranjo"). |
 
 ### Cifra estruturada (`content`)
 
@@ -92,7 +96,8 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `name` | texto | Nome do repertório. |
 | `createdAt`, `updatedAt` | número | Datas em milissegundos. |
 | `songIds` | lista de texto | Só as músicas, na ordem do repertório (ids de `songs`). Mantido para versões antigas do app. |
-| `items` | lista de texto | Todos os itens na ordem: `song:<id>` (cifra) ou `score:<id>` (partitura). Quando vazio, vale `songIds`. |
+| `items` | lista de texto | Todos os itens na ordem: `song:<id>` (cifra), `score:<id>` (partitura) ou `sep:<título>` (separador, como "Louvor"). Quando vazio, vale `songIds`. |
+| `itemKeys` | lista | Na mesma ordem de `items`: `null` ou `{ "transposeSteps", "playCapo", "note", "color" }` com o tom, o capo e a nota só deste repertório e a cor do separador. |
 
 ### Partitura (`scores[]`)
 
@@ -104,7 +109,8 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `pageCount` | número | Número de páginas do PDF. |
 | `createdAt`, `updatedAt` | número | Datas em milissegundos. |
 | `ink` | objeto | Anotações à mão por página: a chave é o número da página a partir de 0. As coordenadas ficam em 1/40 da largura da página. O PDF em si não é alterado. |
-
+| `cropMargins` | sim/não | Mostrar a partitura sem as margens brancas. |
+| `playCount`, `lastPlayedAt` | número | Quantas vezes foi aberta para tocar e quando. |
 | `folderIds` | lista de texto | Pastas onde a partitura está (aceita também `folderId`, de backups antigos). |
 
 ### Pasta (`folders[]`)
@@ -115,6 +121,8 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `name` | texto | Nome da pasta. |
 | `parentId` | texto ou nulo | Pasta de cima; nulo = pasta do início. Uma pasta de cima que não existe faz a pasta ir para o início. |
 | `createdAt` | número | Data de criação em milissegundos. |
+| `color` | número ou nulo | Cor da pasta (ARGB). |
+| `position` | número | Ordem escolhida à mão entre as pastas irmãs (0 = por nome). |
 
 ### Anotações à mão (`ink`)
 

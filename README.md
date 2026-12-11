@@ -68,8 +68,23 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
   mostrando tudo. Uma música pode estar em várias pastas e subpastas. Adicione pelo menu da cifra
   ou segurando uma cifra para escolher várias (como na galeria); a seleção também adiciona a um
   repertório. Dentro de uma pasta, o ícone de repertório cria um repertório com o conteúdo dela.
+- **Versões:** no menu ⋮ da cifra, "Versões" cria uma cópia para um arranjo próprio (letra, acordes,
+  tom e notas independentes). Só a principal aparece na biblioteca, com a marca "N versões"; a
+  pesquisa mostra todas. No repertório, cada item escolhe a versão que vai tocar.
+- **Repertórios:** tom e capo mudados tocando num repertório valem só para ele. Também dá para pôr
+  separadores coloridos ("Louvor", "Intervalo") e uma nota em cada item. Ao adicionar uma música que
+  já está no repertório, o app avisa e deixa colocar de novo.
+- **Ouvir:** com um link salvo na música (preenchido ao importar do Cifra Club, quando a página tem o
+  vídeo, ou digitado no editor) e com internet, aparece o botão "Ouvir".
+- **Exportar PDF:** na cifra (menu ⋮) ou no repertório, escolhendo entre a cifra completa e só a letra.
+- **Pedal:** Configurações → Pedal escolhe o que cada botão faz, ensina botões novos, define quanto a
+  página anda e o segurar para trocar de música.
+- **Desfazer:** depois de excluir uma música, partitura, pasta ou repertório, o aviso embaixo tem
+  "Desfazer".
 - **Backup:** Configurações → Backup e restauração. O arquivo é um .zip com as músicas, os
-  repertórios e os PDFs das partituras. Formato em [docs/backup-format.md](docs/backup-format.md).
+  repertórios e os PDFs das partituras. O backup automático grava sempre o mesmo arquivo, que pode
+  ficar no Google Drive (escolhido pelo seletor de arquivos do Android, sem login no app).
+  Formato em [docs/backup-format.md](docs/backup-format.md).
 
 ## Testes
 
