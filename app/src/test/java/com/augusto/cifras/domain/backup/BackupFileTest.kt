@@ -1,0 +1,38 @@
+package com.augusto.cifras.domain.backup
+
+import com.augusto.cifras.data.repository.SongContentJson
+import com.augusto.cifras.domain.model.InkStroke
+import com.augusto.cifras.domain.model.SongInk
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackupFileTest {
+
+    private val json = Json(from = SongContentJson.json) { encodeDefaults = true }
+
+    @Test
+    fun oldBackupWithoutScoresStillOpens() {
+        val text = """{"format":"cifras-backup","formatVersion":1,"exportedAt":1,
+            "setlists":[{"id":"s","name":"Show","songIds":["a","b"]}]}"""
+        val file = json.decodeFromString(BackupFile.serializer(), text)
+        assertTrue(file.scores.isEmpty())
+        assertTrue(file.setlists.single().items.isEmpty())
+        assertEquals(listOf("a", "b"), file.setlists.single().songIds)
+    }
+
+    @Test
+    fun scoresAndMixedItemsRoundTrip() {
+        val ink = SongInk().with(2, listOf(InkStroke(0xFFD32F2FL, 0.12f, listOf(1f, 2f, 3f, 4f))))
+        val file = BackupFile(
+            exportedAt = 5,
+            setlists = listOf(BackupSetlist("s", "Show", songIds = listOf("a"), items = listOf("song:a", "score:p"))),
+            scores = listOf(BackupScore("p", "Ave Maria", "Schubert", pageCount = 3, ink = ink)),
+        )
+        val back = json.decodeFromString(BackupFile.serializer(), json.encodeToString(BackupFile.serializer(), file))
+        assertEquals(file, back)
+        assertEquals(listOf("song:a", "score:p"), back.setlists.single().items)
+        assertEquals(1, back.scores.single().ink.strokes(2).size)
+    }
+}

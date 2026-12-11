@@ -64,7 +64,7 @@ fun SongTurnAnimation(
 ) {
     AnimatedContent(
         targetState = state,
-        contentKey = { it.song?.id },
+        contentKey = { it.song?.id ?: it.score?.id },
         transitionSpec = {
             (slideInHorizontally(tween(380)) { w -> direction * w } + fadeIn(tween(200))) togetherWith
                 (scaleOut(tween(380), targetScale = 0.92f) + fadeOut(tween(380)))

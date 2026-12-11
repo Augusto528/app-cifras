@@ -13,6 +13,7 @@ interface SetlistRepository {
     suspend fun rename(id: String, name: String)
     suspend fun delete(id: String)
     suspend fun addSongs(setlistId: String, songIds: List<String>)
+    suspend fun addScores(setlistId: String, scoreIds: List<String>)
     suspend fun removeEntry(setlistId: String, entryId: Long)
     suspend fun reorder(setlistId: String, orderedEntryIds: List<Long>)
 }

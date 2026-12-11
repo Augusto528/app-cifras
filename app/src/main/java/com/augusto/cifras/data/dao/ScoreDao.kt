@@ -1,0 +1,37 @@
+package com.augusto.cifras.data.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Upsert
+import com.augusto.cifras.data.entity.ScoreEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ScoreDao {
+    @Query("SELECT * FROM scores ORDER BY title COLLATE NOCASE")
+    fun observeAll(): Flow<List<ScoreEntity>>
+
+    @Query("SELECT * FROM scores WHERE id = :id")
+    fun observeById(id: String): Flow<ScoreEntity?>
+
+    @Query("SELECT * FROM scores WHERE id = :id")
+    suspend fun getById(id: String): ScoreEntity?
+
+    @Query("SELECT * FROM scores ORDER BY title COLLATE NOCASE")
+    suspend fun getAll(): List<ScoreEntity>
+
+    @Upsert
+    suspend fun upsert(score: ScoreEntity)
+
+    @Query("DELETE FROM scores WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("UPDATE scores SET title = :title, artist = :artist, updated_at = :now WHERE id = :id")
+    suspend fun rename(id: String, title: String, artist: String, now: Long)
+
+    @Query("UPDATE scores SET ink = :ink WHERE id = :id")
+    suspend fun setInk(id: String, ink: String)
+
+    @Query("UPDATE scores SET last_opened_at = :time WHERE id = :id")
+    suspend fun setLastOpened(id: String, time: Long)
+}

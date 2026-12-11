@@ -52,19 +52,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
+import com.augusto.cifras.domain.model.SetlistEntry
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetlistDetailScreen(
     setlistId: String,
     onBack: () -> Unit,
-    onPlay: (songId: String, index: Int) -> Unit,
+    onPlay: (entry: SetlistEntry, index: Int) -> Unit,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SetlistDetailViewModel = viewModel(
         key = "setlist-$setlistId",
         factory = viewModelFactory {
-            initializer { SetlistDetailViewModel(setlistId, container.setlistRepository, container.songRepository) }
+            initializer { SetlistDetailViewModel(setlistId, container.setlistRepository, container.songRepository, container.scoreRepository) }
         },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -100,7 +101,7 @@ fun SetlistDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Button(
-                        onClick = { state.entries.firstOrNull()?.let { onPlay(it.songId, 0) } },
+                        onClick = { state.entries.firstOrNull()?.let { onPlay(it, 0) } },
                         enabled = state.entries.isNotEmpty(),
                     ) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -108,12 +109,12 @@ fun SetlistDetailScreen(
                     }
                     OutlinedButton(onClick = { picking = true }) {
                         Icon(Icons.Filled.Add, contentDescription = null)
-                        Text("Adicionar músicas", modifier = Modifier.padding(start = 6.dp))
+                        Text("Adicionar", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
                 if (state.entries.isEmpty()) {
                     Text(
-                        "Este repertório está vazio. Toque em \"Adicionar músicas\" para escolher da biblioteca.",
+                        "Este repertório está vazio. Toque em \"Adicionar\" para escolher cifras e partituras da biblioteca.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
@@ -123,7 +124,7 @@ fun SetlistDetailScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onPlay(entry.songId, index) }
+                                .clickable { onPlay(entry, index) }
                                 .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -136,6 +137,7 @@ fun SetlistDetailScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val sub = listOfNotNull(
+                                    "Partitura (PDF)".takeIf { entry.isScore },
                                     entry.artist.takeIf { it.isNotBlank() },
                                     entry.originalKey?.takeIf { it.isNotBlank() }?.let { "Tom $it" },
                                 ).joinToString(" · ")
@@ -163,8 +165,12 @@ fun SetlistDetailScreen(
     if (picking) {
         SongPickerDialog(
             library = state.library,
+            scores = state.scores,
             onDismiss = { picking = false },
-            onConfirm = { ids -> viewModel.addSongs(ids); picking = false },
+            onConfirm = { songIds, scoreIds ->
+                viewModel.add(songIds, scoreIds)
+                picking = false
+            },
         )
     }
     if (renaming) {

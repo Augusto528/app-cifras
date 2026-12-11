@@ -1,5 +1,16 @@
 package com.augusto.cifras.data.backup
 
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.augusto.cifras.data.repository.ScoreRepository
+import com.augusto.cifras.domain.model.Score
+import com.augusto.cifras.domain.backup.BackupScore
 import androidx.room.withTransaction
 import com.augusto.cifras.data.db.AppDatabase
 import com.augusto.cifras.data.entity.SetlistEntity
@@ -33,8 +44,70 @@ data class RestoreResult(
 class BackupRepository(
     private val db: AppDatabase,
     private val appVersion: String?,
+    private val scores: ScoreRepository,
+    private val cacheDir: File,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    /** PDFs do último backup lido, extraídos para uma pasta temporária até a restauração. */
+    private val restoreDir: File get() = File(cacheDir, "restore-scores")
+    private var lastRead: BackupFile? = null
+
+    /**
+     * Grava o backup como .zip: backup.json com músicas, repertórios e partituras, e os PDFs
+     * das partituras em scores/.
+     */
+    suspend fun exportTo(out: OutputStream) {
+        val text = export()
+        val all = scores.getAll()
+        withContext(Dispatchers.IO) {
+            ZipOutputStream(out.buffered()).use { zip ->
+                zip.putNextEntry(ZipEntry("backup.json"))
+                zip.write(text.toByteArray())
+                zip.closeEntry()
+                for (score in all) {
+                    val file = scores.fileOf(score)
+                    if (!file.exists()) continue
+                    zip.putNextEntry(ZipEntry("scores/${score.id}.pdf"))
+                    file.inputStream().use { it.copyTo(zip) }
+                    zip.closeEntry()
+                }
+            }
+        }
+    }
+
+    /** Lê um backup .zip (novo) ou .json (antigo). */
+    suspend fun read(input: InputStream): BackupFile = withContext(Dispatchers.IO) {
+        val buffered = input.buffered()
+        buffered.mark(4)
+        val head = ByteArray(2)
+        val n = buffered.read(head)
+        buffered.reset()
+        val text: String
+        restoreDir.deleteRecursively()
+        if (n == 2 && head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
+            var json: String? = null
+            restoreDir.mkdirs()
+            ZipInputStream(buffered).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    when {
+                        entry.name == "backup.json" -> json = zip.readBytes().decodeToString()
+                        entry.name.startsWith("scores/") && entry.name.endsWith(".pdf") -> {
+                            val name = entry.name.removePrefix("scores/")
+                            // Só nomes simples: nada de caminhos para fora da pasta.
+                            if (name.matches(Regex("[A-Za-z0-9-]+\\.pdf"))) {
+                                File(restoreDir, name).outputStream().use { zip.copyTo(it) }
+                            }
+                        }
+                    }
+                }
+            }
+            text = json ?: throw BackupException("Este arquivo não é um backup do app de cifras.")
+        } else {
+            text = buffered.readBytes().decodeToString()
+        }
+        parse(text).also { lastRead = it }
+    }
     private val json = Json(from = SongContentJson.json) {
         prettyPrint = true
         encodeDefaults = true
@@ -54,8 +127,14 @@ class BackupRepository(
                     name = s.name,
                     createdAt = s.createdAt,
                     updatedAt = s.updatedAt,
-                    songIds = entries[s.id].orEmpty().sortedBy { it.position }.map { it.songId },
+                    songIds = entries[s.id].orEmpty().sortedBy { it.position }.mapNotNull { it.songId },
+                    items = entries[s.id].orEmpty().sortedBy { it.position }.mapNotNull { e ->
+                        e.songId?.let { "song:$it" } ?: e.scoreId?.let { "score:$it" }
+                    },
                 )
+            },
+            scores = scores.getAll().map {
+                BackupScore(it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink)
             },
         )
         return json.encodeToString(BackupFile.serializer(), file)
@@ -93,13 +172,27 @@ class BackupRepository(
         val existingIds = songDao.getAll().map { it.id }.toSet()
         val actions = BackupPlanner.resolve(plan, strategy, { UUID.randomUUID().toString() }, existingIds)
 
+        val scoreIdMap = restoreScores(strategy)
+
         db.withTransaction {
             actions.insert.forEach { songDao.upsert(it.toEntity()) }
             actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity()) }
 
             val existingSetlists = setlistDao.getAll().associateBy { it.id }
             for (s in plan.setlists) {
-                val songIds = s.songIds.mapNotNull { actions.idMap[it] }
+                val items: List<SetlistSongEntity> = if (s.items.isNotEmpty()) {
+                    s.items.mapNotNull { item ->
+                        when {
+                            item.startsWith("song:") -> actions.idMap[item.removePrefix("song:")]
+                                ?.let { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
+                            item.startsWith("score:") -> scoreIdMap[item.removePrefix("score:")]
+                                ?.let { SetlistSongEntity(setlistId = "", scoreId = it, position = 0) }
+                            else -> null
+                        }
+                    }
+                } else {
+                    s.songIds.mapNotNull { actions.idMap[it] }.map { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
+                }
                 val current = existingSetlists[s.id]
                 val targetId = when {
                     current == null -> s.id
@@ -110,7 +203,7 @@ class BackupRepository(
                 val name = if (current != null && strategy == ConflictStrategy.KEEP_BOTH) "${s.name} (backup)" else s.name
                 setlistDao.upsertSetlist(SetlistEntity(targetId, name, s.createdAt.takeIf { it > 0 } ?: clock(), clock()))
                 setlistDao.deleteEntriesOf(targetId)
-                setlistDao.insertEntries(songIds.mapIndexed { i, id -> SetlistSongEntity(setlistId = targetId, songId = id, position = i) })
+                setlistDao.insertEntries(items.mapIndexed { i, e -> e.copy(setlistId = targetId, position = i) })
                 setlistCount++
             }
         }
@@ -140,5 +233,44 @@ class BackupRepository(
             notes = notes, ink = ink, bpm = bpm?.coerceIn(20, 300), durationSeconds = durationSeconds,
             playCapo = playCapo?.coerceIn(0, 12),
         ).toEntity()
+    }
+
+    /**
+     * Copia as partituras do último backup lido. Uma partitura que já existe (mesmo id) só é
+     * substituída com "substituir"; nos outros casos, a da biblioteca é mantida.
+     */
+    private suspend fun restoreScores(strategy: ConflictStrategy): Map<String, String> {
+        val file = lastRead ?: return emptyMap()
+        val map = mutableMapOf<String, String>()
+        for (b in file.scores) {
+            // O id vira nome de arquivo: só letras, números e hífen.
+            if (!b.id.matches(Regex("[A-Za-z0-9-]{1,64}"))) continue
+            val pdf = File(restoreDir, "${b.id}.pdf")
+            val existing = scores.get(b.id)
+            if (existing != null && strategy != ConflictStrategy.REPLACE) {
+                map[b.id] = existing.id
+                continue
+            }
+            if (!pdf.exists()) {
+                if (existing != null) map[b.id] = existing.id
+                continue
+            }
+            withContext(Dispatchers.IO) { pdf.copyTo(File(scores.folder, "${b.id}.pdf"), overwrite = true) }
+            val now = clock()
+            scores.saveFromBackup(
+                Score(
+                    id = b.id,
+                    title = b.title.ifBlank { "Partitura" },
+                    artist = b.artist,
+                    fileName = "${b.id}.pdf",
+                    pageCount = b.pageCount.takeIf { it > 0 } ?: (ScoreRepository.pageCount(pdf) ?: 1),
+                    createdAt = b.createdAt.takeIf { it > 0 } ?: now,
+                    updatedAt = b.updatedAt.takeIf { it > 0 } ?: now,
+                    ink = b.ink,
+                )
+            )
+            map[b.id] = b.id
+        }
+        return map
     }
 }

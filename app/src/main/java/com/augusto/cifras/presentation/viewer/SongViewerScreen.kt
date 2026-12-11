@@ -123,15 +123,16 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongViewerScreen(
-    songId: String,
+    songId: String?,
     setlistId: String?,
     startIndex: Int,
     onBack: () -> Unit,
     onEdit: (String) -> Unit,
+    scoreId: String? = null,
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SongViewerViewModel = viewModel(
-        key = "viewer-$songId-$setlistId-$startIndex",
+        key = "viewer-$songId-$scoreId-$setlistId-$startIndex",
         factory = viewModelFactory {
             initializer {
                 SongViewerViewModel(
@@ -139,6 +140,8 @@ fun SongViewerScreen(
                     setlistId = setlistId,
                     startIndex = startIndex,
                     songs = container.songRepository,
+                    scores = container.scoreRepository,
+                    initialScoreId = scoreId,
                     setlists = container.setlistRepository,
                     settingsRepository = container.settingsRepository,
                 )
@@ -238,9 +241,25 @@ fun SongViewerScreen(
         onReachedEnd = { scrolling = false },
         durationSeconds = song?.durationSeconds,
     )
-    KeepScreenOn(enabled = stageMode || scrolling)
+    KeepScreenOn(enabled = stageMode || scrolling || state.score != null)
     ImmersiveMode(enabled = stageMode)
     BackHandler(enabled = stageMode) { stageMode = false }
+
+    // Partitura em PDF (aberta sozinha ou como item do repertório).
+    state.score?.let { score ->
+        ScoreViewer(
+            score = score,
+            file = container.scoreRepository.fileOf(score),
+            setlist = state.setlist,
+            stage = stageMode,
+            onStageChange = { stageMode = it },
+            onBack = onBack,
+            onTurnItem = turnSong,
+            arrivedFrom = turnDirection,
+            onInk = viewModel::setScoreInk,
+        )
+        return
+    }
 
     if (stageMode && song != null) {
         StageMode(
@@ -725,7 +744,7 @@ private fun ScrollControls(speed: Float, scrolling: Boolean, onToggle: () -> Uni
 }
 
 @Composable
-private fun SetlistBar(pos: SetlistPosition, onPrevious: () -> Unit, onNext: () -> Unit) {
+internal fun SetlistBar(pos: SetlistPosition, onPrevious: () -> Unit, onNext: () -> Unit) {
     Column {
         HorizontalDivider()
         Row(
@@ -903,15 +922,15 @@ private fun ViewerControls(
 private enum class ViewerDialog { CAPO, BPM, DURATION }
 
 /** Cores da caneta: vermelho, azul, verde e o amarelo do marca-texto. */
-private val INK_COLORS = listOf(Color(0xFFD32F2F), Color(0xFF1E6FD9), Color(0xFF2E8B57))
-private val HIGHLIGHTER_COLOR = Color(0xFFFFD54F)
+internal val INK_COLORS = listOf(Color(0xFFD32F2F), Color(0xFF1E6FD9), Color(0xFF2E8B57))
+internal val HIGHLIGHTER_COLOR = Color(0xFFFFD54F)
 
 /**
  * Teclas de pedal de virar página (Page Down/Up, setas, espaço) rolam uma tela.
  * Pedais Bluetooth costumam se apresentar como teclado e mandar essas teclas.
  */
 @Composable
-private fun Modifier.pageTurnKeys(onTurnPage: (Int) -> Unit): Modifier {
+internal fun Modifier.pageTurnKeys(onTurnPage: (Int) -> Unit): Modifier {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     return this
@@ -929,7 +948,7 @@ private fun Modifier.pageTurnKeys(onTurnPage: (Int) -> Unit): Modifier {
 
 /** Ferramentas de anotação com a S Pen (o dedo continua rolando a cifra). */
 @Composable
-private fun InkToolbar(
+internal fun InkToolbar(
     tool: InkTool,
     color: Color,
     onTool: (InkTool) -> Unit,
@@ -937,6 +956,7 @@ private fun InkToolbar(
     onUndo: () -> Unit,
     onClear: () -> Unit,
     onDone: () -> Unit,
+    clearHint: String = "Apagar tudo desta música",
 ) {
     Row(
         Modifier
@@ -971,7 +991,7 @@ private fun InkToolbar(
             Icon(Icons.Filled.CleaningServices, contentDescription = null)
         }
         BarButton("Desfazer o último traço", onUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null) }
-        BarButton("Apagar tudo desta música", onClear) { Icon(Icons.Filled.DeleteSweep, contentDescription = null) }
+        BarButton(clearHint, onClear) { Icon(Icons.Filled.DeleteSweep, contentDescription = null) }
         BarButton("Concluir", onDone) { Icon(Icons.Filled.Check, contentDescription = null) }
     }
 }
@@ -982,7 +1002,7 @@ private fun InkToolbar(
  * impedia as laterais do modo palco de virar a página. Aqui o toque é observado antes da
  * rolagem; só não conta se um botão por cima já tiver usado o toque.
  */
-private fun Modifier.reliableTap(onTap: (Offset, Float) -> Unit): Modifier = pointerInput(Unit) {
+internal fun Modifier.reliableTap(onTap: (Offset, Float) -> Unit): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (down.type == PointerType.Stylus || down.type == PointerType.Eraser) return@awaitEachGesture
@@ -1004,7 +1024,7 @@ private fun Modifier.reliableTap(onTap: (Offset, Float) -> Unit): Modifier = poi
 private var lastToast: android.widget.Toast? = null
 
 /** Aviso curto ao virar a página no começo ou no fim de uma música fora de repertório. */
-private fun pageToast(context: android.content.Context, text: String) {
+internal fun pageToast(context: android.content.Context, text: String) {
     lastToast?.cancel()
     lastToast = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
 }

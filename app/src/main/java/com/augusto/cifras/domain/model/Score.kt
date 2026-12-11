@@ -1,0 +1,19 @@
+package com.augusto.cifras.domain.model
+
+/** Partitura em PDF guardada no app. Não tem acordes: é só para ler. */
+data class Score(
+    val id: String,
+    val title: String,
+    val artist: String,
+    /** Nome do arquivo dentro da pasta de partituras do app. */
+    val fileName: String,
+    val pageCount: Int,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val lastOpenedAt: Long? = null,
+    /**
+     * Anotações com a S Pen, por página (chave = número da página a partir de 0). As
+     * coordenadas ficam em 1/40 da largura da página, então acompanham o zoom. O PDF não muda.
+     */
+    val ink: SongInk = SongInk.EMPTY,
+)

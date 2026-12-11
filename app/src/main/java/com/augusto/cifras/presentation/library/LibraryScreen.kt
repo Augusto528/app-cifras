@@ -1,5 +1,9 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -84,6 +88,7 @@ fun LibraryScreen(
     onImport: () -> Unit,
     onOpenChords: () -> Unit,
     onCreateSetlist: () -> Unit,
+    onOpenScore: (String) -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -91,11 +96,30 @@ fun LibraryScreen(
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<SongSummary?>(null) }
+    val scoreViewModel: ScoreLibraryViewModel = viewModel(
+        factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository) } }
+    )
+    // Aba ativa da tela inicial: cifras ou partituras.
+    var showScores by rememberSaveable { mutableStateOf(false) }
+    var scoreQuery by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) {
+            showScores = true
+            scoreViewModel.import(uris) { ok, failed -> importToast(context, ok, failed) }
+        }
+    }
+    val importPdf = { pickPdf.launch(arrayOf("application/pdf")) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Cifras") },
+                title = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LibraryTab("Cifras", selected = !showScores) { showScores = false }
+                        LibraryTab("Partituras", selected = showScores) { showScores = true }
+                    }
+                },
                 actions = {
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Filled.Settings, contentDescription = "Configurações")
@@ -110,6 +134,7 @@ fun LibraryScreen(
                 onAddSong = onAddSong,
                 onImport = onImport,
                 onCreateSetlist = onCreateSetlist,
+                onImportPdf = importPdf,
             )
         },
     ) { padding ->
@@ -118,6 +143,27 @@ fun LibraryScreen(
                 .padding(padding)
                 .fillMaxSize()
         ) {
+            if (showScores) {
+                OutlinedTextField(
+                    value = scoreQuery,
+                    onValueChange = { scoreQuery = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    placeholder = { Text("Pesquisar partituras") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (scoreQuery.isNotEmpty()) {
+                            IconButton(onClick = { scoreQuery = "" }) {
+                                Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa")
+                            }
+                        }
+                    },
+                    singleLine = true,
+                )
+                ScoreLibrary(scoreViewModel, scoreQuery, onOpen = onOpenScore, onImport = importPdf)
+                return@Column
+            }
             OutlinedTextField(
                 value = state.filters.query,
                 onValueChange = viewModel::onQueryChange,
@@ -363,6 +409,7 @@ private fun LibraryActions(
     onAddSong: () -> Unit,
     onImport: () -> Unit,
     onCreateSetlist: () -> Unit,
+    onImportPdf: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -395,6 +442,11 @@ private fun LibraryActions(
                     text = { Text("Importar música") },
                     leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
                     onClick = { menu = false; onImport() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Importar partitura (PDF)") },
+                    leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
+                    onClick = { menu = false; onImportPdf() },
                 )
                 DropdownMenuItem(
                     text = { Text("Criar repertório") },
@@ -441,3 +493,21 @@ private fun RecentRow(songs: List<SongSummary>, onOpenSong: (String) -> Unit) {
     }
 }
 
+
+/** Botão de aba no topo da tela inicial; a aba ativa fica destacada. */
+@Composable
+private fun LibraryTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Text(
+            label,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
+}

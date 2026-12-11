@@ -15,9 +15,11 @@ data class SongEditorRoute(val songId: String? = null)
  */
 @Serializable
 data class SongViewerRoute(
-    val songId: String,
+    val songId: String? = null,
     val setlistId: String? = null,
     val startIndex: Int = 0,
+    /** Partitura em PDF, no lugar de [songId]. */
+    val scoreId: String? = null,
 )
 
 /** Lista de repertórios. [create] abre direto a criação de um repertório novo. */

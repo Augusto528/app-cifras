@@ -3,7 +3,9 @@ package com.augusto.cifras.presentation.viewer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.augusto.cifras.domain.model.ChordLyricLine
+import com.augusto.cifras.domain.model.Score
 import com.augusto.cifras.domain.model.Setlist
+import com.augusto.cifras.data.repository.ScoreRepository
 import com.augusto.cifras.domain.model.SetlistEntry
 import com.augusto.cifras.domain.model.Song
 import com.augusto.cifras.domain.model.SongContent
@@ -51,6 +53,8 @@ data class SongViewerUiState(
     val playCapo: Int = 0,
     /** Tom das formas tocadas com o capo, quando há capo. */
     val shapeKey: String? = null,
+    /** Preenchido quando o item atual é uma partitura em PDF (aí [song] fica nulo). */
+    val score: Score? = null,
 )
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
@@ -60,13 +64,19 @@ data class SetlistPosition(val name: String, val index: Int, val total: Int) {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SongViewerViewModel(
-    initialSongId: String,
+    initialSongId: String?,
     private val setlistId: String?,
     startIndex: Int,
     private val songs: SongRepository,
+    private val scores: ScoreRepository,
     private val setlists: SetlistRepository,
     private val settingsRepository: SettingsRepository,
+    initialScoreId: String? = null,
 ) : ViewModel() {
+
+    /** Item aberto: uma cifra ou uma partitura. */
+    private data class ItemRef(val songId: String?, val scoreId: String?)
+    private data class Loaded(val song: Song?, val score: Score?)
 
     private val entries: Flow<List<SetlistEntry>> =
         if (setlistId == null) flowOf(emptyList()) else setlists.observeEntries(setlistId)
@@ -75,9 +85,17 @@ class SongViewerViewModel(
 
     private val index = MutableStateFlow(startIndex)
 
-    /** Música atual: a da rota, ou a da posição atual no repertório. */
-    private val currentSongId: Flow<String> = combine(entries, index) { list, i ->
-        list.getOrNull(i)?.songId ?: initialSongId
+    /** Item atual: o da rota, ou o da posição atual no repertório. */
+    private val currentItem: Flow<ItemRef> = combine(entries, index) { list, i ->
+        list.getOrNull(i)?.let { ItemRef(it.songId, it.scoreId) } ?: ItemRef(initialSongId, initialScoreId)
+    }.distinctUntilChanged()
+
+    private val loaded: Flow<Loaded> = currentItem.flatMapLatest { ref ->
+        when {
+            ref.scoreId != null -> scores.observe(ref.scoreId).map { Loaded(null, it) }
+            ref.songId != null -> songs.observeSong(ref.songId).map { Loaded(it, null) }
+            else -> flowOf(Loaded(null, null))
+        }
     }
 
     private val position: Flow<SetlistPosition?> = combine(setlistName, entries, index) { name, list, i ->
@@ -90,11 +108,14 @@ class SongViewerViewModel(
 
     val uiState: StateFlow<SongViewerUiState> =
         combine(
-            currentSongId.flatMapLatest { id -> songs.observeSong(id) },
+            loaded,
             settingsRepository.settings,
             position,
-        ) { song, settings, pos ->
-            if (song == null) {
+        ) { item, settings, pos ->
+            val song = item.song
+            if (item.score != null) {
+                SongViewerUiState(isLoading = false, score = item.score, settings = settings, setlist = pos)
+            } else if (song == null) {
                 SongViewerUiState(isLoading = false, notFound = true, settings = settings, setlist = pos)
             } else {
                 val steps = Transposer.normalizeSteps(song.transposeSteps)
@@ -192,7 +213,10 @@ class SongViewerViewModel(
     init {
         // Guarda quando cada música foi aberta, para a linha de recentes da biblioteca.
         viewModelScope.launch {
-            currentSongId.distinctUntilChanged().collect { id -> songs.markOpened(id, System.currentTimeMillis()) }
+            currentItem.collect { ref ->
+                ref.songId?.let { songs.markOpened(it, System.currentTimeMillis()) }
+                ref.scoreId?.let { scores.markOpened(it) }
+            }
         }
     }
 
@@ -214,6 +238,12 @@ class SongViewerViewModel(
     fun setInk(ink: SongInk) {
         val song = uiState.value.song ?: return
         viewModelScope.launch { songs.setInk(song.id, ink) }
+    }
+
+    /** Anotações da S Pen numa página da partitura. */
+    fun setScoreInk(page: Int, strokes: List<com.augusto.cifras.domain.model.InkStroke>) {
+        val score = uiState.value.score ?: return
+        viewModelScope.launch { scores.setInk(score.id, score.ink.with(page, strokes)) }
     }
 
     fun toggleFavorite() {

@@ -1,0 +1,19 @@
+package com.augusto.cifras.data.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "scores")
+data class ScoreEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val artist: String,
+    @ColumnInfo(name = "file_name") val fileName: String,
+    @ColumnInfo(name = "page_count") val pageCount: Int,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "last_opened_at") val lastOpenedAt: Long? = null,
+    /** Anotações à mão por página ([com.augusto.cifras.domain.model.SongInk] em JSON). */
+    @ColumnInfo(defaultValue = "") val ink: String = "",
+)

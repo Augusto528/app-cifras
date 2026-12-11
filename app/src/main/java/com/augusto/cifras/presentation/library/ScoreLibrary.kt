@@ -1,0 +1,295 @@
+package com.augusto.cifras.presentation.library
+
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import com.augusto.cifras.data.repository.ScoreRepository
+import com.augusto.cifras.domain.model.Score
+import com.augusto.cifras.domain.model.Setlist
+import com.augusto.cifras.domain.repository.SetlistRepository
+import com.augusto.cifras.domain.music.TextNormalizer
+import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class ScoreLibraryUiState(val isLoading: Boolean = true, val scores: List<Score> = emptyList())
+
+class ScoreLibraryViewModel(
+    private val scores: ScoreRepository,
+    private val setlists: SetlistRepository,
+) : ViewModel() {
+
+    val uiState: StateFlow<ScoreLibraryUiState> = scores.observeAll()
+        .map { list -> ScoreLibraryUiState(false, list.sortedBy { TextNormalizer.normalize(it.title) }) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScoreLibraryUiState())
+
+    val allSetlists: StateFlow<List<Setlist>> = setlists.observeSetlists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Copia os PDFs escolhidos para o app; devolve quantos deram certo e quantos falharam. */
+    fun import(uris: List<Uri>, onDone: (ok: Int, failed: Int) -> Unit) {
+        viewModelScope.launch {
+            var ok = 0
+            uris.forEach { if (scores.import(it) != null) ok++ }
+            onDone(ok, uris.size - ok)
+        }
+    }
+
+    fun rename(id: String, title: String, artist: String) {
+        if (title.isBlank()) return
+        viewModelScope.launch { scores.rename(id, title, artist) }
+    }
+
+    fun delete(id: String) {
+        viewModelScope.launch { scores.delete(id) }
+    }
+
+    fun addToSetlist(setlistId: String, scoreId: String) {
+        viewModelScope.launch { setlists.addScores(setlistId, listOf(scoreId)) }
+    }
+
+    fun createSetlistWith(name: String, scoreId: String) {
+        viewModelScope.launch {
+            val id = setlists.create(name)
+            setlists.addScores(id, listOf(scoreId))
+        }
+    }
+}
+
+/** Aviso do resultado da importação de PDFs. */
+fun importToast(context: android.content.Context, ok: Int, failed: Int) {
+    val text = when {
+        failed == 0 && ok == 1 -> "Partitura importada"
+        failed == 0 -> "$ok partituras importadas"
+        ok == 0 -> "Não foi possível abrir o PDF"
+        else -> "$ok importada(s); $failed arquivo(s) não abriram"
+    }
+    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+}
+
+private fun matches(score: Score, query: String): Boolean {
+    val q = TextNormalizer.normalize(query.trim())
+    if (q.isEmpty()) return true
+    return TextNormalizer.normalize(score.title).contains(q) || TextNormalizer.normalize(score.artist).contains(q)
+}
+
+/** Área de partituras da tela inicial: PDFs guardados no app. */
+@Composable
+fun ScoreLibrary(
+    viewModel: ScoreLibraryViewModel,
+    query: String,
+    onOpen: (String) -> Unit,
+    onImport: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val setlists by viewModel.allSetlists.collectAsStateWithLifecycle()
+    var renaming by remember { mutableStateOf<Score?>(null) }
+    var deleting by remember { mutableStateOf<Score?>(null) }
+    var adding by remember { mutableStateOf<Score?>(null) }
+    val visible = state.scores.filter { matches(it, query) }
+
+    when {
+        state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        state.scores.isEmpty() -> Column(
+            Modifier.fillMaxSize().padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                Icons.Filled.PictureAsPdf,
+                contentDescription = null,
+                modifier = Modifier.size(72.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.padding(8.dp))
+            Text("Nenhuma partitura ainda", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Importe partituras em PDF para ler aqui e usar nos repertórios, junto com as cifras. " +
+                    "Dá para anotar por cima com a S Pen.",
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            TextButton(onClick = onImport, modifier = Modifier.padding(top = 16.dp)) { Text("Importar PDF") }
+        }
+        visible.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Nenhuma partitura encontrada.")
+        }
+        else -> LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 320.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(visible, key = { it.id }) { score ->
+                ScoreCard(
+                    score,
+                    onClick = { onOpen(score.id) },
+                    onRename = { renaming = score },
+                    onAddToSetlist = { adding = score },
+                    onDelete = { deleting = score },
+                )
+            }
+        }
+    }
+
+    renaming?.let { score ->
+        RenameScoreDialog(
+            score,
+            onDismiss = { renaming = null },
+            onSave = { title, artist -> viewModel.rename(score.id, title, artist); renaming = null },
+        )
+    }
+    deleting?.let { score ->
+        AlertDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Excluir partitura?") },
+            text = { Text("\"${score.title}\" e suas anotações serão apagadas do app e dos repertórios.") },
+            confirmButton = { TextButton(onClick = { viewModel.delete(score.id); deleting = null }) { Text("Excluir") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+        )
+    }
+    adding?.let { score ->
+        AddToSetlistDialog(
+            setlists = setlists,
+            onDismiss = { adding = null },
+            onPick = { id -> viewModel.addToSetlist(id, score.id); adding = null },
+            onCreate = { name -> viewModel.createSetlistWith(name, score.id); adding = null },
+        )
+    }
+}
+
+@Composable
+private fun ScoreCard(
+    score: Score,
+    onClick: () -> Unit,
+    onRename: () -> Unit,
+    onAddToSetlist: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.PictureAsPdf,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(end = 12.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    score.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(
+                        score.artist.ifBlank { null },
+                        if (score.pageCount == 1) "1 página" else "${score.pageCount} páginas",
+                        "com anotações".takeIf { !score.ink.isEmpty },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            IconButton(onClick = onAddToSetlist) {
+                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Renomear") }, onClick = { menuOpen = false; onRename() })
+                    DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RenameScoreDialog(score: Score, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    var title by remember { mutableStateOf(score.title) }
+    var artist by remember { mutableStateOf(score.artist) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Renomear partitura") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text("Título") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                OutlinedTextField(
+                    value = artist,
+                    onValueChange = { artist = it },
+                    label = { Text("Compositor / artista") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(title, artist) }, enabled = title.isNotBlank()) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}

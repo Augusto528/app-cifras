@@ -34,6 +34,7 @@ fun AppNavHost(
             LibraryScreen(
                 onAddSong = { navController.navigate(SongEditorRoute()) },
                 onOpenSong = { id -> navController.navigate(SongViewerRoute(id)) },
+                onOpenScore = { id -> navController.navigate(SongViewerRoute(scoreId = id)) },
                 onEditSong = { id -> navController.navigate(SongEditorRoute(id)) },
                 onOpenSetlists = { navController.navigate(SetlistsRoute()) },
                 onCreateSetlist = { navController.navigate(SetlistsRoute(create = true)) },
@@ -46,6 +47,7 @@ fun AppNavHost(
             val route = entry.toRoute<SongViewerRoute>()
             SongViewerScreen(
                 songId = route.songId,
+                scoreId = route.scoreId,
                 setlistId = route.setlistId,
                 startIndex = route.startIndex,
                 onBack = { navController.popBackStack() },
@@ -82,8 +84,8 @@ fun AppNavHost(
             SetlistDetailScreen(
                 setlistId = route.setlistId,
                 onBack = { navController.popBackStack() },
-                onPlay = { songId, index ->
-                    navController.navigate(SongViewerRoute(songId, route.setlistId, index))
+                onPlay = { entry, index ->
+                    navController.navigate(SongViewerRoute(entry.songId, route.setlistId, index, entry.scoreId))
                 },
             )
         }

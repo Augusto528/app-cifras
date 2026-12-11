@@ -14,7 +14,10 @@ data class SetlistEntity(
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
 )
 
-/** Uma música dentro de um repertório. A mesma música pode aparecer mais de uma vez. */
+/**
+ * Um item de um repertório: uma cifra ([songId]) ou uma partitura ([scoreId]); só um dos dois.
+ * O mesmo item pode aparecer mais de uma vez.
+ */
 @Entity(
     tableName = "setlist_songs",
     foreignKeys = [
@@ -30,13 +33,20 @@ data class SetlistEntity(
             childColumns = ["song_id"],
             onDelete = ForeignKey.CASCADE,
         ),
+        ForeignKey(
+            entity = ScoreEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["score_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
     ],
-    indices = [Index("setlist_id"), Index("song_id")],
+    indices = [Index("setlist_id"), Index("song_id"), Index("score_id")],
 )
 data class SetlistSongEntity(
     @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "entry_id") val entryId: Long = 0,
     @ColumnInfo(name = "setlist_id") val setlistId: String,
-    @ColumnInfo(name = "song_id") val songId: String,
+    @ColumnInfo(name = "song_id") val songId: String? = null,
+    @ColumnInfo(name = "score_id") val scoreId: String? = null,
     val position: Int,
 )
 
@@ -50,7 +60,8 @@ data class SetlistSummaryRow(
 data class SetlistEntryRow(
     @ColumnInfo(name = "entry_id") val entryId: Long,
     val position: Int,
-    @ColumnInfo(name = "song_id") val songId: String,
+    @ColumnInfo(name = "song_id") val songId: String?,
+    @ColumnInfo(name = "score_id") val scoreId: String?,
     val title: String,
     val artist: String,
     @ColumnInfo(name = "original_key") val originalKey: String?,

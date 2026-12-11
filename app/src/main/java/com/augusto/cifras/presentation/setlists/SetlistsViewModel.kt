@@ -2,6 +2,8 @@ package com.augusto.cifras.presentation.setlists
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.augusto.cifras.domain.model.Score
+import com.augusto.cifras.data.repository.ScoreRepository
 import com.augusto.cifras.domain.model.Setlist
 import com.augusto.cifras.domain.model.SetlistEntry
 import com.augusto.cifras.domain.model.SongSummary
@@ -42,25 +44,36 @@ data class SetlistDetailUiState(
     val name: String = "",
     val entries: List<SetlistEntry> = emptyList(),
     val library: List<SongSummary> = emptyList(),
+    val scores: List<Score> = emptyList(),
 )
 
 class SetlistDetailViewModel(
     private val setlistId: String,
     private val setlists: SetlistRepository,
     songs: SongRepository,
+    scores: ScoreRepository,
 ) : ViewModel() {
 
     val uiState: StateFlow<SetlistDetailUiState> = combine(
         setlists.observeName(setlistId),
         setlists.observeEntries(setlistId),
         songs.observeSummaries(),
-    ) { name, entries, library ->
+        scores.observeAll(),
+    ) { name, entries, library, scoreList ->
         if (name == null) SetlistDetailUiState(isLoading = false, notFound = true)
-        else SetlistDetailUiState(isLoading = false, name = name, entries = entries, library = library)
+        else SetlistDetailUiState(isLoading = false, name = name, entries = entries, library = library, scores = scoreList)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetlistDetailUiState())
 
     fun addSongs(songIds: List<String>) {
         viewModelScope.launch { setlists.addSongs(setlistId, songIds) }
+    }
+
+    /** Adiciona cifras e partituras, nessa ordem, no fim do repertório. */
+    fun add(songIds: List<String>, scoreIds: List<String>) {
+        viewModelScope.launch {
+            if (songIds.isNotEmpty()) setlists.addSongs(setlistId, songIds)
+            if (scoreIds.isNotEmpty()) setlists.addScores(setlistId, scoreIds)
+        }
     }
 
     fun remove(entry: SetlistEntry) {

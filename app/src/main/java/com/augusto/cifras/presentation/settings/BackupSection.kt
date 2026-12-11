@@ -54,16 +54,14 @@ fun BackupSection() {
     var pendingPlan by remember { mutableStateOf<RestorePlan?>(null) }
     var result by remember { mutableStateOf<RestoreResult?>(null) }
 
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         busy = true
         scope.launch {
             message = runCatching {
-                val text = backup.export()
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) }
-                        ?: error("sem acesso")
-                }
+                val out = withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri, "wt") }
+                    ?: error("sem acesso")
+                out.use { backup.exportTo(it) }
                 "Backup salvo com sucesso."
             }.getOrElse { "Não foi possível salvar o backup." }
             busy = false
@@ -75,10 +73,10 @@ fun BackupSection() {
         busy = true
         scope.launch {
             try {
-                val text = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() }
-                } ?: throw BackupException("Não foi possível ler o arquivo.")
-                pendingPlan = backup.analyze(backup.parse(text))
+                val input = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri) }
+                    ?: throw BackupException("Não foi possível ler o arquivo.")
+                val file = input.use { backup.read(it) }
+                pendingPlan = backup.analyze(file)
                 message = null
             } catch (e: BackupException) {
                 message = e.message
@@ -91,17 +89,17 @@ fun BackupSection() {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Salve todas as músicas, repertórios e ajustes de cada cifra num arquivo. Guarde-o onde quiser " +
+            "Salve todas as músicas, partituras, repertórios e ajustes de cada cifra num arquivo .zip. Guarde-o onde quiser " +
                 "(pasta do tablet, Google Drive, pen drive) e use-o para restaurar ou passar para outro aparelho.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { exportLauncher.launch("cifras-backup-${LocalDate.now()}.json") }, enabled = !busy) {
+            Button(onClick = { exportLauncher.launch("cifras-backup-${LocalDate.now()}.zip") }, enabled = !busy) {
                 Icon(Icons.Filled.Save, contentDescription = null)
                 Text("Fazer backup", modifier = Modifier.padding(start = 6.dp))
             }
-            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !busy) {
+            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) }, enabled = !busy) {
                 Icon(Icons.Filled.Restore, contentDescription = null)
                 Text("Restaurar backup", modifier = Modifier.padding(start = 6.dp))
             }

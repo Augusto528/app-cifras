@@ -24,9 +24,11 @@ interface SetlistDao {
     fun observeById(id: String): Flow<SetlistEntity?>
 
     @Query(
-        "SELECT e.entry_id, e.position, s.id AS song_id, s.title, s.artist, s.original_key " +
-            "FROM setlist_songs e JOIN songs s ON s.id = e.song_id " +
-            "WHERE e.setlist_id = :setlistId ORDER BY e.position, e.entry_id"
+        "SELECT e.entry_id, e.position, e.song_id, e.score_id, " +
+            "COALESCE(s.title, p.title) AS title, COALESCE(s.artist, p.artist) AS artist, s.original_key " +
+            "FROM setlist_songs e LEFT JOIN songs s ON s.id = e.song_id LEFT JOIN scores p ON p.id = e.score_id " +
+            "WHERE e.setlist_id = :setlistId AND (s.id IS NOT NULL OR p.id IS NOT NULL) " +
+            "ORDER BY e.position, e.entry_id"
     )
     fun observeEntries(setlistId: String): Flow<List<SetlistEntryRow>>
 
@@ -70,6 +72,13 @@ interface SetlistDao {
     suspend fun addSongs(setlistId: String, songIds: List<String>, now: Long) {
         val start = (maxPosition(setlistId) ?: -1) + 1
         insertEntries(songIds.mapIndexed { i, songId -> SetlistSongEntity(setlistId = setlistId, songId = songId, position = start + i) })
+        touch(setlistId, now)
+    }
+
+    @Transaction
+    suspend fun addScores(setlistId: String, scoreIds: List<String>, now: Long) {
+        val start = (maxPosition(setlistId) ?: -1) + 1
+        insertEntries(scoreIds.mapIndexed { i, id -> SetlistSongEntity(setlistId = setlistId, scoreId = id, position = start + i) })
         touch(setlistId, now)
     }
 

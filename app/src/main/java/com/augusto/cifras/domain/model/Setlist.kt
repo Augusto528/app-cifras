@@ -10,8 +10,15 @@ data class Setlist(
 data class SetlistEntry(
     val entryId: Long,
     val position: Int,
-    val songId: String,
+    /** Cifra deste item; nulo quando é uma partitura. */
+    val songId: String?,
     val title: String,
     val artist: String,
     val originalKey: String?,
-)
+    /** Partitura deste item; nulo quando é uma cifra. */
+    val scoreId: String? = null,
+) {
+    val isScore: Boolean get() = scoreId != null
+    /** Id da cifra ou da partitura. */
+    val itemId: String get() = songId ?: scoreId.orEmpty()
+}

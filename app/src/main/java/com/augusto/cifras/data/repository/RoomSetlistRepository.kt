@@ -22,7 +22,7 @@ class RoomSetlistRepository(
 
     override fun observeEntries(setlistId: String): Flow<List<SetlistEntry>> =
         dao.observeEntries(setlistId).map { rows ->
-            rows.map { SetlistEntry(it.entryId, it.position, it.songId, it.title, it.artist, it.originalKey) }
+            rows.map { SetlistEntry(it.entryId, it.position, it.songId, it.title, it.artist, it.originalKey, it.scoreId) }
         }
 
     override suspend fun create(name: String): String {
@@ -38,6 +38,10 @@ class RoomSetlistRepository(
 
     override suspend fun addSongs(setlistId: String, songIds: List<String>) {
         if (songIds.isNotEmpty()) dao.addSongs(setlistId, songIds, clock())
+    }
+
+    override suspend fun addScores(setlistId: String, scoreIds: List<String>) {
+        if (scoreIds.isNotEmpty()) dao.addScores(setlistId, scoreIds, clock())
     }
 
     override suspend fun removeEntry(setlistId: String, entryId: Long) {
