@@ -88,7 +88,7 @@ fun ChordDictionaryScreen(onBack: () -> Unit) {
             val wide = maxWidth >= 840.dp
             val controls: @Composable (Modifier) -> Unit = { modifier ->
                 Column(
-                    modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                    modifier.padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     InstrumentSelector(settings.chordInstrument, { scope.launch { repo.setChordInstrument(it) } }, Modifier.fillMaxWidth())
@@ -110,7 +110,7 @@ fun ChordDictionaryScreen(onBack: () -> Unit) {
             }
             val result: @Composable (Modifier) -> Unit = { modifier ->
                 Column(
-                    modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+                    modifier.padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -126,9 +126,9 @@ fun ChordDictionaryScreen(onBack: () -> Unit) {
             }
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
-                    controls(Modifier.weight(1f))
+                    controls(Modifier.weight(1f).verticalScroll(rememberScrollState()))
                     VerticalDivider()
-                    result(Modifier.weight(1f))
+                    result(Modifier.weight(1f).verticalScroll(rememberScrollState()))
                 }
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
