@@ -236,7 +236,11 @@ fun SongViewerScreen(
     val fallbackPagePx = with(LocalDensity.current) { 600.dp.toPx() }
 
     // Ao trocar de música no repertório, volta ao topo e pausa a rolagem.
-    val verticalScroll = remember(song?.id) { ScrollState(0) }
+    // Cada música tem a sua rolagem. Durante a animação de troca as duas aparecem juntas; se
+    // dividissem a mesma rolagem, a que sai podia deixar o limite errado e a nova ficava travada.
+    val scrollStates = remember { HashMap<String?, ScrollState>() }
+    val verticalScroll = remember(song?.id) { ScrollState(0).also { scrollStates[song?.id] = it } }
+    val scrollFor: (SongViewerUiState) -> ScrollState = { s -> scrollStates[s.song?.id] ?: verticalScroll }
     LaunchedEffect(song?.id) { scrolling = false; metronomeOn = false }
     LaunchedEffect(stageMode) { if (stageMode) inkTool = null }
 
@@ -331,6 +335,7 @@ fun SongViewerScreen(
         StageMode(
             state = state,
             scrollState = verticalScroll,
+            scrollFor = scrollFor,
             scrolling = scrolling,
             onToggleScroll = { scrolling = !scrolling },
             onSpeed = viewModel::changeScrollSpeed,
@@ -501,7 +506,7 @@ fun SongViewerScreen(
                     }
                     SongTurnAnimation(state, turnDirection) { s -> SheetArea(
                         s,
-                        verticalScroll,
+                        scrollFor(s),
                         Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                         onChordClick = { openChord = it },
                         folding = foldingFor,
@@ -643,6 +648,7 @@ private fun SheetArea(
 private fun StageMode(
     state: SongViewerUiState,
     scrollState: ScrollState,
+    scrollFor: (SongViewerUiState) -> ScrollState,
     scrolling: Boolean,
     onToggleScroll: () -> Unit,
     onSpeed: (Float) -> Unit,
@@ -800,7 +806,7 @@ private fun StageMode(
                 showToggle = false,
             )
             SongTurnAnimation(state, turnDirection) { s ->
-                SheetArea(s, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false, folding = folding)
+                SheetArea(s, scrollFor(s), Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false, folding = folding)
             }
         }
 
