@@ -149,7 +149,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         scope.launch { repo.setScoreAccentColor(c) }
                                     }
                                 }
-                                Option("Prévia na biblioteca (tela deitada)") {
+                                Option("Prévia na biblioteca") {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Switch(
                                             checked = settings.librarySplit,

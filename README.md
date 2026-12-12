@@ -66,7 +66,7 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
   junto com as cifras.
 - **Filtros:** cifras e partituras têm os mesmos filtros (favoritas, artista e ordem, inclusive
   "Mais tocadas").
-- **Prévia:** com o tablet deitado, tocar numa cifra ou partitura abre a prévia ao lado; "Abrir" abre
+- **Prévia:** com o tablet deitado ou em pé, tocar numa cifra ou partitura abre a prévia ao lado; "Abrir" abre
   a tela completa. Sem nada tocado, a lista usa a largura toda. Dá para desligar em Configurações → Aparência → Prévia na biblioteca.
 - **Cores:** Cifras e Partituras têm cada uma sua cor (Configurações → Aparência). Os seletores de
   cor (destaque, acordes, pastas, separadores) têm uma roda de cores e mostram as 3 últimas usadas.
