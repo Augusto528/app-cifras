@@ -151,7 +151,9 @@ class SettingsRepository(private val context: Context) {
         val PEDAL_DEBOUNCE = intPreferencesKey("pedal_debounce_ms")
         val SHOW_DEGREES = booleanPreferencesKey("show_degrees")
         val PDF_NIGHT = booleanPreferencesKey("pdf_night")
-        val LIBRARY_SPLIT = booleanPreferencesKey("library_split")
+        // Chave nova na versão 38: a prévia passou a abrir só ao tocar, então volta ligada para
+        // quem tinha desligado a tela dividida antiga.
+        val LIBRARY_SPLIT = booleanPreferencesKey("library_preview_on_tap")
         val AUTO_BACKUP_URI = stringPreferencesKey("auto_backup_uri")
         val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
         val AUTO_BACKUP_LAST = longPreferencesKey("auto_backup_last")

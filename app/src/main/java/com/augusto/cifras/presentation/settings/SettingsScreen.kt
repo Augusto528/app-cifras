@@ -149,7 +149,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         scope.launch { repo.setScoreAccentColor(c) }
                                     }
                                 }
-                                Option("Biblioteca com a tela deitada") {
+                                Option("Prévia na biblioteca (tela deitada)") {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Switch(
                                             checked = settings.librarySplit,

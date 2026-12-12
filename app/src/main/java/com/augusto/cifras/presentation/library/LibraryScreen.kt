@@ -145,7 +145,7 @@ fun LibraryScreen(
     BackHandler(enabled = selection.active) { selection.clear() }
     val selectionTargets = { Targets(selection.songs.toList(), selection.scores.toList()) }
     // Tela deitada e larga: lista e prévia lado a lado.
-    val wide = LocalConfiguration.current.screenWidthDp >= 900
+    val wide = LocalConfiguration.current.screenWidthDp >= 840
     val splitSetting by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
     val twoPane = wide && splitSetting?.librarySplit != false
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
