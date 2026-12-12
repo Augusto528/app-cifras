@@ -141,8 +141,8 @@ class BackupRepository(
                     itemKeys = entries[s.id].orEmpty().sortedBy { it.position }
                         .filter { it.backupItem() != null }
                         .map { e ->
-                            if (e.transposeSteps == null && e.playCapo == null && e.note == null && e.color == null && e.collapsed.isEmpty()) null
-                            else BackupItemKey(e.transposeSteps, e.playCapo, e.note, e.color, e.collapsed.sorted())
+                            if (e.transposeSteps == null && e.playCapo == null && e.note == null && e.color == null && e.collapsed.isNullOrBlank()) null
+                            else BackupItemKey(e.transposeSteps, e.playCapo, e.note, e.color, com.augusto.cifras.domain.model.SectionFolding.decode(e.collapsed).sorted())
                         },
                 )
             },
