@@ -27,6 +27,8 @@ data class SetlistEntry(
     val note: String? = null,
     /** Cor do separador (ARGB). */
     val color: Long? = null,
+    /** Partes da música recolhidas neste repertório (número da seção). */
+    val collapsed: Set<Int> = emptySet(),
 ) {
     val isSeparator: Boolean get() = songId == null && scoreId == null && separator != null
     val hasOverride: Boolean get() = transposeSteps != null || playCapo != null

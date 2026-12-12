@@ -64,6 +64,8 @@ data class SongViewerUiState(
     val hasSetlistOverride: Boolean = false,
     /** Lembrete deste item no repertório. */
     val entryNote: String? = null,
+    /** Partes recolhidas salvas neste item do repertório; nulo fora de repertório. */
+    val entryCollapsed: Set<Int>? = null,
     /** Título do próximo item do repertório ou da pasta. */
     val nextTitle: String? = null,
     /** Versões desta música (a principal primeiro); vazia quando só existe uma. */
@@ -211,6 +213,7 @@ class SongViewerViewModel(
                     setlist = pos,
                     scrollSpeed = song.scrollSpeed ?: settings.defaultScrollSpeed,
                     entryNote = entry?.note,
+                    entryCollapsed = ownEntry?.collapsed,
                     nextTitle = extra.next,
                     versions = extra.versions,
                     playingFolder = folderId != null,
@@ -422,6 +425,15 @@ class SongViewerViewModel(
     val collapsed: StateFlow<Map<String, Set<Int>>> = _collapsed
 
     fun toggleSection(songId: String, key: Int) {
+        // Num repertório, fica salvo no item; fora dele, vale só enquanto a música está aberta.
+        val entry = entryForCurrentSong()?.takeIf { it.songId == songId }
+        if (entry != null) {
+            val now = entry.collapsed
+            val next = if (key in now) now - key else now + key
+            lastEntries = lastEntries.map { if (it.entryId == entry.entryId) it.copy(collapsed = next) else it }
+            viewModelScope.launch { setlists.setEntryCollapsed(entry.entryId, next) }
+            return
+        }
         val now = _collapsed.value[songId].orEmpty()
         _collapsed.value = _collapsed.value + (songId to (if (key in now) now - key else now + key))
     }

@@ -25,7 +25,7 @@ import com.augusto.cifras.data.entity.SongEntity
 @Database(
     entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class, FolderEntity::class,
         FolderSongEntity::class, FolderScoreEntity::class],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -177,9 +177,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Partes recolhidas de cada música num repertório. */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `setlist_songs` ADD COLUMN `collapsed` TEXT")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                 .build()
     }
 }

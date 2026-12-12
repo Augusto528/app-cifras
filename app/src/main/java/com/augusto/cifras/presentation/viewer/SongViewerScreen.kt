@@ -181,9 +181,10 @@ fun SongViewerScreen(
     var openChord by rememberSaveable { mutableStateOf<String?>(null) }
     val collapsedBySong by viewModel.collapsed.collectAsStateWithLifecycle()
     var renamingSection by remember { mutableStateOf<Pair<String, Int>?>(null) }
-    val foldingFor: (String) -> SheetFolding = { songId ->
+    val foldingFor: (SongViewerUiState) -> SheetFolding = { s ->
+        val songId = s.song?.id.orEmpty()
         SheetFolding(
-            collapsed = collapsedBySong[songId].orEmpty(),
+            collapsed = s.entryCollapsed ?: collapsedBySong[songId].orEmpty(),
             onToggle = { key -> viewModel.toggleSection(songId, key) },
             onRename = { key -> renamingSection = songId to key },
         )
@@ -570,7 +571,7 @@ private fun SheetArea(
     contentPadding: Modifier,
     showInfo: Boolean = true,
     onChordClick: ((String) -> Unit)? = null,
-    folding: ((String) -> SheetFolding)? = null,
+    folding: ((SongViewerUiState) -> SheetFolding)? = null,
     inkTool: InkTool? = null,
     inkColor: Color = Color.Red,
     onInkChange: (List<InkStroke>) -> Unit = {},
@@ -578,7 +579,7 @@ private fun SheetArea(
     val song = state.song ?: return
     val columns = state.settings.sheetColumns
     val emPx = with(LocalDensity.current) { state.settings.sheetFontSize.sp.toPx() }
-    val fold = folding?.invoke(song.id)
+    val fold = folding?.invoke(state)
     val collapsed = fold?.collapsed.orEmpty()
     // Com partes recolhidas o texto muda de lugar; as anotações à mão voltam ao abrir tudo.
     val ink = if (collapsed.isEmpty()) Modifier.inkLayer(song.ink.strokes(columns), emPx, inkTool, inkColor, onInkChange) else Modifier
@@ -660,7 +661,7 @@ private fun StageMode(
     beat: Int,
     onToggleMetronome: () -> Unit,
     turnDirection: Int,
-    folding: (String) -> SheetFolding,
+    folding: (SongViewerUiState) -> SheetFolding,
 ) {
     val song = state.song ?: return
     val stageStartedAt = remember { System.currentTimeMillis() }

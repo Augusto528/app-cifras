@@ -23,6 +23,13 @@ object SectionFolding {
         )
     }
 
+    /** Partes recolhidas como texto ("1,3") para o banco; nulo quando nenhuma. */
+    fun encode(collapsed: Set<Int>): String? =
+        collapsed.filter { it >= 0 }.sorted().joinToString(",").ifEmpty { null }
+
+    fun decode(text: String?): Set<Int> =
+        text.orEmpty().split(',').mapNotNull { it.trim().toIntOrNull()?.takeIf { n -> n >= 0 } }.toSet()
+
     /** Troca a etiqueta da seção [index]. Etiqueta vazia não é aceita (não daria para recolher). */
     fun rename(content: SongContent, index: Int, label: String): SongContent {
         val clean = label.trim()

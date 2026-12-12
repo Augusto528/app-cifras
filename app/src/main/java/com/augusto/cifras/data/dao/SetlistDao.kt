@@ -26,7 +26,7 @@ interface SetlistDao {
     @Query(
         "SELECT e.entry_id, e.position, e.song_id, e.score_id, " +
             "COALESCE(s.title, p.title, e.label) AS title, COALESCE(s.artist, p.artist, '') AS artist, s.original_key, " +
-            "e.transpose_steps, e.play_capo, e.label, e.note, e.color " +
+            "e.transpose_steps, e.play_capo, e.label, e.note, e.color, e.collapsed " +
             "FROM setlist_songs e LEFT JOIN songs s ON s.id = e.song_id LEFT JOIN scores p ON p.id = e.score_id " +
             "WHERE e.setlist_id = :setlistId AND (s.id IS NOT NULL OR p.id IS NOT NULL OR (e.song_id IS NULL AND e.score_id IS NULL AND e.label IS NOT NULL)) " +
             "ORDER BY e.position, e.entry_id"
@@ -74,6 +74,9 @@ interface SetlistDao {
 
     @Query("UPDATE setlist_songs SET note = :note WHERE entry_id = :entryId")
     suspend fun setEntryNote(entryId: Long, note: String?)
+
+    @Query("UPDATE setlist_songs SET collapsed = :collapsed WHERE entry_id = :entryId")
+    suspend fun setEntryCollapsed(entryId: Long, collapsed: String?)
 
     @Query("UPDATE setlist_songs SET label = :label, color = :color WHERE entry_id = :entryId")
     suspend fun setSeparator(entryId: Long, label: String, color: Long?)

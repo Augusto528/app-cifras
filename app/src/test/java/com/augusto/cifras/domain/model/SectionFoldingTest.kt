@@ -48,4 +48,13 @@ class SectionFoldingTest {
         val json = com.augusto.cifras.data.repository.SongContentJson.encode(SectionFolding.keyed(content))
         assertEquals(content, com.augusto.cifras.data.repository.SongContentJson.decode(json))
     }
+
+    @Test
+    fun collapsedPartsSurviveSaving() {
+        assertEquals("1,3", SectionFolding.encode(setOf(3, 1)))
+        assertEquals(null, SectionFolding.encode(emptySet()))
+        assertEquals(setOf(1, 3), SectionFolding.decode("1,3"))
+        assertEquals(emptySet<Int>(), SectionFolding.decode(null))
+        assertEquals(setOf(2), SectionFolding.decode("x,2,-1,"))
+    }
 }

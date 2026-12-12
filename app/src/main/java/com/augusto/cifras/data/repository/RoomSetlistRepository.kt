@@ -29,6 +29,7 @@ class RoomSetlistRepository(
                     separator = it.label.takeIf { _ -> it.songId == null && it.scoreId == null },
                     note = it.note?.takeIf { n -> n.isNotBlank() },
                     color = it.color,
+                    collapsed = com.augusto.cifras.domain.model.SectionFolding.decode(it.collapsed),
                 ) }
         }
 
@@ -46,6 +47,9 @@ class RoomSetlistRepository(
     override suspend fun setEntryTranspose(entryId: Long, steps: Int?) = dao.setEntryTranspose(entryId, steps)
 
     override suspend fun setEntryCapo(entryId: Long, capo: Int?) = dao.setEntryCapo(entryId, capo)
+
+    override suspend fun setEntryCollapsed(entryId: Long, collapsed: Set<Int>) =
+        dao.setEntryCollapsed(entryId, com.augusto.cifras.domain.model.SectionFolding.encode(collapsed))
 
     override suspend fun setEntryNote(entryId: Long, note: String?) =
         dao.setEntryNote(entryId, note?.trim()?.takeIf { it.isNotEmpty() })

@@ -85,6 +85,8 @@ data class BackupItemKey(
     val note: String? = null,
     /** Cor do separador. */
     val color: Long? = null,
+    /** Partes da música recolhidas neste repertório (número da seção, a partir de 0). */
+    val collapsed: List<Int> = emptyList(),
 )
 
 @Serializable

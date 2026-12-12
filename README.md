@@ -57,7 +57,8 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
   em tela cheia, com a tela sempre ligada.
 - **Recolher partes:** na tela da música e no palco, tocar numa etiqueta (Refrão, Parte 1...) recolhe
   aquela parte e as de baixo sobem; partes recolhidas seguidas ficam com as etiquetas lado a lado.
-  Segurar a etiqueta muda o nome dela (fica salvo na música).
+  Num repertório, as partes recolhidas ficam salvas naquele item; fora dele, valem só enquanto a
+  música está aberta. Segurar a etiqueta muda o nome dela (fica salvo na música).
 - **Repertórios:** no topo da biblioteca; "Tocar em sequência" passa de uma música para a outra.
 - **Acordes:** a faixa no topo da cifra mostra os acordes no tom atual; toque num deles para ver o
   diagrama. O instrumento (violão ou teclado) é escolhido em Configurações, na janela do acorde ou no

@@ -21,6 +21,7 @@ interface SetlistRepository {
     suspend fun setEntryTranspose(entryId: Long, steps: Int?)
     suspend fun setEntryCapo(entryId: Long, capo: Int?)
     suspend fun setEntryNote(entryId: Long, note: String?)
+    suspend fun setEntryCollapsed(entryId: Long, collapsed: Set<Int>)
     /** Separador com título e cor; sem [atPosition], vai para o fim. */
     suspend fun addSeparator(setlistId: String, label: String, color: Long?, atPosition: Int? = null)
     suspend fun editSeparator(entryId: Long, label: String, color: Long?)

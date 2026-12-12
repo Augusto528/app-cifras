@@ -151,7 +151,6 @@ private fun sectionTint(type: SectionType): Color {
     return Color(if (dark) night else light)
 }
 
-@Composable
 private fun isFoldable(section: Section, folding: SheetFolding?) =
     folding != null && section.key >= 0 && SectionFolding.canFold(section)
 

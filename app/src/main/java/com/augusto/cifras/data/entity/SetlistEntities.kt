@@ -58,6 +58,8 @@ data class SetlistSongEntity(
     val note: String? = null,
     /** Cor do separador (ARGB). */
     val color: Long? = null,
+    /** Partes recolhidas da música neste repertório ("1,3"); nulo = nenhuma. */
+    val collapsed: String? = null,
 )
 
 data class SetlistSummaryRow(
@@ -80,4 +82,5 @@ data class SetlistEntryRow(
     val label: String? = null,
     val note: String? = null,
     val color: Long? = null,
+    val collapsed: String? = null,
 )

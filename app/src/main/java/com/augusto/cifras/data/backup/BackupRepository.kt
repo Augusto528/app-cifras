@@ -141,8 +141,8 @@ class BackupRepository(
                     itemKeys = entries[s.id].orEmpty().sortedBy { it.position }
                         .filter { it.backupItem() != null }
                         .map { e ->
-                            if (e.transposeSteps == null && e.playCapo == null && e.note == null && e.color == null) null
-                            else BackupItemKey(e.transposeSteps, e.playCapo, e.note, e.color)
+                            if (e.transposeSteps == null && e.playCapo == null && e.note == null && e.color == null && e.collapsed.isEmpty()) null
+                            else BackupItemKey(e.transposeSteps, e.playCapo, e.note, e.color, e.collapsed.sorted())
                         },
                 )
             },
@@ -237,6 +237,7 @@ class BackupRepository(
                             playCapo = key?.playCapo?.coerceIn(0, 12),
                             note = key?.note?.takeIf { it.isNotBlank() },
                             color = key?.color,
+                            collapsed = key?.collapsed?.let { com.augusto.cifras.domain.model.SectionFolding.encode(it.toSet()) },
                         )
                     }
                 } else {

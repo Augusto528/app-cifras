@@ -97,7 +97,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `createdAt`, `updatedAt` | número | Datas em milissegundos. |
 | `songIds` | lista de texto | Só as músicas, na ordem do repertório (ids de `songs`). Mantido para versões antigas do app. |
 | `items` | lista de texto | Todos os itens na ordem: `song:<id>` (cifra), `score:<id>` (partitura) ou `sep:<título>` (separador, como "Louvor"). Quando vazio, vale `songIds`. |
-| `itemKeys` | lista | Na mesma ordem de `items`: `null` ou `{ "transposeSteps", "playCapo", "note", "color" }` com o tom, o capo e a nota só deste repertório e a cor do separador. |
+| `itemKeys` | lista | Na mesma ordem de `items`: `null` ou `{ "transposeSteps", "playCapo", "note", "color", "collapsed" }` com o tom, o capo e a nota só deste repertório, a cor do separador e as partes da música recolhidas (números das seções, a partir de 0). |
 
 ### Partitura (`scores[]`)
 
