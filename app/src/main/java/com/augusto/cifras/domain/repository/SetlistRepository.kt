@@ -11,6 +11,10 @@ interface SetlistRepository {
     fun observeEntries(setlistId: String): Flow<List<SetlistEntry>>
     suspend fun create(name: String): String
     suspend fun rename(id: String, name: String)
+    fun observeEventDate(id: String): Flow<Long?>
+    suspend fun setEventDate(id: String, day: Long?)
+    /** Cria uma cópia com os mesmos itens, tons e notas; devolve o id da cópia. */
+    suspend fun duplicate(id: String, name: String): String?
     suspend fun delete(id: String)
     /** Ids das cifras e partituras que já estão no repertório. */
     suspend fun itemIds(setlistId: String): Set<String>

@@ -47,6 +47,14 @@ class SetlistsViewModel(
     fun delete(id: String) {
         viewModelScope.launch { deletions?.deleteSetlist(id) ?: repository.delete(id) }
     }
+
+    fun setEventDate(id: String, day: Long?) {
+        viewModelScope.launch { repository.setEventDate(id, day) }
+    }
+
+    fun duplicate(setlist: Setlist, onCreated: (String) -> Unit = {}) {
+        viewModelScope.launch { repository.duplicate(setlist.id, "${setlist.name} (cópia)")?.let(onCreated) }
+    }
 }
 
 data class SetlistDetailUiState(
@@ -56,6 +64,8 @@ data class SetlistDetailUiState(
     val entries: List<SetlistEntry> = emptyList(),
     val library: List<SongSummary> = emptyList(),
     val scores: List<Score> = emptyList(),
+    /** Dia do evento (dias desde 1970-01-01); nulo = sem data. */
+    val eventDate: Long? = null,
 )
 
 class SetlistDetailViewModel(
@@ -72,9 +82,10 @@ class SetlistDetailViewModel(
         setlists.observeEntries(setlistId),
         songs.observeSummaries(),
         scores.observeAll(),
-    ) { name, entries, library, scoreList ->
+        setlists.observeEventDate(setlistId),
+    ) { name, entries, library, scoreList, eventDate ->
         if (name == null) SetlistDetailUiState(isLoading = false, notFound = true)
-        else SetlistDetailUiState(isLoading = false, name = name, entries = entries, library = library, scores = scoreList)
+        else SetlistDetailUiState(isLoading = false, name = name, entries = entries, library = library, scores = scoreList, eventDate = eventDate)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SetlistDetailUiState())
 
     val adder = SetlistAdder(setlists, viewModelScope)
@@ -139,6 +150,10 @@ class SetlistDetailViewModel(
         val item = list.removeAt(from)
         list.add(to, item)
         viewModelScope.launch { setlists.reorder(setlistId, list.map { it.entryId }) }
+    }
+
+    fun setEventDate(day: Long?) {
+        viewModelScope.launch { setlists.setEventDate(setlistId, day) }
     }
 
     fun rename(name: String) {

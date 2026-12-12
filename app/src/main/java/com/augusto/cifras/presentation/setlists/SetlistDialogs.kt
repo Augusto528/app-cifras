@@ -1,5 +1,17 @@
 package com.augusto.cifras.presentation.setlists
 
+import com.augusto.cifras.domain.model.FolderTree
+import com.augusto.cifras.domain.model.FolderLinks
+import com.augusto.cifras.appContainer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,8 +92,19 @@ fun SongPickerDialog(
     var showScores by remember { mutableStateOf(false) }
     val selected = remember { mutableStateListOf<String>() }
     val selectedScores = remember { mutableStateListOf<String>() }
+    // Pastas: tocar numa mostra só o que está nela (e nas subpastas); a pesquisa vale junto.
+    val container = LocalContext.current.appContainer
+    val folderList by remember { container.folderRepository.observeAll() }.collectAsState(initial = emptyList())
+    val links by remember { container.folderRepository.observeLinks() }.collectAsState(initial = FolderLinks())
+    val tree = remember(folderList) { FolderTree(folderList) }
+    val folders = remember(tree) { tree.flattened() }
+    var folderId by remember { mutableStateOf<String?>(null) }
+    val folder = tree[folderId]
+    val folderSongs = remember(folder, links, tree) { folder?.let { links.songsUnder(tree, it.id) } }
+    val folderScores = remember(folder, links, tree) { folder?.let { links.scoresUnder(tree, it.id) } }
     val visible = LibrarySearch.filter(library, LibraryFilters(query = query))
-    val visibleScores = scores.filter { matchesScore(it, query) }
+        .filter { folderSongs == null || it.id in folderSongs }
+    val visibleScores = scores.filter { matchesScore(it, query) && (folderScores == null || it.id in folderScores) }
     val total = selected.size + selectedScores.size
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -110,8 +133,60 @@ fun SongPickerDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (folders.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = folder == null,
+                            onClick = { folderId = null },
+                            label = { Text("Todas") },
+                        )
+                        folders.forEach { f ->
+                            val tint = f.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+                            val on = f.id == folderId
+                            FilterChip(
+                                selected = on,
+                                onClick = { folderId = if (on) null else f.id },
+                                label = { Text(f.name, maxLines = 1) },
+                                leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else tint, modifier = Modifier.size(18.dp)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = tint.copy(alpha = 0.35f),
+                                ),
+                            )
+                        }
+                    }
+                }
+                if (folder != null) {
+                    val inFolder = library.filter { it.id in folderSongs.orEmpty() }.map { it.id }
+                    val scoresInFolder = scores.filter { it.id in folderScores.orEmpty() }.map { it.id }
+                    val count = inFolder.size + scoresInFolder.size
+                    TextButton(
+                        onClick = {
+                            onConfirm(
+                                (selected + inFolder).distinct(),
+                                (selectedScores + scoresInFolder).distinct(),
+                            )
+                        },
+                        enabled = count > 0,
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(
+                            if (count == 0) "Pasta vazia" else "Adicionar a pasta inteira ($count)",
+                            modifier = Modifier.padding(start = 6.dp),
+                        )
+                    }
+                }
                 if (!showScores && library.isEmpty()) {
                     Text("Sua biblioteca ainda não tem músicas.", modifier = Modifier.padding(top = 16.dp))
+                }
+                if (folder != null && (if (showScores) visibleScores.isEmpty() else visible.isEmpty())) {
+                    Text(
+                        if (query.isBlank()) "Nada desta pasta aqui." else "Nada desta pasta com essa pesquisa.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
                 }
                 LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
                     if (showScores) {

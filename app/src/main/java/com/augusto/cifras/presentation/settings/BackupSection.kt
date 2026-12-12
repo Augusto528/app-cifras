@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.settings
 
+import androidx.compose.runtime.LaunchedEffect
 import com.augusto.cifras.data.backup.AutoBackup
 import com.augusto.cifras.settings.AutoBackupInterval
 import com.augusto.cifras.settings.AutoBackupConfig
@@ -60,8 +61,6 @@ fun BackupSection() {
 
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var pendingPlan by remember { mutableStateOf<RestorePlan?>(null) }
-    var result by remember { mutableStateOf<RestoreResult?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -76,6 +75,52 @@ fun BackupSection() {
             busy = false
         }
     }
+
+    val restore = rememberRestorePicker(onBusy = { busy = it }, onMessage = { message = it }, resultTitle = "Backup restaurado")
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Salve todas as músicas, partituras, repertórios e ajustes de cada cifra num arquivo .zip. Guarde-o onde quiser " +
+                "(pasta do tablet, Google Drive, pen drive) e use-o para restaurar ou passar para outro aparelho.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { exportLauncher.launch("cifras-backup-${LocalDate.now()}.zip") }, enabled = !busy) {
+                Icon(Icons.Filled.Save, contentDescription = null)
+                Text("Fazer backup", modifier = Modifier.padding(start = 6.dp))
+            }
+            OutlinedButton(onClick = restore, enabled = !busy) {
+                Icon(Icons.Filled.Restore, contentDescription = null)
+                Text("Restaurar backup", modifier = Modifier.padding(start = 6.dp))
+            }
+            if (busy) CircularProgressIndicator(Modifier.padding(start = 8.dp))
+        }
+        message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        AutoBackupCard()
+    }
+
+}
+
+/**
+ * Abre um arquivo do app (backup ou repertório compartilhado), mostra o que vai entrar e importa.
+ * Devolve a ação que abre o seletor de arquivos.
+ */
+@Composable
+fun rememberRestorePicker(
+    onBusy: (Boolean) -> Unit,
+    onMessage: (String?) -> Unit,
+    resultTitle: String = "Arquivo importado",
+): () -> Unit {
+    val context = LocalContext.current
+    val backup = context.appContainer.backupRepository
+    val scope = rememberCoroutineScope()
+    var pendingPlan by remember { mutableStateOf<RestorePlan?>(null) }
+    var result by remember { mutableStateOf<RestoreResult?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(busy) { onBusy(busy) }
+    LaunchedEffect(message) { onMessage(message) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -94,28 +139,6 @@ fun BackupSection() {
             }
             busy = false
         }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            "Salve todas as músicas, partituras, repertórios e ajustes de cada cifra num arquivo .zip. Guarde-o onde quiser " +
-                "(pasta do tablet, Google Drive, pen drive) e use-o para restaurar ou passar para outro aparelho.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { exportLauncher.launch("cifras-backup-${LocalDate.now()}.zip") }, enabled = !busy) {
-                Icon(Icons.Filled.Save, contentDescription = null)
-                Text("Fazer backup", modifier = Modifier.padding(start = 6.dp))
-            }
-            OutlinedButton(onClick = { importLauncher.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) }, enabled = !busy) {
-                Icon(Icons.Filled.Restore, contentDescription = null)
-                Text("Restaurar backup", modifier = Modifier.padding(start = 6.dp))
-            }
-            if (busy) CircularProgressIndicator(Modifier.padding(start = 8.dp))
-        }
-        message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        AutoBackupCard()
     }
 
     pendingPlan?.let { plan ->
@@ -138,7 +161,7 @@ fun BackupSection() {
     result?.let { r ->
         AlertDialog(
             onDismissRequest = { result = null },
-            title = { Text("Backup restaurado") },
+            title = { Text(resultTitle) },
             text = {
                 Text(
                     listOf(
@@ -152,6 +175,7 @@ fun BackupSection() {
             confirmButton = { TextButton(onClick = { result = null }) { Text("OK") } },
         )
     }
+    return { importLauncher.launch(arrayOf("application/zip", "application/json", "text/plain", "application/octet-stream")) }
 }
 
 @Composable

@@ -63,9 +63,10 @@ class BackupRepository(
      * Grava o backup como .zip: backup.json com músicas, repertórios e partituras, e os PDFs
      * das partituras em scores/.
      */
-    suspend fun exportTo(out: OutputStream) {
-        val text = export()
-        val all = scores.getAll()
+    suspend fun exportTo(out: OutputStream, onlySetlist: String? = null) {
+        val text = export(onlySetlist)
+        val wanted = onlySetlist?.let { id -> db.setlistDao().getEntriesOf(id).mapNotNull { it.scoreId }.toSet() }
+        val all = scores.getAll().filter { wanted == null || it.id in wanted }
         withContext(Dispatchers.IO) {
             ZipOutputStream(out.buffered()).use { zip ->
                 zip.putNextEntry(ZipEntry("backup.json"))
@@ -120,16 +121,26 @@ class BackupRepository(
         encodeDefaults = true
     }
 
-    suspend fun export(): String {
-        val songs = db.songDao().getAll()
-        val setlists = db.setlistDao().getAll()
+    /**
+     * Backup em texto. Com [onlySetlist], só aquele repertório e o que ele usa, para mandar a
+     * outra pessoa: sem pastas e com cada música como principal (as outras versões não vão).
+     */
+    suspend fun export(onlySetlist: String? = null): String {
+        val sharedEntries = onlySetlist?.let { db.setlistDao().getEntriesOf(it) }
+        val songIds = sharedEntries?.mapNotNull { it.songId }?.toSet()
+        val scoreIds = sharedEntries?.mapNotNull { it.scoreId }?.toSet()
+        val songs = db.songDao().getAll().filter { songIds == null || it.id in songIds }
+        val setlists = db.setlistDao().getAll().filter { onlySetlist == null || it.id == onlySetlist }
         val entries = db.setlistDao().getAllEntries().groupBy { it.setlistId }
-        val songFolders = db.folderDao().getSongLinks().groupBy({ it.songId }, { it.folderId })
-        val scoreFolders = db.folderDao().getScoreLinks().groupBy({ it.scoreId }, { it.folderId })
+        val songFolders = if (onlySetlist == null) db.folderDao().getSongLinks().groupBy({ it.songId }, { it.folderId }) else emptyMap()
+        val scoreFolders = if (onlySetlist == null) db.folderDao().getScoreLinks().groupBy({ it.scoreId }, { it.folderId }) else emptyMap()
         val file = BackupFile(
             exportedAt = clock(),
             appVersion = appVersion,
-            songs = songs.map { it.toDomain().toBackup(songFolders[it.id].orEmpty()) },
+            songs = songs.map { e ->
+                val b = e.toDomain().toBackup(songFolders[e.id].orEmpty())
+                if (onlySetlist == null) b else b.copy(versionGroup = null, versionName = null)
+            },
             setlists = setlists.map { s ->
                 BackupSetlist(
                     id = s.id,
@@ -144,9 +155,10 @@ class BackupRepository(
                             if (e.transposeSteps == null && e.playCapo == null && e.note == null && e.color == null && e.collapsed.isNullOrBlank()) null
                             else BackupItemKey(e.transposeSteps, e.playCapo, e.note, e.color, com.augusto.cifras.domain.model.SectionFolding.decode(e.collapsed).sorted())
                         },
+                    eventDate = s.eventDate,
                 )
             },
-            scores = scores.getAll().map {
+            scores = scores.getAll().filter { scoreIds == null || it.id in scoreIds }.map {
                 BackupScore(
                     it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink,
                     folderIds = scoreFolders[it.id].orEmpty(),
@@ -156,7 +168,7 @@ class BackupRepository(
                     lastPlayedAt = it.lastPlayedAt,
                 )
             },
-            folders = folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color, it.position) },
+            folders = if (onlySetlist != null) emptyList() else folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color, it.position) },
         )
         return json.encodeToString(BackupFile.serializer(), file)
     }
@@ -251,7 +263,7 @@ class BackupRepository(
                     else -> null // SKIP: mantém o repertório da biblioteca.
                 } ?: continue
                 val name = if (current != null && strategy == ConflictStrategy.KEEP_BOTH) "${s.name} (backup)" else s.name
-                setlistDao.upsertSetlist(SetlistEntity(targetId, name, s.createdAt.takeIf { it > 0 } ?: clock(), clock()))
+                setlistDao.upsertSetlist(SetlistEntity(targetId, name, s.createdAt.takeIf { it > 0 } ?: clock(), clock(), s.eventDate))
                 setlistDao.deleteEntriesOf(targetId)
                 setlistDao.insertEntries(items.mapIndexed { i, e -> e.copy(setlistId = targetId, position = i) })
                 setlistCount++

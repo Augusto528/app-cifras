@@ -1,5 +1,13 @@
 package com.augusto.cifras.presentation.setlists
 
+import androidx.compose.material3.Surface
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.filled.Share
 import com.augusto.cifras.presentation.components.ColorOption
 import com.augusto.cifras.presentation.components.ColorChooser
 import androidx.compose.material3.OutlinedTextField
@@ -96,6 +104,9 @@ fun SetlistDetailScreen(
     var editingNote by remember { mutableStateOf<SetlistEntry?>(null) }
     var choosingVersion by remember { mutableStateOf<Pair<SetlistEntry, List<com.augusto.cifras.domain.model.SongSummary>>?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    var dating by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(state.notFound) { if (state.notFound) onBack() }
 
@@ -107,6 +118,9 @@ fun SetlistDetailScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
                 actions = {
+                    IconButton(onClick = { scope.launch { shareSetlist(context, container.backupRepository, setlistId, state.name) } }, enabled = state.entries.any { !it.isSeparator }) {
+                        Icon(Icons.Filled.Share, contentDescription = "Compartilhar repertório")
+                    }
                     IconButton(onClick = { exporting = true }, enabled = state.entries.any { !it.isSeparator }) {
                         Icon(Icons.Filled.PictureAsPdf, contentDescription = "Exportar PDF")
                     }
@@ -143,6 +157,7 @@ fun SetlistDetailScreen(
                         Text("Separador", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
+                SetlistOverview(state, onDate = { dating = true })
                 if (state.entries.isEmpty()) {
                     Text(
                         "Este repertório está vazio. Toque em \"Adicionar\" para escolher cifras e partituras da biblioteca.",
@@ -199,10 +214,8 @@ fun SetlistDetailScreen(
                                     entry.artist.takeIf { it.isNotBlank() },
                                     version?.let { "versão: $it" },
                                     entry.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
-                                        val shown = entry.transposeSteps?.let {
-                                            com.augusto.cifras.domain.music.Transposer.transposeKey(key, it, com.augusto.cifras.domain.music.AccidentalPreference.AUTO)
-                                        }
-                                        if (shown != null) "Tom $shown (neste repertório)" else "Tom $key"
+                                        val shown = com.augusto.cifras.domain.music.Transposer.transposeKey(key, entry.playedSteps, com.augusto.cifras.domain.music.AccidentalPreference.AUTO) ?: key
+                                        if (entry.transposeSteps != null) "Tom $shown (neste repertório)" else "Tom $shown"
                                     },
                                     entry.playCapo?.takeIf { it > 0 }?.let { "capo ${it}ª" },
                                 ).joinToString(" · ")
@@ -307,6 +320,14 @@ fun SetlistDetailScreen(
             onDismiss = { exporting = false },
             build = { mode -> viewModel.exportJob(mode) },
             hasScores = state.entries.any { it.isScore },
+        )
+    }
+
+    if (dating) {
+        EventDateDialog(
+            initial = state.eventDate,
+            onDismiss = { dating = false },
+            onPick = { day -> viewModel.setEventDate(day); dating = false },
         )
     }
 
@@ -417,4 +438,56 @@ private fun SeparatorDialog(
         confirmButton = { TextButton(enabled = label.isNotBlank(), onClick = { onSave(label.trim(), color) }) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/**
+ * Resumo no topo do repertório: data do evento, quantidade e duração, e a linha com o tom de cada
+ * música na ordem (para o tecladista ou a banda conferirem de uma vez).
+ */
+@Composable
+private fun SetlistOverview(state: SetlistDetailUiState, onDate: () -> Unit) {
+    val items = state.entries.filter { !it.isSeparator }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            AssistChip(
+                onClick = onDate,
+                label = { Text(state.eventDate?.let { eventDateText(it) } ?: "Definir data") },
+                leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
+            if (items.isNotEmpty()) {
+                Text(
+                    if (items.size == 1) "1 música" else "${items.size} músicas",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        val keys = items.mapIndexedNotNull { i, e ->
+            val key = e.originalKey?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+            val shown = com.augusto.cifras.domain.music.Transposer.transposeKey(key, e.playedSteps, com.augusto.cifras.domain.music.AccidentalPreference.AUTO) ?: key
+            Triple(i + 1, shown, e.playCapo?.takeIf { it > 0 })
+        }
+        if (keys.isNotEmpty()) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Tons", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                keys.forEach { (n, key, capo) ->
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(
+                            buildString {
+                                append("$n · $key")
+                                if (capo != null) append(" (capo $capo)")
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
 }

@@ -46,6 +46,17 @@ class FolderTree(val folders: List<Folder>) {
         return out
     }
 
+    /** Todas as pastas em ordem de leitura: cada pasta seguida das suas subpastas. */
+    fun flattened(): List<Folder> {
+        val out = ArrayList<Folder>()
+        val seen = HashSet<String>()
+        fun visit(parentId: String?) {
+            for (f in children(parentId)) if (seen.add(f.id)) { out += f; visit(f.id) }
+        }
+        visit(null)
+        return out
+    }
+
     /** Uma pasta não pode ir para dentro dela mesma nem de uma subpasta sua. */
     fun canMove(folderId: String, targetParentId: String?): Boolean =
         targetParentId == null || targetParentId !in descendants(folderId)
@@ -63,6 +74,14 @@ data class FolderLinks(
     fun scoresIn(folderId: String): Set<String> = scores[folderId].orEmpty()
 
     /** Pastas onde a cifra está. */
+    /** Cifras da pasta e das subpastas dela. */
+    fun songsUnder(tree: FolderTree, folderId: String): Set<String> =
+        tree.descendants(folderId).flatMapTo(LinkedHashSet()) { songsIn(it) }
+
+    /** Partituras da pasta e das subpastas dela. */
+    fun scoresUnder(tree: FolderTree, folderId: String): Set<String> =
+        tree.descendants(folderId).flatMapTo(LinkedHashSet()) { scoresIn(it) }
+
     fun foldersOfSong(songId: String): List<String> = songs.filterValues { songId in it }.keys.toList()
     fun foldersOfScore(scoreId: String): List<String> = scores.filterValues { scoreId in it }.keys.toList()
 }

@@ -16,7 +16,7 @@ class RoomSetlistRepository(
 ) : SetlistRepository {
 
     override fun observeSetlists(): Flow<List<Setlist>> = dao.observeSummaries().map { rows ->
-        rows.map { Setlist(it.id, it.name, it.songCount, it.updatedAt) }
+        rows.map { Setlist(it.id, it.name, it.songCount, it.updatedAt, it.eventDate, it.totalSeconds, it.untimed) }
     }
 
     override fun observeName(id: String): Flow<String?> = dao.observeById(id).map { it?.name }
@@ -30,6 +30,7 @@ class RoomSetlistRepository(
                     note = it.note?.takeIf { n -> n.isNotBlank() },
                     color = it.color,
                     collapsed = com.augusto.cifras.domain.model.SectionFolding.decode(it.collapsed),
+                    songTransposeSteps = it.songTranspose ?: 0,
                 ) }
         }
 
@@ -41,6 +42,19 @@ class RoomSetlistRepository(
     }
 
     override suspend fun rename(id: String, name: String) = dao.rename(id, name.trim(), clock())
+
+    override fun observeEventDate(id: String): Flow<Long?> = dao.observeById(id).map { it?.eventDate }
+
+    override suspend fun setEventDate(id: String, day: Long?) = dao.setEventDate(id, day)
+
+    override suspend fun duplicate(id: String, name: String): String? {
+        val original = dao.getSetlist(id) ?: return null
+        val now = clock()
+        val copyId = UUID.randomUUID().toString()
+        dao.insertSetlist(original.copy(id = copyId, name = name.trim().ifEmpty { original.name }, createdAt = now, updatedAt = now))
+        dao.insertEntries(dao.getEntriesOf(id).sortedBy { it.position }.map { it.copy(entryId = 0, setlistId = copyId) })
+        return copyId
+    }
 
     override suspend fun delete(id: String) = dao.deleteSetlist(id)
 

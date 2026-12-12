@@ -5,6 +5,12 @@ data class Setlist(
     val name: String,
     val songCount: Int,
     val updatedAt: Long,
+    /** Dia do evento (dias desde 1970-01-01); nulo = sem data. */
+    val eventDate: Long? = null,
+    /** Soma das durações salvas nas músicas, em segundos. */
+    val totalSeconds: Int = 0,
+    /** Itens sem duração salva (partituras e músicas sem duração). */
+    val untimed: Int = 0,
 )
 
 data class SetlistEntry(
@@ -29,7 +35,11 @@ data class SetlistEntry(
     val color: Long? = null,
     /** Partes da música recolhidas neste repertório (número da seção). */
     val collapsed: Set<Int> = emptySet(),
+    /** Tom salvo na própria música (semitons), usado quando o repertório não muda o tom. */
+    val songTransposeSteps: Int = 0,
 ) {
+    /** Semitons com que a música toca neste repertório. */
+    val playedSteps: Int get() = transposeSteps ?: songTransposeSteps
     val isSeparator: Boolean get() = songId == null && scoreId == null && separator != null
     val hasOverride: Boolean get() = transposeSteps != null || playCapo != null
     val isScore: Boolean get() = scoreId != null

@@ -75,6 +75,8 @@ data class BackupSetlist(
     val items: List<String> = emptyList(),
     /** Tom e capo próprios de cada item, na mesma ordem de [items] (nulo = o da música). */
     val itemKeys: List<BackupItemKey?> = emptyList(),
+    /** Dia do evento (dias desde 1970-01-01); nulo = sem data. */
+    val eventDate: Long? = null,
 )
 
 @Serializable

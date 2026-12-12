@@ -14,8 +14,13 @@ import kotlinx.coroutines.flow.Flow
 interface SetlistDao {
 
     @Query(
-        "SELECT s.id, s.name, s.updated_at, COUNT(e.entry_id) AS song_count FROM setlists s " +
+        "SELECT s.id, s.name, s.updated_at, s.event_date, " +
+            "COUNT(e.song_id) + COUNT(e.score_id) AS song_count, " +
+            "COALESCE(SUM(so.duration_seconds), 0) AS total_seconds, " +
+            "COALESCE(SUM(CASE WHEN e.score_id IS NOT NULL OR (e.song_id IS NOT NULL AND so.duration_seconds IS NULL) THEN 1 ELSE 0 END), 0) AS untimed " +
+            "FROM setlists s " +
             "LEFT JOIN setlist_songs e ON e.setlist_id = s.id " +
+            "LEFT JOIN songs so ON so.id = e.song_id " +
             "GROUP BY s.id ORDER BY s.name COLLATE NOCASE"
     )
     fun observeSummaries(): Flow<List<SetlistSummaryRow>>
@@ -26,7 +31,7 @@ interface SetlistDao {
     @Query(
         "SELECT e.entry_id, e.position, e.song_id, e.score_id, " +
             "COALESCE(s.title, p.title, e.label) AS title, COALESCE(s.artist, p.artist, '') AS artist, s.original_key, " +
-            "e.transpose_steps, e.play_capo, e.label, e.note, e.color, e.collapsed " +
+            "e.transpose_steps, e.play_capo, e.label, e.note, e.color, e.collapsed, s.transpose_steps AS song_transpose " +
             "FROM setlist_songs e LEFT JOIN songs s ON s.id = e.song_id LEFT JOIN scores p ON p.id = e.score_id " +
             "WHERE e.setlist_id = :setlistId AND (s.id IS NOT NULL OR p.id IS NOT NULL OR (e.song_id IS NULL AND e.score_id IS NULL AND e.label IS NOT NULL)) " +
             "ORDER BY e.position, e.entry_id"
@@ -74,6 +79,9 @@ interface SetlistDao {
 
     @Query("UPDATE setlist_songs SET note = :note WHERE entry_id = :entryId")
     suspend fun setEntryNote(entryId: Long, note: String?)
+
+    @Query("UPDATE setlists SET event_date = :day WHERE id = :id")
+    suspend fun setEventDate(id: String, day: Long?)
 
     @Query("UPDATE setlist_songs SET collapsed = :collapsed WHERE entry_id = :entryId")
     suspend fun setEntryCollapsed(entryId: Long, collapsed: String?)

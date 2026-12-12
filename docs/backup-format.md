@@ -98,6 +98,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `songIds` | lista de texto | Só as músicas, na ordem do repertório (ids de `songs`). Mantido para versões antigas do app. |
 | `items` | lista de texto | Todos os itens na ordem: `song:<id>` (cifra), `score:<id>` (partitura) ou `sep:<título>` (separador, como "Louvor"). Quando vazio, vale `songIds`. |
 | `itemKeys` | lista | Na mesma ordem de `items`: `null` ou `{ "transposeSteps", "playCapo", "note", "color", "collapsed" }` com o tom, o capo e a nota só deste repertório, a cor do separador e as partes da música recolhidas (números das seções, a partir de 0). |
+| `eventDate` | número ou nulo | Dia do evento, em dias desde 1970-01-01 (nulo = sem data). |
 
 ### Partitura (`scores[]`)
 
@@ -148,3 +149,10 @@ título e artista (sem diferenciar acentos e maiúsculas):
 Repertórios do arquivo são recriados apontando para as músicas certas, mesmo quando uma música
 foi mantida, substituída ou duplicada. Tudo é gravado numa única transação: se algo falhar,
 nada é alterado.
+
+## Repertório compartilhado
+
+"Compartilhar" num repertório gera um .zip neste mesmo formato, só com aquele repertório, as cifras
+e as partituras dele (sem pastas; cada cifra vai como versão principal). No outro aparelho, o botão
+de importar da tela de repertórios (ou "Restaurar backup") lê o arquivo e junta à biblioteca, com as
+mesmas opções para músicas que já existem.

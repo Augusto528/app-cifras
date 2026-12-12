@@ -81,6 +81,12 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Versões:** no menu ⋮ da cifra, "Versões" cria uma cópia para um arranjo próprio (letra, acordes,
   tom e notas independentes). Só a principal aparece na biblioteca, com a marca "N versões"; a
   pesquisa mostra todas. No repertório, cada item escolhe a versão que vai tocar.
+- **Lista de repertórios:** cada repertório pode ter a data do evento; os próximos ficam no topo e
+  os que já passaram vão para "Arquivados". O cartão mostra quantas músicas e a duração somada. Dá
+  para pesquisar, duplicar e compartilhar (um .zip que o app importa pelo botão de abrir arquivo).
+  Dentro do repertório, uma linha mostra o tom de cada música na ordem.
+- **Adicionar ao repertório:** a fileira de pastas acima da lista filtra as músicas (junto com a
+  pesquisa), e "Adicionar a pasta inteira" põe tudo de uma pasta de uma vez.
 - **Repertórios:** tom e capo mudados tocando num repertório valem só para ele. Também dá para pôr
   separadores coloridos ("Louvor", "Intervalo") e uma nota em cada item. Ao adicionar uma música que
   já está no repertório, o app avisa e deixa colocar de novo.

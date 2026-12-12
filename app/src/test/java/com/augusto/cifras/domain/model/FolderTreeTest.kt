@@ -60,4 +60,17 @@ class FolderTreeTest {
         assertEquals(setOf("s1", "s2"), links.songsIn("missa"))
         assertTrue(links.scoresIn("missa").isEmpty())
     }
+
+    @Test
+    fun flattenedListsEachFolderBeforeItsSubfolders() {
+        assertEquals(listOf("bossa", "missa", "comunhao", "entrada", "natal"), tree.flattened().map { it.id })
+    }
+
+    @Test
+    fun folderFilterIncludesSubfolders() {
+        val links = FolderLinks(songs = mapOf("entrada" to setOf("s1"), "natal" to setOf("s2"), "bossa" to setOf("s3")), scores = mapOf("natal" to setOf("p1")))
+        assertEquals(setOf("s1", "s2"), links.songsUnder(tree, "entrada"))
+        assertEquals(setOf("p1"), links.scoresUnder(tree, "missa"))
+        assertEquals(setOf("s3"), links.songsUnder(tree, "bossa"))
+    }
 }

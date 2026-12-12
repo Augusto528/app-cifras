@@ -12,6 +12,8 @@ data class SetlistEntity(
     val name: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /** Dia do culto, show ou ensaio (dias desde 1970-01-01); nulo = sem data. */
+    @ColumnInfo(name = "event_date") val eventDate: Long? = null,
 )
 
 /**
@@ -67,6 +69,9 @@ data class SetlistSummaryRow(
     val name: String,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
     @ColumnInfo(name = "song_count") val songCount: Int,
+    @ColumnInfo(name = "event_date") val eventDate: Long? = null,
+    @ColumnInfo(name = "total_seconds") val totalSeconds: Int = 0,
+    @ColumnInfo(name = "untimed") val untimed: Int = 0,
 )
 
 data class SetlistEntryRow(
@@ -83,4 +88,5 @@ data class SetlistEntryRow(
     val note: String? = null,
     val color: Long? = null,
     val collapsed: String? = null,
+    @ColumnInfo(name = "song_transpose") val songTranspose: Int? = null,
 )
