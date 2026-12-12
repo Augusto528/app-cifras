@@ -1,5 +1,11 @@
 package com.augusto.cifras.presentation.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import com.augusto.cifras.domain.model.SectionFolding
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +66,8 @@ fun ChordSheet(
     font: SheetFont = LocalSheetFont.current,
     /** Toque num acorde da cifra; nulo desliga (modo palco e prévias). */
     onChordClick: ((String) -> Unit)? = null,
+    /** Etiquetas que recolhem a parte ao tocar (só na tela da música e no palco). */
+    folding: SheetFolding? = null,
 ) {
     val colors = LocalSheetColors.current
     val family = font.fontFamily()
@@ -89,12 +97,34 @@ fun ChordSheet(
     val sectionGap = with(LocalDensity.current) { (fontSize * 1.1f).sp.toDp() }
 
     Column(modifier) {
-        content.sections.forEachIndexed { index, section ->
-            if (index > 0) Spacer(Modifier.height(sectionGap))
-            SectionBlock(section, styles, colors)
+        // Partes recolhidas seguidas viram uma fileira de etiquetas lado a lado.
+        var i = 0
+        var first = true
+        val sections = content.sections
+        while (i < sections.size) {
+            if (!first) Spacer(Modifier.height(sectionGap))
+            first = false
+            if (isFolded(sections[i], folding)) {
+                var end = i
+                while (end + 1 < sections.size && isFolded(sections[end + 1], folding)) end++
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (k in i..end) SectionChip(sections[k], styles, folding)
+                }
+                i = end + 1
+            } else {
+                SectionBlock(sections[i], styles, colors, folding)
+                i++
+            }
         }
     }
 }
+
+/** Partes recolhidas ([collapsed], pelo número da seção) e o que fazer ao tocar ou segurar a etiqueta. */
+class SheetFolding(
+    val collapsed: Set<Int>,
+    val onToggle: (Int) -> Unit,
+    val onRename: (Int) -> Unit,
+)
 
 private data class SheetStyles(
     val base: TextStyle,
@@ -122,19 +152,48 @@ private fun sectionTint(type: SectionType): Color {
 }
 
 @Composable
-private fun SectionBlock(section: Section, styles: SheetStyles, colors: SheetColors) {
-    section.label?.let {
-        // Etiqueta colorida por tipo de seção: refrão, verso, ponte... saltam aos olhos.
-        val tint = sectionTint(section.type)
-        Text(
-            text = if (section.type == SectionType.CHORUS) it.uppercase() else it,
-            style = styles.label.copy(color = tint),
-            modifier = Modifier
-                .padding(bottom = 4.dp)
-                .background(tint.copy(alpha = 0.14f), RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 1.dp),
-        )
-    }
+private fun isFoldable(section: Section, folding: SheetFolding?) =
+    folding != null && section.key >= 0 && SectionFolding.canFold(section)
+
+private fun isFolded(section: Section, folding: SheetFolding?) =
+    isFoldable(section, folding) && section.key in folding!!.collapsed
+
+/** Etiqueta da parte; com [folding], tocar recolhe ou mostra e segurar renomeia. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SectionChip(section: Section, styles: SheetStyles, folding: SheetFolding?, modifier: Modifier = Modifier) {
+    val label = section.label ?: return
+    val foldable = isFoldable(section, folding)
+    val folded = isFolded(section, folding)
+    // Etiqueta colorida por tipo de seção: refrão, verso, ponte... saltam aos olhos.
+    val tint = sectionTint(section.type)
+    val name = if (section.type == SectionType.CHORUS) label.uppercase() else label
+    Text(
+        text = when {
+            !foldable -> name
+            folded -> "▸ $name"
+            else -> "▾ $name"
+        },
+        style = styles.label.copy(color = tint),
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(tint.copy(alpha = if (folded) 0.28f else 0.14f))
+            .then(
+                if (foldable) Modifier.combinedClickable(
+                    onClickLabel = if (folded) "Mostrar $label" else "Recolher $label",
+                    onLongClickLabel = "Renomear etiqueta",
+                    onClick = { folding!!.onToggle(section.key) },
+                    onLongClick = { folding!!.onRename(section.key) },
+                ) else Modifier
+            )
+            .padding(horizontal = 10.dp, vertical = 1.dp),
+    )
+}
+
+@Composable
+private fun SectionBlock(section: Section, styles: SheetStyles, colors: SheetColors, folding: SheetFolding?) {
+    if (section.label != null) SectionChip(section, styles, folding, Modifier.padding(bottom = 4.dp))
+    if (isFolded(section, folding)) return
     for (line in section.lines) {
         when (line) {
             is TabLine -> Text(line.text, style = styles.tab, softWrap = false)

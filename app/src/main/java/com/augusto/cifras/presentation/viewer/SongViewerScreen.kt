@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.domain.model.SectionFolding
+import com.augusto.cifras.presentation.components.SheetFolding
 import com.augusto.cifras.presentation.theme.AccentTheme
 import com.augusto.cifras.presentation.components.ExportDialog
 import com.augusto.cifras.presentation.components.rememberOnline
@@ -98,6 +100,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -175,6 +179,25 @@ fun SongViewerScreen(
     var exporting by remember { mutableStateOf(false) }
     val online = rememberOnline()
     var openChord by rememberSaveable { mutableStateOf<String?>(null) }
+    val collapsedBySong by viewModel.collapsed.collectAsStateWithLifecycle()
+    var renamingSection by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    val foldingFor: (String) -> SheetFolding = { songId ->
+        SheetFolding(
+            collapsed = collapsedBySong[songId].orEmpty(),
+            onToggle = { key -> viewModel.toggleSection(songId, key) },
+            onRename = { key -> renamingSection = songId to key },
+        )
+    }
+    renamingSection?.let { (songId, key) ->
+        val current = state.song?.takeIf { it.id == songId }?.content?.sections?.getOrNull(key)?.label
+        if (current != null) {
+            SectionLabelDialog(
+                initial = current,
+                onDismiss = { renamingSection = null },
+                onSave = { label -> viewModel.renameSection(key, label); renamingSection = null },
+            )
+        }
+    }
     var pickingKey by rememberSaveable { mutableStateOf(false) }
     val keyPicker: @Composable () -> Unit = {
         if (pickingKey) {
@@ -325,6 +348,7 @@ fun SongViewerScreen(
             beat = beat,
             onToggleMetronome = { metronomeOn = !metronomeOn },
             turnDirection = turnDirection,
+            folding = foldingFor,
         )
         keyPicker()
         dialogs()
@@ -479,6 +503,7 @@ fun SongViewerScreen(
                         verticalScroll,
                         Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                         onChordClick = { openChord = it },
+                        folding = foldingFor,
                         inkTool = inkTool,
                         inkColor = inkColor,
                         onInkChange = { strokes -> viewModel.setInk(song.ink.with(state.settings.sheetColumns, strokes)) },
@@ -545,6 +570,7 @@ private fun SheetArea(
     contentPadding: Modifier,
     showInfo: Boolean = true,
     onChordClick: ((String) -> Unit)? = null,
+    folding: ((String) -> SheetFolding)? = null,
     inkTool: InkTool? = null,
     inkColor: Color = Color.Red,
     onInkChange: (List<InkStroke>) -> Unit = {},
@@ -552,7 +578,13 @@ private fun SheetArea(
     val song = state.song ?: return
     val columns = state.settings.sheetColumns
     val emPx = with(LocalDensity.current) { state.settings.sheetFontSize.sp.toPx() }
-    val ink = Modifier.inkLayer(song.ink.strokes(columns), emPx, inkTool, inkColor, onInkChange)
+    val fold = folding?.invoke(song.id)
+    val collapsed = fold?.collapsed.orEmpty()
+    // Com partes recolhidas o texto muda de lugar; as anotações à mão voltam ao abrir tudo.
+    val ink = if (collapsed.isEmpty()) Modifier.inkLayer(song.ink.strokes(columns), emPx, inkTool, inkColor, onInkChange) else Modifier
+    val sheet = remember(state.content, collapsed) {
+        SectionFolding.fold(SectionFolding.keyed(state.content), collapsed)
+    }
     Column(
         Modifier
             .fillMaxSize()
@@ -571,9 +603,10 @@ private fun SheetArea(
             )
         } else if (columns == 1) {
             ChordSheet(
-                content = state.content,
+                content = sheet,
                 fontSize = state.settings.sheetFontSize,
                 onChordClick = onChordClick,
+                folding = fold,
                 // Espaço no fim para a última linha poder subir até o meio da tela.
                 modifier = Modifier.padding(top = 16.dp, bottom = if (state.nextTitle != null) 48.dp else 320.dp).then(ink),
             )
@@ -581,8 +614,8 @@ private fun SheetArea(
         } else {
             // Colunas de altura parecida, lidas da esquerda para a direita.
             // Sem tablaturas: elas ocupam mais da metade da largura e só aparecem em uma coluna.
-            val parts = remember(state.content, columns) {
-                SheetColumns.split(SheetColumns.withoutTabs(state.content), columns)
+            val parts = remember(sheet, columns) {
+                SheetColumns.split(SheetColumns.withoutTabs(sheet), columns)
             }
             Row(
                 Modifier.fillMaxWidth().padding(top = 16.dp, bottom = if (state.nextTitle != null) 48.dp else 120.dp).then(ink),
@@ -591,7 +624,7 @@ private fun SheetArea(
                 repeat(columns) { i ->
                     Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                         parts.getOrNull(i)?.let { part ->
-                            ChordSheet(content = part, fontSize = state.settings.sheetFontSize, onChordClick = onChordClick)
+                            ChordSheet(content = part, fontSize = state.settings.sheetFontSize, onChordClick = onChordClick, folding = fold)
                         }
                     }
                 }
@@ -627,6 +660,7 @@ private fun StageMode(
     beat: Int,
     onToggleMetronome: () -> Unit,
     turnDirection: Int,
+    folding: (String) -> SheetFolding,
 ) {
     val song = state.song ?: return
     val stageStartedAt = remember { System.currentTimeMillis() }
@@ -765,7 +799,7 @@ private fun StageMode(
                 showToggle = false,
             )
             SongTurnAnimation(state, turnDirection) { s ->
-                SheetArea(s, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false)
+                SheetArea(s, scrollState, Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false, folding = folding)
             }
         }
 
@@ -1128,4 +1162,24 @@ private var lastToast: android.widget.Toast? = null
 internal fun pageToast(context: android.content.Context, text: String) {
     lastToast?.cancel()
     lastToast = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+}
+
+/** Renomear a etiqueta de uma parte (Refrão, Parte 1...). */
+@Composable
+private fun SectionLabelDialog(initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nome da parte") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.take(40) },
+                singleLine = true,
+                supportingText = { Text("Aparece na etiqueta. Toque nela para recolher a parte.") },
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text("Salvar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
 }

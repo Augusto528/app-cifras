@@ -1,5 +1,6 @@
 package com.augusto.cifras.domain.model
 
+import kotlinx.serialization.Transient
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -29,6 +30,8 @@ data class Section(
     /** Rótulo como aparece na cifra, por exemplo "Refrão" ou "Primeira parte". */
     val label: String? = null,
     val lines: List<Line> = emptyList(),
+    /** Número da seção na cifra, só para a tela (recolher partes); não é salvo. */
+    @Transient val key: Int = -1,
 )
 
 @Serializable

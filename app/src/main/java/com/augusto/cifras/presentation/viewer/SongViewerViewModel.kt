@@ -416,6 +416,27 @@ class SongViewerViewModel(
         return com.augusto.cifras.data.export.ExportJob(song.title, null, listOf(com.augusto.cifras.data.export.PdfItem.SongItem(item)))
     }
 
+    private val _collapsed = MutableStateFlow<Map<String, Set<Int>>>(emptyMap())
+
+    /** Partes recolhidas de cada música aberta nesta tela (valem até sair dela). */
+    val collapsed: StateFlow<Map<String, Set<Int>>> = _collapsed
+
+    fun toggleSection(songId: String, key: Int) {
+        val now = _collapsed.value[songId].orEmpty()
+        _collapsed.value = _collapsed.value + (songId to (if (key in now) now - key else now + key))
+    }
+
+    /** Dá outro nome à etiqueta de uma parte (fica salvo na música). */
+    fun renameSection(index: Int, label: String) {
+        val song = uiState.value.song ?: return
+        val renamed = com.augusto.cifras.domain.model.SectionFolding.rename(song.content, index, label)
+        if (renamed == song.content) return
+        viewModelScope.launch {
+            val fresh = songs.getSong(song.id) ?: return@launch
+            songs.save(fresh.copy(content = com.augusto.cifras.domain.model.SectionFolding.rename(fresh.content, index, label), updatedAt = System.currentTimeMillis()))
+        }
+    }
+
     fun toggleFavorite() {
         val song = uiState.value.song ?: return
         viewModelScope.launch { songs.setFavorite(song.id, !song.isFavorite) }

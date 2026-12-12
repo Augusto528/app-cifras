@@ -55,6 +55,9 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
   A internet é usada só nesse navegador; o resto do app funciona offline.
 - **Tocar:** na cifra, ajuste tom, fonte e rolagem na barra de baixo; "Modo palco" deixa só a cifra
   em tela cheia, com a tela sempre ligada.
+- **Recolher partes:** na tela da música e no palco, tocar numa etiqueta (Refrão, Parte 1...) recolhe
+  aquela parte e as de baixo sobem; partes recolhidas seguidas ficam com as etiquetas lado a lado.
+  Segurar a etiqueta muda o nome dela (fica salvo na música).
 - **Repertórios:** no topo da biblioteca; "Tocar em sequência" passa de uma música para a outra.
 - **Acordes:** a faixa no topo da cifra mostra os acordes no tom atual; toque num deles para ver o
   diagrama. O instrumento (violão ou teclado) é escolhido em Configurações, na janela do acorde ou no
