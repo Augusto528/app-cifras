@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.components.ColorOption
+import com.augusto.cifras.presentation.components.ColorChooser
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.DragHandle
@@ -489,25 +491,12 @@ fun FolderColorDialog(folder: Folder, onDismiss: () -> Unit, onPick: (Long?) -> 
         onDismissRequest = onDismiss,
         title = { Text("Cor da pasta") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                FOLDER_COLORS.chunked(5).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { c ->
-                            val selected = folder.color == c
-                            Box(
-                                Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(c))
-                                    .border(if (selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    .clickable { onPick(c) }
-                            ) {
-                                if (selected) Icon(Icons.Filled.Check, contentDescription = "Cor atual", tint = Color.White, modifier = Modifier.align(Alignment.Center))
-                            }
-                        }
-                    }
-                }
-            }
+            ColorChooser(
+                selected = folder.color,
+                presets = FOLDER_COLORS.map { ColorOption(it) },
+                onSelect = { onPick(it) },
+                swatchSize = 44,
+            )
         },
         confirmButton = { TextButton(onClick = { onPick(null) }) { Text("Cor padrão") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },

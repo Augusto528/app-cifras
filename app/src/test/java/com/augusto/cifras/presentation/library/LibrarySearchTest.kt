@@ -46,4 +46,21 @@ class LibrarySearchTest {
         // A pesquisa procura em tudo.
         assertEquals(2, LibrarySearch.inFolder(all, setOf("2"), LibraryFilters(query = "a")).size)
     }
+
+    private fun score(id: String, title: String, artist: String, fav: Boolean = false, plays: Int = 0, updated: Long = 0) =
+        com.augusto.cifras.domain.model.Score(id, title, artist, "$id.pdf", 1, 0, updated, isFavorite = fav, playCount = plays)
+
+    @Test
+    fun scoresUseTheSameFilters() {
+        val scores = listOf(
+            score("a", "Ave Maria", "Schubert", fav = true, plays = 1, updated = 5),
+            score("b", "Bolero", "Ravel", plays = 7, updated = 1),
+            score("c", "Canon", "Pachelbel", fav = true, plays = 3, updated = 9),
+        )
+        assertEquals(listOf("a", "c"), LibrarySearch.filterScores(scores, LibraryFilters(favoritesOnly = true)).map { it.id })
+        assertEquals(listOf("b"), LibrarySearch.filterScores(scores, LibraryFilters(artist = "ravel")).map { it.id })
+        assertEquals(listOf("b", "c", "a"), LibrarySearch.filterScores(scores, LibraryFilters(sort = LibrarySort.MOST_PLAYED)).map { it.id })
+        assertEquals(listOf("c", "a", "b"), LibrarySearch.filterScores(scores, LibraryFilters(sort = LibrarySort.RECENT)).map { it.id })
+        assertEquals(listOf("Pachelbel", "Ravel", "Schubert"), LibrarySearch.artistsOf(scores.map { it.artist } + " ravel "))
+    }
 }

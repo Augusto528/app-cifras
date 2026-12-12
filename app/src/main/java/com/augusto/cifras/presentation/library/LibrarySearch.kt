@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.domain.model.Score
 import com.augusto.cifras.domain.model.SongSummary
 import com.augusto.cifras.domain.music.TextNormalizer
 
@@ -41,6 +42,31 @@ object LibrarySearch {
         mainVersions(songs).filter { it.playCount > 0 }
             .sortedWith(compareByDescending<SongSummary> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0 })
             .take(limit)
+
+    /** Filtros das partituras, iguais aos das cifras: favoritas, artista e ordem. */
+    fun filterScores(scores: List<Score>, f: LibraryFilters): List<Score> {
+        val artistKey = f.artist?.let(TextNormalizer::normalize)
+        val filtered = scores.filter { s ->
+            (!f.favoritesOnly || s.isFavorite) &&
+                (artistKey == null || TextNormalizer.normalize(s.artist) == artistKey)
+        }
+        return when (f.sort) {
+            LibrarySort.TITLE -> filtered.sortedBy { TextNormalizer.normalize(it.title) }
+            LibrarySort.ARTIST -> filtered.sortedWith(
+                compareBy({ TextNormalizer.normalize(it.artist).ifEmpty { "\uFFFF" } }, { TextNormalizer.normalize(it.title) })
+            )
+            LibrarySort.RECENT -> filtered.sortedByDescending { it.updatedAt }
+            LibrarySort.MOST_PLAYED -> filtered.sortedWith(
+                compareByDescending<Score> { it.playCount }.thenBy { TextNormalizer.normalize(it.title) }
+            )
+        }
+    }
+
+    /** Artistas distintos, em ordem alfabética, para o filtro. */
+    fun artistsOf(names: List<String>): List<String> =
+        names.map { it.trim() }.filter { it.isNotEmpty() }
+            .distinctBy { TextNormalizer.normalize(it) }
+            .sortedBy { TextNormalizer.normalize(it) }
 
     /** Últimas músicas abertas, da mais recente para a mais antiga. */
     fun recent(songs: List<SongSummary>, limit: Int = 10): List<SongSummary> =

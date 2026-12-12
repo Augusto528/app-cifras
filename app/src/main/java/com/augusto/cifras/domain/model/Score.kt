@@ -23,4 +23,5 @@ data class Score(
     /** Quantas vezes foi aberta para tocar, e quando foi a última. */
     val playCount: Int = 0,
     val lastPlayedAt: Long? = null,
+    val isFavorite: Boolean = false,
 )

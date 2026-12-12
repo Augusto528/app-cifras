@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.presentation.theme.AccentTheme
 import com.augusto.cifras.presentation.components.ExportDialog
 import com.augusto.cifras.presentation.components.rememberOnline
 import androidx.compose.material3.DropdownMenuItem
@@ -283,7 +284,7 @@ fun SongViewerScreen(
 
     // Partitura em PDF (aberta sozinha ou como item do repertório).
     state.score?.let { score ->
-        ScoreViewer(
+        AccentTheme(state.settings.scoreAccentColor) { ScoreViewer(
             score = score,
             file = container.scoreRepository.fileOf(score),
             setlist = state.setlist,
@@ -298,7 +299,7 @@ fun SongViewerScreen(
             onCropChange = viewModel::setScoreCrop,
             night = state.settings.pdfNight,
             onNightChange = viewModel::setPdfNight,
-        )
+        ) }
         return
     }
 

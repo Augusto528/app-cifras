@@ -83,9 +83,14 @@ data class AppSettings(
     val sheetFontSize: Float = DEFAULT_FONT_SIZE,
     val accidentalPreference: AccidentalPreference = AccidentalPreference.AUTO,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val accentColor: PaletteColor = PaletteColor.ORANGE,
+    /** Cor de destaque das cifras (ARGB). */
+    val accentColor: Long = PaletteColor.ORANGE.argb,
+    /** Cor de destaque das partituras (ARGB); escolhida à parte da das cifras. */
+    val scoreAccentColor: Long = PaletteColor.ORANGE.argb,
+    /** Últimas cores escolhidas em qualquer lugar do app, a mais recente primeiro. */
+    val recentColors: List<Long> = emptyList(),
     /** Nulo: acordes usam a cor de destaque do app. */
-    val chordColor: PaletteColor? = null,
+    val chordColor: Long? = null,
     val chordStyle: ChordStyle = ChordStyle.COLOR,
     /** Velocidade padrão da rolagem automática, de 1 (lenta) a 20 (rápida). */
     val defaultScrollSpeed: Float = DEFAULT_SCROLL_SPEED,
@@ -105,7 +110,7 @@ data class AppSettings(
     /** Biblioteca com lista e prévia lado a lado na tela deitada. */
     val librarySplit: Boolean = true,
 ) {
-    val effectiveChordColor: PaletteColor get() = chordColor ?: accentColor
+    val effectiveChordColor: Long get() = chordColor ?: accentColor
 
     companion object {
         const val MAX_COLUMNS = 3
@@ -128,6 +133,10 @@ class SettingsRepository(private val context: Context) {
         val THEME = stringPreferencesKey("theme_mode")
         val ACCENT = stringPreferencesKey("accent_color")
         val CHORD_COLOR = stringPreferencesKey("chord_color")
+        val ACCENT_ARGB = longPreferencesKey("accent_argb")
+        val SCORE_ACCENT_ARGB = longPreferencesKey("score_accent_argb")
+        val CHORD_ARGB = longPreferencesKey("chord_argb")
+        val RECENT_COLORS = stringPreferencesKey("recent_colors")
         val CHORD_STYLE = stringPreferencesKey("chord_style")
         val SCROLL_SPEED = floatPreferencesKey("default_scroll_speed")
         val SHEET_FONT = stringPreferencesKey("sheet_font")
@@ -180,8 +189,12 @@ class SettingsRepository(private val context: Context) {
             sheetFontSize = prefs[Keys.FONT_SIZE] ?: AppSettings.DEFAULT_FONT_SIZE,
             accidentalPreference = enumOrNull<AccidentalPreference>(prefs[Keys.ACCIDENTALS]) ?: AccidentalPreference.AUTO,
             themeMode = enumOrNull<ThemeMode>(prefs[Keys.THEME]) ?: ThemeMode.SYSTEM,
-            accentColor = enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE,
-            chordColor = enumOrNull<PaletteColor>(prefs[Keys.CHORD_COLOR]),
+            // Versões antigas guardavam o nome da cor da paleta; as novas, a cor em si.
+            accentColor = prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
+            scoreAccentColor = prefs[Keys.SCORE_ACCENT_ARGB]
+                ?: prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
+            chordColor = prefs[Keys.CHORD_ARGB] ?: enumOrNull<PaletteColor>(prefs[Keys.CHORD_COLOR])?.argb,
+            recentColors = decodeColors(prefs[Keys.RECENT_COLORS]),
             chordStyle = enumOrNull<ChordStyle>(prefs[Keys.CHORD_STYLE]) ?: ChordStyle.COLOR,
             defaultScrollSpeed = prefs[Keys.SCROLL_SPEED] ?: AppSettings.DEFAULT_SCROLL_SPEED,
             sheetFont = enumOrNull<SheetFont>(prefs[Keys.SHEET_FONT]) ?: SheetFont.ROBOTO_MONO,
@@ -261,11 +274,29 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.SHOW_CHORD_STRIP] = value }
     }
     suspend fun setThemeMode(value: ThemeMode) = put(Keys.THEME, value.name)
-    suspend fun setAccentColor(value: PaletteColor) = put(Keys.ACCENT, value.name)
+    suspend fun setAccentColor(value: Long) {
+        context.dataStore.edit { it[Keys.ACCENT_ARGB] = value; pushRecent(it, value) }
+    }
+
+    suspend fun setScoreAccentColor(value: Long) {
+        context.dataStore.edit { it[Keys.SCORE_ACCENT_ARGB] = value; pushRecent(it, value) }
+    }
+
+    /** Guarda uma cor escolhida fora das configurações (pasta, separador) entre as recentes. */
+    suspend fun rememberColor(value: Long) {
+        context.dataStore.edit { pushRecent(it, value) }
+    }
+
+    private fun pushRecent(prefs: androidx.datastore.preferences.core.MutablePreferences, value: Long) {
+        prefs[Keys.RECENT_COLORS] = encodeColors(recentWith(decodeColors(prefs[Keys.RECENT_COLORS]), value))
+    }
     suspend fun setChordStyle(value: ChordStyle) = put(Keys.CHORD_STYLE, value.name)
 
-    suspend fun setChordColor(value: PaletteColor?) {
-        context.dataStore.edit { if (value == null) it.remove(Keys.CHORD_COLOR) else it[Keys.CHORD_COLOR] = value.name }
+    suspend fun setChordColor(value: Long?) {
+        context.dataStore.edit {
+            it.remove(Keys.CHORD_COLOR)
+            if (value == null) it.remove(Keys.CHORD_ARGB) else { it[Keys.CHORD_ARGB] = value; pushRecent(it, value) }
+        }
     }
 
     private suspend fun put(key: Preferences.Key<String>, value: String) {
@@ -275,3 +306,15 @@ class SettingsRepository(private val context: Context) {
     private inline fun <reified T : Enum<T>> enumOrNull(name: String?): T? =
         name?.let { n -> enumValues<T>().firstOrNull { it.name == n } }
 }
+
+/** Quantas cores recentes aparecem antes das cores padrão. */
+const val RECENT_COLOR_COUNT = 3
+
+/** Põe [value] na frente das recentes, sem repetir, guardando no máximo [RECENT_COLOR_COUNT]. */
+fun recentWith(recent: List<Long>, value: Long): List<Long> =
+    (listOf(value) + recent.filter { it != value }).take(RECENT_COLOR_COUNT)
+
+fun encodeColors(colors: List<Long>): String = colors.joinToString(",") { java.lang.Long.toHexString(it) }
+
+fun decodeColors(text: String?): List<Long> =
+    text.orEmpty().split(',').mapNotNull { it.trim().takeIf(String::isNotEmpty)?.toLongOrNull(16) }.take(RECENT_COLOR_COUNT)

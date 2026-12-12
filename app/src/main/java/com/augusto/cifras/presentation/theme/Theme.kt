@@ -30,9 +30,27 @@ val LocalSheetColors = staticCompositionLocalOf {
     SheetColors(Color(0xFFE8590C), Color(0x33E8590C), ChordStyle.COLOR, Color.Gray, Color.DarkGray)
 }
 
-fun PaletteColor.color(dark: Boolean): Color {
+fun PaletteColor.color(dark: Boolean): Color = accentShade(argb, dark)
+
+/** A cor escolhida, um pouco mais clara no tema escuro para continuar legível. */
+fun accentShade(argb: Long, dark: Boolean): Color {
     val base = Color(argb)
     return if (dark) lerp(base, Color.White, 0.35f) else base
+}
+
+/** Se o app está no tema escuro (para quem precisa refazer as cores, como a seção de partituras). */
+val LocalDarkTheme = staticCompositionLocalOf { false }
+
+/**
+ * Troca a cor de destaque só de um pedaço da tela, como a aba e o leitor de partituras, que
+ * têm cor própria. Nulo ou igual à atual mantém o tema como está.
+ */
+@Composable
+fun AccentTheme(accent: Long?, content: @Composable () -> Unit) {
+    val dark = LocalDarkTheme.current
+    val current = MaterialTheme.colorScheme
+    val scheme = if (accent == null) current else remember(dark, accent) { buildScheme(accent, dark) }
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
 }
 
 @Composable
@@ -47,7 +65,7 @@ fun CifrasTheme(
     }
     val colorScheme = remember(dark, settings.accentColor) { buildScheme(settings.accentColor, dark) }
     val sheetColors = remember(dark, settings.effectiveChordColor, settings.chordStyle) {
-        val chord = settings.effectiveChordColor.color(dark)
+        val chord = accentShade(settings.effectiveChordColor, dark)
         SheetColors(
             chord = chord,
             chordHighlight = chord.copy(alpha = if (dark) 0.28f else 0.16f),
@@ -56,13 +74,14 @@ fun CifrasTheme(
             tab = if (dark) Color(0xFFDDDDDD) else Color(0xFF3B3B3B),
         )
     }
-    CompositionLocalProvider(LocalSheetColors provides sheetColors, LocalSheetFont provides settings.sheetFont) {
+    CompositionLocalProvider(LocalSheetColors provides sheetColors, LocalSheetFont provides settings.sheetFont, LocalDarkTheme provides dark) {
         MaterialTheme(colorScheme = colorScheme, content = content)
     }
 }
 
-private fun buildScheme(accent: PaletteColor, dark: Boolean) = if (dark) {
-    val primary = accent.color(dark = true)
+private fun buildScheme(accentArgb: Long, dark: Boolean) = if (dark) {
+    val accent = AccentArgb(accentArgb)
+    val primary = accentShade(accentArgb, dark = true)
     darkColorScheme(
         primary = primary,
         onPrimary = lerp(Color(accent.argb), Color.Black, 0.6f),
@@ -88,6 +107,7 @@ private fun buildScheme(accent: PaletteColor, dark: Boolean) = if (dark) {
         outlineVariant = Color(0xFF4A4545),
     )
 } else {
+    val accent = AccentArgb(accentArgb)
     val primary = Color(accent.argb)
     lightColorScheme(
         primary = primary,
@@ -114,4 +134,6 @@ private fun buildScheme(accent: PaletteColor, dark: Boolean) = if (dark) {
 }
 
 /** Cinza neutro com um toque da cor de destaque. */
-private fun tint(neutral: Long, accent: PaletteColor): Color = lerp(Color(neutral), Color(accent.argb), 0.04f)
+private class AccentArgb(val argb: Long)
+
+private fun tint(neutral: Long, accent: AccentArgb): Color = lerp(Color(neutral), Color(accent.argb), 0.04f)

@@ -35,6 +35,9 @@ interface ScoreDao {
     @Query("UPDATE scores SET last_page = :page WHERE id = :id")
     suspend fun setLastPage(id: String, page: Int)
 
+    @Query("UPDATE scores SET is_favorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: String, favorite: Boolean)
+
     @Query("UPDATE scores SET crop_margins = :crop WHERE id = :id")
     suspend fun setCropMargins(id: String, crop: Boolean)
 

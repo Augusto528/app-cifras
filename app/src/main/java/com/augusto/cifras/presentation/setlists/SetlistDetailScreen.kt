@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.setlists
 
+import com.augusto.cifras.presentation.components.ColorOption
+import com.augusto.cifras.presentation.components.ColorChooser
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.AssistChip
 import androidx.compose.foundation.layout.FlowRow
@@ -404,21 +406,12 @@ private fun SeparatorDialog(
                         AssistChip(onClick = { label = s }, label = { Text(s) })
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    (listOf<Long?>(null) + com.augusto.cifras.presentation.library.FOLDER_COLORS).forEach { c ->
-                        val swatch = c?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.secondary
-                        Box(
-                            Modifier
-                                .size(32.dp)
-                                .background(swatch, androidx.compose.foundation.shape.CircleShape)
-                                .then(
-                                    if (color == c) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, androidx.compose.foundation.shape.CircleShape)
-                                    else Modifier
-                                )
-                                .clickable { color = c },
-                        )
-                    }
-                }
+                ColorChooser(
+                    selected = color,
+                    presets = com.augusto.cifras.presentation.library.FOLDER_COLORS.map { ColorOption(it) },
+                    onSelect = { color = it },
+                    swatchSize = 32,
+                )
             }
         },
         confirmButton = { TextButton(enabled = label.isNotBlank(), onClick = { onSave(label.trim(), color) }) { Text("Salvar") } },

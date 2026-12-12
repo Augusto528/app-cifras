@@ -24,4 +24,5 @@ data class ScoreEntity(
     @ColumnInfo(name = "crop_margins", defaultValue = "0") val cropMargins: Boolean = false,
     @ColumnInfo(name = "play_count", defaultValue = "0") val playCount: Int = 0,
     @ColumnInfo(name = "last_played_at") val lastPlayedAt: Long? = null,
+    @ColumnInfo(name = "is_favorite", defaultValue = "0") val isFavorite: Boolean = false,
 )

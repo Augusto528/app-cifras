@@ -1,5 +1,13 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.Star
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.augusto.cifras.appContainer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -114,6 +122,19 @@ class ScoreLibraryViewModel(
 
     val adder = SetlistAdder(setlists, viewModelScope)
 
+    private val _filters = MutableStateFlow(LibraryFilters())
+    /** Favoritas, artista e ordem da aba de partituras. */
+    val filters: StateFlow<LibraryFilters> = _filters
+
+    fun toggleFavoritesOnly() = _filters.update { it.copy(favoritesOnly = !it.favoritesOnly) }
+    fun setArtist(artist: String?) = _filters.update { it.copy(artist = artist) }
+    fun setSort(sort: LibrarySort) = _filters.update { it.copy(sort = sort) }
+    fun clearFilters() = _filters.update { LibraryFilters(sort = it.sort) }
+
+    fun toggleFavorite(score: Score) {
+        viewModelScope.launch { scores.setFavorite(score.id, !score.isFavorite) }
+    }
+
     fun addToSetlist(setlistId: String, scoreId: String) = adder.add(setlistId, emptyList(), listOf(scoreId))
 
     fun createSetlistWith(name: String, scoreId: String) {
@@ -155,16 +176,18 @@ fun ScoreLibrary(
     onRemoveFromFolder: ((Score) -> Unit)?,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val filters by viewModel.filters.collectAsStateWithLifecycle()
     val setlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf<Score?>(null) }
     var deleting by remember { mutableStateOf<Score?>(null) }
     var adding by remember { mutableStateOf<Score?>(null) }
     // Com pesquisa, procura em todas as pastas; sem pesquisa, mostra a pasta aberta.
-    val visible = if (query.isBlank()) {
+    val inPlace = if (query.isBlank()) {
         if (members == null) state.scores else state.scores.filter { it.id in members }
     } else {
         state.scores.filter { matches(it, query) }
     }
+    val visible = LibrarySearch.filterScores(inPlace, filters)
 
     when {
         state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -192,7 +215,7 @@ fun ScoreLibrary(
         }
         visible.isEmpty() -> Text(
             when {
-                query.isNotBlank() -> "Nenhuma partitura encontrada."
+                query.isNotBlank() || filters.isActive -> "Nenhuma partitura encontrada com esses filtros."
                 else -> "Nenhuma partitura nesta pasta. Use \"Adicionar à pasta\" no menu de uma partitura " +
                     "(ou segure para escolher várias), ou importe um PDF com a pasta aberta."
             },
@@ -210,6 +233,7 @@ fun ScoreLibrary(
                 ScoreCard(
                     score,
                     onClick = { onOpen(score.id) },
+                    onToggleFavorite = { viewModel.toggleFavorite(score) },
                     onRename = { renaming = score },
                     onAddToSetlist = { adding = score },
                     onDelete = { deleting = score },
@@ -251,6 +275,7 @@ fun ScoreLibrary(
 private fun ScoreCard(
     score: Score,
     onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onRename: () -> Unit,
     onAddToSetlist: () -> Unit,
     onDelete: () -> Unit,
@@ -320,6 +345,13 @@ private fun ScoreCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            if (!selection.active) IconButton(onClick = onToggleFavorite) {
+                Icon(
+                    if (score.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = if (score.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
+                    tint = if (score.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                )
+            }
             if (!selection.active) IconButton(onClick = onAddToSetlist) {
                 Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
             }
@@ -368,4 +400,76 @@ private fun RenameScoreDialog(score: Score, onDismiss: () -> Unit, onSave: (Stri
         confirmButton = { TextButton(onClick = { onSave(title, artist) }, enabled = title.isNotBlank()) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/** Filtros da aba de partituras: os mesmos da aba de cifras (favoritas, artista e ordem). */
+@Composable
+fun ScoreFilterBar(viewModel: ScoreLibraryViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val f by viewModel.filters.collectAsStateWithLifecycle()
+    if (state.scores.isEmpty()) return
+    val artists = remember(state.scores) { LibrarySearch.artistsOf(state.scores.map { it.artist }) }
+    val shown = remember(state.scores, f) { LibrarySearch.filterScores(state.scores, f).size }
+    var artistMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            selected = f.favoritesOnly,
+            onClick = viewModel::toggleFavoritesOnly,
+            label = { Text("Favoritas") },
+            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        )
+        Box {
+            FilterChip(
+                selected = f.artist != null,
+                onClick = { artistMenu = true },
+                label = { Text(f.artist ?: "Artista") },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            )
+            DropdownMenu(expanded = artistMenu, onDismissRequest = { artistMenu = false }) {
+                DropdownMenuItem(text = { Text("Todos os artistas") }, onClick = { viewModel.setArtist(null); artistMenu = false })
+                artists.forEach { artist ->
+                    DropdownMenuItem(text = { Text(artist) }, onClick = { viewModel.setArtist(artist); artistMenu = false })
+                }
+            }
+        }
+        Box {
+            FilterChip(
+                selected = false,
+                onClick = { sortMenu = true },
+                label = {
+                    Text(
+                        "Ordem: " + when (f.sort) {
+                            LibrarySort.TITLE -> "título"
+                            LibrarySort.ARTIST -> "artista"
+                            LibrarySort.RECENT -> "recentes"
+                            LibrarySort.MOST_PLAYED -> "mais tocadas"
+                        }
+                    )
+                },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            )
+            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                DropdownMenuItem(text = { Text("Título") }, onClick = { viewModel.setSort(LibrarySort.TITLE); sortMenu = false })
+                DropdownMenuItem(text = { Text("Artista") }, onClick = { viewModel.setSort(LibrarySort.ARTIST); sortMenu = false })
+                DropdownMenuItem(text = { Text("Editadas recentemente") }, onClick = { viewModel.setSort(LibrarySort.RECENT); sortMenu = false })
+                DropdownMenuItem(text = { Text("Mais tocadas") }, onClick = { viewModel.setSort(LibrarySort.MOST_PLAYED); sortMenu = false })
+            }
+        }
+        if (f.isActive) {
+            TextButton(onClick = viewModel::clearFilters) { Text("Limpar") }
+        }
+        Text(
+            "$shown de ${state.scores.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }

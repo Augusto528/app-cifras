@@ -64,6 +64,12 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Partituras:** na tela inicial, toque em "Partituras" (ao lado de "Cifras") e importe PDFs pelo
   botão "+". Elas abrem num leitor próprio, podem ser anotadas com a S Pen e entram nos repertórios
   junto com as cifras.
+- **Filtros:** cifras e partituras têm os mesmos filtros (favoritas, artista e ordem, inclusive
+  "Mais tocadas").
+- **Prévia:** com o tablet deitado, tocar numa cifra ou partitura abre a prévia ao lado; "Abrir" abre
+  a tela completa. Sem nada tocado, a lista usa a largura toda. Dá para desligar em Configurações.
+- **Cores:** Cifras e Partituras têm cada uma sua cor (Configurações → Aparência). Os seletores de
+  cor (destaque, acordes, pastas, separadores) têm uma roda de cores e mostram as 3 últimas usadas.
 - **Pastas:** agrupam cifras e partituras por tipo, sem tirá-las da tela inicial, que continua
   mostrando tudo. Uma música pode estar em várias pastas e subpastas. Adicione pelo menu da cifra
   ou segurando uma cifra para escolher várias (como na galeria); a seleção também adiciona a um

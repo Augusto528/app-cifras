@@ -97,6 +97,7 @@ data class BackupScore(
     val updatedAt: Long = 0,
     val ink: com.augusto.cifras.domain.model.SongInk = com.augusto.cifras.domain.model.SongInk.EMPTY,
     val cropMargins: Boolean = false,
+    val isFavorite: Boolean = false,
     val playCount: Int = 0,
     val lastPlayedAt: Long? = null,
     val folderIds: List<String> = emptyList(),

@@ -111,6 +111,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `ink` | objeto | Anotações à mão por página: a chave é o número da página a partir de 0. As coordenadas ficam em 1/40 da largura da página. O PDF em si não é alterado. |
 | `cropMargins` | sim/não | Mostrar a partitura sem as margens brancas. |
 | `playCount`, `lastPlayedAt` | número | Quantas vezes foi aberta para tocar e quando. |
+| `isFavorite` | sim/não | Se está nas favoritas (falta em backups antigos: não favorita). |
 | `folderIds` | lista de texto | Pastas onde a partitura está (aceita também `folderId`, de backups antigos). |
 
 ### Pasta (`folders[]`)

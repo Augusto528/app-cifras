@@ -151,6 +151,7 @@ class BackupRepository(
                     it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink,
                     folderIds = scoreFolders[it.id].orEmpty(),
                     cropMargins = it.cropMargins,
+                    isFavorite = it.isFavorite,
                     playCount = it.playCount,
                     lastPlayedAt = it.lastPlayedAt,
                 )
@@ -339,6 +340,7 @@ class BackupRepository(
                     updatedAt = b.updatedAt.takeIf { it > 0 } ?: now,
                     ink = b.ink,
                     cropMargins = b.cropMargins,
+                    isFavorite = b.isFavorite,
                     playCount = b.playCount.coerceAtLeast(0),
                     lastPlayedAt = b.lastPlayedAt,
                 )

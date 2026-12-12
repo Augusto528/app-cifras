@@ -96,6 +96,26 @@ class ScoreRepository(
 
     suspend fun setCropMargins(id: String, crop: Boolean) = dao.setCropMargins(id, crop)
 
+    suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
+
+    /** Uma página do PDF como imagem, para a prévia na biblioteca. */
+    suspend fun renderPage(score: Score, page: Int, widthPx: Int): Bitmap? = withContext(Dispatchers.IO) {
+        runCatching {
+            ParcelFileDescriptor.open(fileOf(score), ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+                PdfRenderer(fd).use { renderer ->
+                    if (page !in 0 until renderer.pageCount) return@use null
+                    renderer.openPage(page).use { p ->
+                        val w = widthPx.coerceIn(100, 1400)
+                        val bmp = Bitmap.createBitmap(w, (w * p.height / p.width.toFloat()).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                        bmp.eraseColor(android.graphics.Color.WHITE)
+                        p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bmp
+                    }
+                }
+            }
+        }.getOrNull()
+    }
+
     suspend fun markOpened(id: String) {
         val now = clock()
         dao.setLastOpened(id, now)
@@ -121,6 +141,6 @@ class ScoreRepository(
 }
 
 internal fun ScoreEntity.toDomain() =
-    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt)
+    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt, isFavorite)
 internal fun Score.toEntity() =
-    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt)
+    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt, isFavorite)

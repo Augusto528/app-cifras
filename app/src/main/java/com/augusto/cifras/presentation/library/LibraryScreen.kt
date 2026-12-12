@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.theme.AccentTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
@@ -146,7 +148,15 @@ fun LibraryScreen(
     val wide = LocalConfiguration.current.screenWidthDp >= 900
     val splitSetting by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
     val twoPane = wide && splitSetting?.librarySplit != false
-    var previewId by rememberSaveable { mutableStateOf<String?>(null) }
+    var preview by rememberSaveable { mutableStateOf<String?>(null) }
+    val openSong: (String) -> Unit = { id -> if (twoPane) preview = songPreview(id) else onOpenSong(id) }
+    val openScore: (String) -> Unit = { id -> if (twoPane) preview = scorePreview(id) else onOpenScore(id) }
+    // A prévia some ao trocar de aba ou ao desligar a tela dividida.
+    LaunchedEffect(showScores, twoPane) {
+        val p = preview
+        if (!twoPane || (p != null && p.startsWith("score:") != showScores)) preview = null
+    }
+    BackHandler(enabled = preview != null && !selection.active) { preview = null }
     var arrangingFolders by remember { mutableStateOf(false) }
     val folderActions = FolderActions(
         open = viewModel::openFolder,
@@ -173,187 +183,195 @@ fun LibraryScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            if (selection.active) {
-                SelectionTopBar(
-                    count = selection.count,
-                    onClose = selection::clear,
-                    onSelectAll = {
-                        if (showScores) {
-                            val members = state.scoresInFolder
-                            selection.selectScores(scoreState.scores.filter { members == null || it.id in members }.map { it.id })
-                        } else {
-                            selection.selectSongs(state.songs.map { it.id })
+    AccentTheme(if (showScores) splitSetting?.scoreAccentColor else null) {
+        Scaffold(
+            topBar = {
+                if (selection.active) {
+                    SelectionTopBar(
+                        count = selection.count,
+                        onClose = selection::clear,
+                        onSelectAll = {
+                            if (showScores) {
+                                val members = state.scoresInFolder
+                                selection.selectScores(scoreState.scores.filter { members == null || it.id in members }.map { it.id })
+                            } else {
+                                selection.selectSongs(state.songs.map { it.id })
+                            }
+                        },
+                        onAddToFolder = { folderTarget = selectionTargets() },
+                        onAddToSetlist = { setlistTarget = selectionTargets() },
+                        onRemoveFromFolder = if (state.folderId != null) {
+                            {
+                                viewModel.removeFromFolder(selection.songs.toList(), selection.scores.toList())
+                                selection.clear()
+                            }
+                        } else null,
+                    )
+                } else TopAppBar(
+                    title = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            LibraryTab("Cifras", selected = !showScores) { showScores = false }
+                            LibraryTab("Partituras", selected = showScores) { showScores = true }
                         }
                     },
-                    onAddToFolder = { folderTarget = selectionTargets() },
-                    onAddToSetlist = { setlistTarget = selectionTargets() },
-                    onRemoveFromFolder = if (state.folderId != null) {
-                        {
-                            viewModel.removeFromFolder(selection.songs.toList(), selection.scores.toList())
-                            selection.clear()
+                    actions = {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Configurações")
                         }
-                    } else null,
+                    },
                 )
-            } else TopAppBar(
-                title = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LibraryTab("Cifras", selected = !showScores) { showScores = false }
-                        LibraryTab("Partituras", selected = showScores) { showScores = true }
+            },
+            floatingActionButton = {
+                val openFolder = state.path.lastOrNull()
+                if (openFolder != null && !selection.active) FolderFabs(
+                    folder = openFolder,
+                    onToSetlist = { folderToSetlist = true },
+                    onPlay = { onPlayFolder(openFolder.id) },
+                    onRename = { renamingFolder = openFolder },
+                    onColor = { coloringFolder = openFolder },
+                    onNewSubfolder = { creatingFolder = true },
+                    onMoveFolder = { movingFolder = openFolder },
+                    onDeleteFolder = { deletingFolder = openFolder },
+                    onAddExisting = { pickingForFolder = true },
+                    onNewSong = { onAddSong(state.folderId) },
+                    onImportSong = { onImport(state.folderId) },
+                    onImportPdf = importPdf,
+                ) else LibraryActions(
+                    onOpenChords = onOpenChords,
+                    onOpenSetlists = onOpenSetlists,
+                    onAddSong = { onAddSong(state.folderId) },
+                    onImport = { onImport(state.folderId) },
+                    onCreateSetlist = onCreateSetlist,
+                    onImportPdf = importPdf,
+                    onNewFolder = { creatingFolder = true },
+                )
+            },
+        ) { padding ->
+            Column(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+            ) {
+                if (showScores) {
+                    OutlinedTextField(
+                        value = scoreQuery,
+                        onValueChange = { scoreQuery = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        placeholder = { Text("Pesquisar partituras") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        trailingIcon = {
+                            if (scoreQuery.isNotEmpty()) {
+                                IconButton(onClick = { scoreQuery = "" }) {
+                                    Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa")
+                                }
+                            }
+                        },
+                        singleLine = true,
+                    )
+                    ScoreFilterBar(scoreViewModel)
+                    folderHeader()
+                    LibrarySplit(
+                        preview,
+                        onOpenSong = onOpenSong,
+                        onOpenScore = onOpenScore,
+                        onClose = { preview = null },
+                    ) { listModifier ->
+                        Box(listModifier) {
+                            ScoreLibrary(
+                                scoreViewModel,
+                                scoreQuery,
+                                members = state.scoresInFolder,
+                                onOpen = openScore,
+                                onImport = importPdf,
+                                selection = selection,
+                                onAddToFolder = { folderTarget = Targets(emptyList(), listOf(it.id)) },
+                                onRemoveFromFolder = if (state.folderId != null) {
+                                    { score -> viewModel.removeFromFolder(emptyList(), listOf(score.id)) }
+                                } else null,
+                            )
+                        }
                     }
-                },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Configurações")
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            val openFolder = state.path.lastOrNull()
-            if (openFolder != null && !selection.active) FolderFabs(
-                folder = openFolder,
-                onToSetlist = { folderToSetlist = true },
-                onPlay = { onPlayFolder(openFolder.id) },
-                onRename = { renamingFolder = openFolder },
-                onColor = { coloringFolder = openFolder },
-                onNewSubfolder = { creatingFolder = true },
-                onMoveFolder = { movingFolder = openFolder },
-                onDeleteFolder = { deletingFolder = openFolder },
-                onAddExisting = { pickingForFolder = true },
-                onNewSong = { onAddSong(state.folderId) },
-                onImportSong = { onImport(state.folderId) },
-                onImportPdf = importPdf,
-            ) else LibraryActions(
-                onOpenChords = onOpenChords,
-                onOpenSetlists = onOpenSetlists,
-                onAddSong = { onAddSong(state.folderId) },
-                onImport = { onImport(state.folderId) },
-                onCreateSetlist = onCreateSetlist,
-                onImportPdf = importPdf,
-                onNewFolder = { creatingFolder = true },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .padding(padding)
-                .fillMaxSize()
-        ) {
-            if (showScores) {
+                    return@Column
+                }
                 OutlinedTextField(
-                    value = scoreQuery,
-                    onValueChange = { scoreQuery = it },
+                    value = state.filters.query,
+                    onValueChange = viewModel::onQueryChange,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text("Pesquisar partituras") },
+                    placeholder = { Text("Pesquisar por título, artista ou trecho da letra") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
-                        if (scoreQuery.isNotEmpty()) {
-                            IconButton(onClick = { scoreQuery = "" }) {
+                        if (state.filters.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.onQueryChange("") }) {
                                 Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa")
                             }
                         }
                     },
                     singleLine = true,
                 )
+                if (state.totalCount > 0) {
+                    FilterBar(state, viewModel)
+                }
                 folderHeader()
-                ScoreLibrary(
-                    scoreViewModel,
-                    scoreQuery,
-                    members = state.scoresInFolder,
-                    onOpen = onOpenScore,
-                    onImport = importPdf,
-                    selection = selection,
-                    onAddToFolder = { folderTarget = Targets(emptyList(), listOf(it.id)) },
-                    onRemoveFromFolder = if (state.folderId != null) {
-                        { score -> viewModel.removeFromFolder(emptyList(), listOf(score.id)) }
-                    } else null,
-                )
-                return@Column
-            }
-            OutlinedTextField(
-                value = state.filters.query,
-                onValueChange = viewModel::onQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Pesquisar por título, artista ou trecho da letra") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (state.filters.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa")
-                        }
-                    }
-                },
-                singleLine = true,
-            )
-            if (state.totalCount > 0) {
-                FilterBar(state, viewModel)
-            }
-            folderHeader()
 
-            when {
-                state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-                state.totalCount == 0 && state.folderId == null ->
-                    EmptyLibrary({ onAddSong(null) }, { onImport(null) })
-                state.songs.isEmpty() && !state.filters.isActive -> Text(
-                    "Nenhuma cifra nesta pasta. Use \"Adicionar à pasta\" no menu de uma cifra, ou segure " +
-                        "uma cifra na tela inicial para escolher várias de uma vez.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(24.dp),
-                )
-                state.songs.isEmpty() -> Column(
-                    Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text("Nenhuma música encontrada com esses filtros.")
-                    TextButton(onClick = viewModel::clearFilters) { Text("Limpar filtros") }
-                }
-                else -> {
-                val grid: @Composable (Modifier) -> Unit = { gridModifier -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 320.dp),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = gridModifier,
-                ) {
-                    if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
-                        item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
-                            RecentRow(state.recent, state.mostPlayed, onOpenSong)
+                when {
+                    state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    state.totalCount == 0 && state.folderId == null ->
+                        EmptyLibrary({ onAddSong(null) }, { onImport(null) })
+                    state.songs.isEmpty() && !state.filters.isActive -> Text(
+                        "Nenhuma cifra nesta pasta. Use \"Adicionar à pasta\" no menu de uma cifra, ou segure " +
+                            "uma cifra na tela inicial para escolher várias de uma vez.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                    state.songs.isEmpty() -> Column(
+                        Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text("Nenhuma música encontrada com esses filtros.")
+                        TextButton(onClick = viewModel::clearFilters) { Text("Limpar filtros") }
+                    }
+                    else -> {
+                    val grid: @Composable (Modifier) -> Unit = { gridModifier -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 320.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = gridModifier,
+                    ) {
+                        if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
+                            item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
+                                RecentRow(state.recent, state.mostPlayed, openSong)
+                            }
                         }
+                        items(state.songs, key = { it.id }) { song ->
+                            SongCard(
+                                song = song,
+                                versions = state.versionCounts[song.versionRoot] ?: 0,
+                                folderColors = state.links.foldersOfSong(song.id)
+                                    .mapNotNull { state.tree[it] }
+                                    .filter { it.id != state.folderId }
+                                    .map { it.color },
+                                onClick = { openSong(song.id) },
+                                onEdit = { onEditSong(song.id) },
+                                onToggleFavorite = { viewModel.toggleFavorite(song) },
+                                onDelete = { pendingDelete = song },
+                                onAddToFolder = { folderTarget = Targets(listOf(song.id), emptyList()) },
+                                onRemoveFromFolder = if (state.folderId != null) {
+                                    { viewModel.removeFromFolder(listOf(song.id), emptyList()) }
+                                } else null,
+                                selection = selection,
+                            )
+                        }
+                    } }
+                    LibrarySplit(preview, onOpenSong = onOpenSong, onOpenScore = onOpenScore, onClose = { preview = null }, list = grid)
                     }
-                    items(state.songs, key = { it.id }) { song ->
-                        SongCard(
-                            song = song,
-                            versions = state.versionCounts[song.versionRoot] ?: 0,
-                            folderColors = state.links.foldersOfSong(song.id)
-                                .mapNotNull { state.tree[it] }
-                                .filter { it.id != state.folderId }
-                                .map { it.color },
-                            onClick = { if (twoPane) previewId = song.id else onOpenSong(song.id) },
-                            onEdit = { onEditSong(song.id) },
-                            onToggleFavorite = { viewModel.toggleFavorite(song) },
-                            onDelete = { pendingDelete = song },
-                            onAddToFolder = { folderTarget = Targets(listOf(song.id), emptyList()) },
-                            onRemoveFromFolder = if (state.folderId != null) {
-                                { viewModel.removeFromFolder(listOf(song.id), emptyList()) }
-                            } else null,
-                            selection = selection,
-                        )
-                    }
-                } }
-                if (twoPane) {
-                    LibrarySplit(previewId, onOpen = onOpenSong, onClose = { previewId = null }, list = grid)
-                } else {
-                    grid(Modifier.fillMaxSize())
-                }
                 }
             }
         }

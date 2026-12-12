@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.settings
 
+import com.augusto.cifras.presentation.theme.accentShade
+import com.augusto.cifras.presentation.components.ColorOption
+import com.augusto.cifras.presentation.components.ColorChooser
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -136,9 +139,14 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         }
                                     }
                                 }
-                                Option("Cor de destaque do app") {
+                                Option("Cor das cifras") {
                                     ColorPalette(selected = settings.accentColor, dark = dark) { c ->
                                         scope.launch { repo.setAccentColor(c) }
+                                    }
+                                }
+                                Option("Cor das partituras") {
+                                    ColorPalette(selected = settings.scoreAccentColor, dark = dark) { c ->
+                                        scope.launch { repo.setScoreAccentColor(c) }
                                     }
                                 }
                                 Option("Biblioteca com a tela deitada") {
@@ -148,7 +156,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                             onCheckedChange = { v -> scope.launch { repo.setLibrarySplit(v) } },
                                         )
                                         Text(
-                                            if (settings.librarySplit) "Lista e prévia da música lado a lado" else "Só a lista; tocar abre a música",
+                                            if (settings.librarySplit) "Tocar mostra a prévia ao lado; \"Abrir\" abre a música" else "Só a lista; tocar abre a música",
                                             style = MaterialTheme.typography.bodyMedium,
                                         )
                                     }
@@ -197,7 +205,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         FilterChip(
                                             selected = settings.chordColor == null,
                                             onClick = { scope.launch { repo.setChordColor(null) } },
-                                            label = { Text("Mesma cor de destaque") },
+                                            label = { Text("Mesma cor das cifras") },
                                         )
                                         ColorPalette(selected = settings.chordColor, dark = dark) { c ->
                                             scope.launch { repo.setChordColor(c) }
@@ -399,30 +407,16 @@ private fun Option(title: String, content: @Composable () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Cores padrão, recentes e roda de cores (ver [ColorChooser]). */
 @Composable
-private fun ColorPalette(selected: PaletteColor?, dark: Boolean, onSelect: (PaletteColor) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PaletteColor.entries.forEach { c ->
-            val isSelected = c == selected
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .background(c.color(dark), CircleShape)
-                        .then(
-                            if (isSelected) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape)
-                            else Modifier
-                        )
-                        .clickable { onSelect(c) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isSelected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
-                }
-                Text(c.label, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-    }
+private fun ColorPalette(selected: Long?, dark: Boolean, onSelect: (Long) -> Unit) {
+    ColorChooser(
+        selected = selected,
+        presets = PaletteColor.entries.map { ColorOption(it.argb, it.label) },
+        onSelect = onSelect,
+        swatchSize = 44,
+        shade = { accentShade(it, dark) },
+    )
 }
 
 private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
