@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.runtime.rememberUpdatedState
 import com.augusto.cifras.domain.model.SectionFolding
 import com.augusto.cifras.presentation.components.SheetFolding
 import com.augusto.cifras.presentation.theme.AccentTheme
@@ -1144,7 +1145,14 @@ internal fun InkToolbar(
  * impedia as laterais do modo palco de virar a página. Aqui o toque é observado antes da
  * rolagem; só não conta se um botão por cima já tiver usado o toque.
  */
-internal fun Modifier.reliableTap(onTap: (Offset, Float) -> Unit): Modifier = pointerInput(Unit) {
+@Composable
+internal fun Modifier.reliableTap(onTap: (Offset, Float) -> Unit): Modifier {
+    // O gesto fica vivo entre trocas de música; sem isto ele usava a rolagem da primeira música.
+    val tap by rememberUpdatedState(onTap)
+    return reliableTapWith { pos, width -> tap(pos, width) }
+}
+
+private fun Modifier.reliableTapWith(onTap: (Offset, Float) -> Unit): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (down.type == PointerType.Stylus || down.type == PointerType.Eraser) return@awaitEachGesture
