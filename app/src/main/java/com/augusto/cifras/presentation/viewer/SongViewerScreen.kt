@@ -592,12 +592,15 @@ private fun SheetArea(
     val sheet = remember(state.content, collapsed) {
         SectionFolding.fold(SectionFolding.keyed(state.content), collapsed)
     }
+    // Com a S Pen encostada no modo de anotação, a rolagem fica parada para a caneta escrever.
+    var penDown by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(scrollState)
+            .then(if (inkTool != null) Modifier.holdScrollForPen { penDown = it } else Modifier)
+            .verticalScroll(scrollState, enabled = !penDown)
             // Em uma coluna, a cifra inteira rola para o lado; em várias, cada coluna rola sozinha.
-            .then(if (columns == 1) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+            .then(if (columns == 1) Modifier.horizontalScroll(rememberScrollState(), enabled = !penDown) else Modifier)
             .then(contentPadding)
     ) {
         if (showInfo) SongInfo(state)
@@ -629,7 +632,7 @@ private fun SheetArea(
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 repeat(columns) { i ->
-                    Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                    Box(Modifier.weight(1f).horizontalScroll(rememberScrollState(), enabled = !penDown)) {
                         parts.getOrNull(i)?.let { part ->
                             ChordSheet(content = part, fontSize = state.settings.sheetFontSize, onChordClick = onChordClick, folding = fold)
                         }
@@ -1145,6 +1148,28 @@ internal fun InkToolbar(
  * impedia as laterais do modo palco de virar a página. Aqui o toque é observado antes da
  * rolagem; só não conta se um botão por cima já tiver usado o toque.
  */
+/**
+ * Vê a S Pen antes da rolagem e marca o toque como usado, para a rolagem não andar com a caneta.
+ * A camada de anotação, mais abaixo, continua recebendo os pontos.
+ */
+private fun Modifier.holdScrollForPen(onPen: (Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        if (down.type != PointerType.Stylus && down.type != PointerType.Eraser) return@awaitEachGesture
+        onPen(true)
+        try {
+            down.consume()
+            while (true) {
+                val c = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                if (!c.pressed) break
+                c.consume()
+            }
+        } finally {
+            onPen(false)
+        }
+    }
+}
+
 @Composable
 internal fun Modifier.reliableTap(onTap: (Offset, Float) -> Unit): Modifier {
     // O gesto fica vivo entre trocas de música; sem isto ele usava a rolagem da primeira música.
