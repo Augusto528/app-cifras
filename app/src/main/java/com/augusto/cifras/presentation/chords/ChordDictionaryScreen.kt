@@ -62,7 +62,7 @@ private val ROOTS = listOf("C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab"
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChordDictionaryScreen(onBack: () -> Unit) {
+fun ChordDictionaryScreen(onBack: () -> Unit, onOpenSettings: () -> Unit = {}) {
     val repo = LocalContext.current.appContainer.settingsRepository
     val settings by repo.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val scope = rememberCoroutineScope()
@@ -77,12 +77,11 @@ fun ChordDictionaryScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Dicionário de acordes") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
-                },
+                // É uma aba da barra de baixo: sem seta de voltar.
+                title = { Text("Acordes", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
             )
         },
+        floatingActionButton = { com.augusto.cifras.presentation.library.SettingsFab(onOpenSettings) },
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
             val wide = maxWidth >= 840.dp

@@ -94,6 +94,11 @@ fun AppNavHost(
         navController = navController,
         startDestination = LibraryRoute,
         modifier = Modifier.padding(outer).consumeWindowInsets(outer),
+        // Mesmo esmaecer entre todas as abas (Cifras e Partituras usam o mesmo tempo).
+        enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.augusto.cifras.presentation.library.TAB_FADE_MS)) },
+        exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.augusto.cifras.presentation.library.TAB_FADE_MS)) },
+        popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.augusto.cifras.presentation.library.TAB_FADE_MS)) },
+        popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.augusto.cifras.presentation.library.TAB_FADE_MS)) },
     ) {
         composable<LibraryRoute> {
             LibraryScreen(
@@ -153,6 +158,7 @@ fun AppNavHost(
                 startCreating = entry.toRoute<SetlistsRoute>().create,
                 onBack = { navController.popBackStack() },
                 onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
+                onOpenSettings = { navController.navigate(SettingsRoute) },
             )
             }
         }
@@ -200,7 +206,7 @@ fun AppNavHost(
             }
         }
         composable<ChordDictionaryRoute> {
-            ChordDictionaryScreen(onBack = { navController.popBackStack() })
+            ChordDictionaryScreen(onBack = { navController.popBackStack() }, onOpenSettings = { navController.navigate(SettingsRoute) })
         }
         composable<SettingsRoute> {
             SettingsScreen(onBack = { navController.popBackStack() })

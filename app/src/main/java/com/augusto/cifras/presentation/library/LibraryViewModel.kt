@@ -60,7 +60,7 @@ data class LibraryUiState(
 class LibraryViewModel(
     private val repository: SongRepository,
     private val folders: FolderRepository,
-    scores: ScoreRepository,
+    private val scores: ScoreRepository,
     private val setlists: SetlistRepository,
     private val deletions: Deletions? = null,
     private val groupRepo: com.augusto.cifras.data.repository.LibraryGroupRepository? = null,
@@ -159,16 +159,20 @@ class LibraryViewModel(
     fun setChord(chord: String?) = filters.update { it.copy(chord = chord) }
 
     // Separadores da tela inicial.
-    fun createGroup(name: String, songIds: List<String> = emptyList()) {
+    fun createGroup(name: String, songIds: List<String> = emptyList(), scoreIds: List<String> = emptyList()) {
         val repo = groupRepo ?: return
         viewModelScope.launch {
             val id = repo.create(name)
             repository.setGroup(songIds, id)
+            scores.setGroup(scoreIds, id)
         }
     }
 
-    fun moveToGroup(songIds: List<String>, groupId: String?) {
-        viewModelScope.launch { repository.setGroup(songIds, groupId) }
+    fun moveToGroup(songIds: List<String>, groupId: String?, scoreIds: List<String> = emptyList()) {
+        viewModelScope.launch {
+            repository.setGroup(songIds, groupId)
+            scores.setGroup(scoreIds, groupId)
+        }
     }
 
     fun renameGroup(id: String, name: String) {

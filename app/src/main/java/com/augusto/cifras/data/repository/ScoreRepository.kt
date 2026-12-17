@@ -98,6 +98,8 @@ class ScoreRepository(
 
     suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
 
+    suspend fun setGroup(ids: List<String>, groupId: String?) = dao.setGroup(ids, groupId)
+
     /** Uma página do PDF como imagem, para a prévia na biblioteca. */
     suspend fun renderPage(score: Score, page: Int, widthPx: Int): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
@@ -141,6 +143,6 @@ class ScoreRepository(
 }
 
 internal fun ScoreEntity.toDomain() =
-    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt, isFavorite)
+    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId)
 internal fun Score.toEntity() =
-    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt, isFavorite)
+    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId)

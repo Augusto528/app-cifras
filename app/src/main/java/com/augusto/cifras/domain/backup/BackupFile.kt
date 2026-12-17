@@ -122,6 +122,7 @@ data class BackupScore(
     val lastPlayedAt: Long? = null,
     val folderIds: List<String> = emptyList(),
     val folderId: String? = null,
+    val groupId: String? = null,
 ) {
     val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
 }

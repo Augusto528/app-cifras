@@ -32,6 +32,9 @@ interface LibraryGroupDao {
     @Query("UPDATE songs SET group_id = NULL WHERE group_id = :id")
     suspend fun clearSongs(id: String)
 
+    @Query("UPDATE scores SET group_id = NULL WHERE group_id = :id")
+    suspend fun clearScores(id: String)
+
     @Query("SELECT MAX(position) FROM library_groups")
     suspend fun maxPosition(): Int?
 }

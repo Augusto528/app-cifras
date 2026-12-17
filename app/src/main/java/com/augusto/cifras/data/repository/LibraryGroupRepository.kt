@@ -33,6 +33,7 @@ class LibraryGroupRepository(private val dao: LibraryGroupDao) {
     /** Exclui o separador; as músicas dele continuam na biblioteca, sem separador. */
     suspend fun delete(id: String) {
         dao.clearSongs(id)
+        dao.clearScores(id)
         dao.delete(id)
     }
 

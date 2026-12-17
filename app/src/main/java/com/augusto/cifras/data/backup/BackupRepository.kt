@@ -191,6 +191,7 @@ class BackupRepository(
                     isFavorite = it.isFavorite,
                     playCount = it.playCount,
                     lastPlayedAt = it.lastPlayedAt,
+                    groupId = if (onlySetlist != null) null else it.groupId,
                 )
             },
             folders = if (onlySetlist != null) emptyList() else folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color, it.position) },
@@ -405,6 +406,7 @@ class BackupRepository(
                     isFavorite = b.isFavorite,
                     playCount = b.playCount.coerceAtLeast(0),
                     lastPlayedAt = b.lastPlayedAt,
+                    groupId = b.groupId,
                 )
             )
             map[b.id] = b.id

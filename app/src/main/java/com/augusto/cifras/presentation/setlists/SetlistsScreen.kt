@@ -79,6 +79,7 @@ fun SetlistsScreen(
     startCreating: Boolean = false,
     onBack: () -> Unit,
     onOpenSetlist: (String) -> Unit,
+    onOpenSettings: () -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SetlistsViewModel = viewModel(
@@ -105,21 +106,23 @@ fun SetlistsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Repertórios") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
-                },
+                // É uma aba da barra de baixo: sem seta de voltar, como Cifras e Partituras.
+                title = { Text("Repertórios", fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = importFile) { Icon(Icons.Filled.FileOpen, contentDescription = "Importar repertório recebido") }
                 },
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { creating = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Novo repertório") },
-            )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                com.augusto.cifras.presentation.library.SettingsFab(onOpenSettings)
+                androidx.compose.material3.FloatingActionButton(
+                    onClick = { creating = true },
+                    shape = androidx.compose.foundation.shape.CircleShape,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) { Icon(Icons.Filled.Add, contentDescription = "Novo repertório") }
+            }
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {

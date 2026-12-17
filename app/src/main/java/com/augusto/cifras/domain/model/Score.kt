@@ -24,4 +24,6 @@ data class Score(
     val playCount: Int = 0,
     val lastPlayedAt: Long? = null,
     val isFavorite: Boolean = false,
+    /** Separador da tela inicial (nulo = "Outras"). */
+    val groupId: String? = null,
 )

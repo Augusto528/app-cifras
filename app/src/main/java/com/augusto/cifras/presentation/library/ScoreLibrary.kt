@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.rememberScrollState
@@ -174,7 +175,13 @@ fun ScoreLibrary(
     selection: Selection,
     onAddToFolder: (Score) -> Unit,
     onRemoveFromFolder: ((Score) -> Unit)?,
+    /** Separadores da tela inicial; vazio = lista simples (dentro de pastas ou pesquisando). */
+    groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
+    onToggleGroup: (com.augusto.cifras.domain.model.LibraryGroup) -> Unit = {},
+    onMoveToGroup: (Score) -> Unit = {},
+    showRecent: Boolean = false,
 ) {
+    var othersCollapsed by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val setlists by viewModel.allSetlists.collectAsStateWithLifecycle()
@@ -229,7 +236,7 @@ fun ScoreLibrary(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
-            items(visible, key = { it.id }) { score ->
+            val card: @Composable (Score) -> Unit = { score ->
                 ScoreCard(
                     score,
                     onClick = { onOpen(score.id) },
@@ -240,7 +247,35 @@ fun ScoreLibrary(
                     onAddToFolder = { onAddToFolder(score) },
                     onRemoveFromFolder = onRemoveFromFolder?.let { remove -> { remove(score) } },
                     selection = selection,
+                    onMoveToGroup = { onMoveToGroup(score) },
                 )
+            }
+            val recent = LibrarySearch.recentScores(state.scores)
+            if (showRecent && !filters.isActive && recent.isNotEmpty()) {
+                item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
+                    RecentRow(
+                        recent.map { RecentItem(it.id, it.title, null, it.playCount) },
+                        LibrarySearch.mostPlayedScores(state.scores).map { RecentItem(it.id, it.title, null, it.playCount) },
+                        onOpen,
+                    )
+                }
+            }
+            if (groups.isEmpty()) {
+                items(visible, key = { it.id }) { card(it) }
+            } else {
+                LibrarySearch.grouped(visible, groups, showEmpty = !filters.isActive) { it.groupId }.forEach { (group, list) ->
+                    val collapsed = group?.collapsed ?: othersCollapsed
+                    item(key = "sep-" + (group?.id ?: "outras"), span = { GridItemSpan(maxLineSpan) }) {
+                        GroupHeader(
+                            group = group,
+                            count = list.size,
+                            collapsed = collapsed,
+                            onToggle = { if (group != null) onToggleGroup(group) else othersCollapsed = !othersCollapsed },
+                            otherLabel = "Outras partituras",
+                        )
+                    }
+                    if (!collapsed) items(list, key = { it.id }) { card(it) }
+                }
             }
         }
     }
@@ -282,6 +317,7 @@ private fun ScoreCard(
     onAddToFolder: () -> Unit,
     onRemoveFromFolder: (() -> Unit)?,
     selection: Selection,
+    onMoveToGroup: () -> Unit,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val selected = score.id in selection.scores
@@ -365,6 +401,7 @@ private fun ScoreCard(
                     onRemoveFromFolder?.let { remove ->
                         DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
                     }
+                    DropdownMenuItem(text = { Text("Separador na tela inicial") }, onClick = { menuOpen = false; onMoveToGroup() })
                     DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
                 }
             }

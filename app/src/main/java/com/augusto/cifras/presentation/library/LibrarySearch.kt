@@ -136,13 +136,28 @@ object LibrarySearch {
         songs: List<SongSummary>,
         groups: List<com.augusto.cifras.domain.model.LibraryGroup>,
         showEmpty: Boolean,
-    ): List<GroupSection> {
-        if (groups.isEmpty()) return listOf(GroupSection(null, songs))
+    ): List<GroupSection> = grouped(songs, groups, showEmpty) { it.groupId }.map { (g, list) -> GroupSection(g, list) }
+
+    /** Separa itens (cifras ou partituras) pelos separadores, na ordem deles; os sem separador vão no fim. */
+    fun <T> grouped(
+        items: List<T>,
+        groups: List<com.augusto.cifras.domain.model.LibraryGroup>,
+        showEmpty: Boolean,
+        groupOf: (T) -> String?,
+    ): List<Pair<com.augusto.cifras.domain.model.LibraryGroup?, List<T>>> {
+        if (groups.isEmpty()) return listOf(null to items)
         val ids = groups.mapTo(HashSet()) { it.id }
-        val byGroup = songs.groupBy { it.groupId?.takeIf { g -> g in ids } }
-        val out = groups.map { GroupSection(it, byGroup[it.id].orEmpty()) }
-            .filter { showEmpty || it.songs.isNotEmpty() }
+        val byGroup = items.groupBy { groupOf(it)?.takeIf { g -> g in ids } }
+        val out = groups.map { it to byGroup[it.id].orEmpty() }.filter { showEmpty || it.second.isNotEmpty() }
         val rest = byGroup[null].orEmpty()
-        return if (rest.isEmpty()) out else out + GroupSection(null, rest)
+        return if (rest.isEmpty()) out else out + (null to rest)
     }
+
+    fun recentScores(scores: List<Score>, limit: Int = 10): List<Score> =
+        scores.filter { it.lastOpenedAt != null }.sortedByDescending { it.lastOpenedAt }.take(limit)
+
+    fun mostPlayedScores(scores: List<Score>, limit: Int = 10): List<Score> =
+        scores.filter { it.playCount > 0 }
+            .sortedWith(compareByDescending<Score> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0 })
+            .take(limit)
 }

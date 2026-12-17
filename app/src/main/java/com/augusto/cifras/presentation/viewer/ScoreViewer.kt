@@ -319,8 +319,6 @@ private fun ScoreViewerContent(
                             PdfPage(doc, page, width, width / aspect, ink, crop)
                         }
                     }
-                    // Linha que sobe para o topo ao virar (85% da tela).
-                    if (listState.canScrollForward) TurnMarker(0.85f)
                 } else {
                     perScreen = if (boxW > boxH * 1.1f && pageCount > 1) 2 else 1
                     // Mantém a primeira página alinhada ao par certo ao girar a tela.
@@ -358,10 +356,6 @@ private fun ScoreViewerContent(
                                 }
                             }
                         }
-                    }
-                    // Meia virada: marca a metade de baixo, que recebe a próxima página.
-                    if (pedal.scoreHalfTurn && perScreen == 1 && !halfShown && start + 1 < pageCount && zoom <= 1.01f) {
-                        TurnMarker(0.5f)
                     }
                     if (zoom > 1.01f) {
                         SmallFloatingActionButton(

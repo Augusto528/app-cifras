@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.augusto.cifras.presentation.components.ColorOption
@@ -143,14 +145,53 @@ fun FolderRow(
     }
 }
 
+/**
+ * Pastas flutuando embaixo da tela, numa fileira que rola para o lado. As bordas esmaecem quando
+ * há mais pastas para aquele lado, deixando um pedaço da próxima à vista.
+ */
+@Composable
+fun FloatingFolderRow(folders: List<FolderItem>, actions: FolderActions, modifier: Modifier = Modifier) {
+    if (folders.isEmpty()) return
+    val list = androidx.compose.foundation.lazy.rememberLazyListState()
+    val fade = 40.dp
+    LazyRow(
+        state = list,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val edge = fade.toPx() / size.width
+                val left = if (list.canScrollBackward) 0f else 1f
+                val right = if (list.canScrollForward) 0f else 1f
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        0f to Color.Black.copy(alpha = left),
+                        edge to Color.Black,
+                        1f - edge to Color.Black,
+                        1f to Color.Black.copy(alpha = right),
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            },
+    ) {
+        items(folders, key = { it.folder.id }) { item ->
+            FolderCard(item, actions, Modifier.widthIn(min = 120.dp, max = 220.dp), floating = true)
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modifier = Modifier) {
+private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modifier = Modifier, floating: Boolean = false) {
     var menu by remember { mutableStateOf(false) }
     // Pílula de uma linha: ícone, nome e o número de itens.
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = if (floating) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = if (floating) 6.dp else 0.dp,
         modifier = modifier.height(40.dp),
     ) {
         Row(

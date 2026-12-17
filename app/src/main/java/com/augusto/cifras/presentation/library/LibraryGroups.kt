@@ -88,7 +88,7 @@ fun GroupPicker(
 
 /** Título de um separador na tela inicial. Tocar recolhe ou mostra as músicas dele. */
 @Composable
-fun GroupHeader(group: LibraryGroup?, count: Int, collapsed: Boolean, onToggle: () -> Unit) {
+fun GroupHeader(group: LibraryGroup?, count: Int, collapsed: Boolean, onToggle: () -> Unit, otherLabel: String = "Outras músicas") {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = if (collapsed) "Mostrar" else "Recolher", onClick = onToggle)
@@ -102,7 +102,7 @@ fun GroupHeader(group: LibraryGroup?, count: Int, collapsed: Boolean, onToggle: 
                 modifier = Modifier.rotate(if (collapsed) -90f else 0f),
             )
             Text(
-                group?.name ?: "Outras músicas",
+                group?.name ?: otherLabel,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
