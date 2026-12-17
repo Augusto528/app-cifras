@@ -616,6 +616,7 @@ fun SongViewerScreen(
                             onInkChange = { strokes -> viewModel.setInk(song.ink.with(state.settings.sheetColumns, strokes)) },
                         ) }
                         ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
+                        if (scrollFor(state).maxValue > 0) TurnMarker(state.settings.pedal.turnPercent / 100f)
                     }
                 }
             }
@@ -964,6 +965,7 @@ private fun StageMode(
                     SheetArea(s, scrollFor(s), Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false, folding = folding)
                 }
                 ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
+                if (scrollFor(state).maxValue > 0) TurnMarker(state.settings.pedal.turnPercent / 100f)
             }
         }
 
@@ -1253,6 +1255,31 @@ private fun ReadingBand(visible: Boolean, fontSize: Float) {
                 .height(bandHeight)
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
         )
+    }
+}
+
+/**
+ * Triângulos pequenos nas duas bordas apontando a linha que vai para o topo ao virar a página
+ * (pedal ou toque nas laterais), para saber até onde dá para ler antes de virar.
+ */
+@Composable
+internal fun TurnMarker(fraction: Float) {
+    val color = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val y = size.height * fraction
+        val h = 7.dp.toPx()
+        val w = 9.dp.toPx()
+        listOf(0f to w, size.width to size.width - w).forEach { (edge, tip) ->
+            drawPath(
+                androidx.compose.ui.graphics.Path().apply {
+                    moveTo(edge, y - h)
+                    lineTo(tip, y)
+                    lineTo(edge, y + h)
+                    close()
+                },
+                color,
+            )
+        }
     }
 }
 
