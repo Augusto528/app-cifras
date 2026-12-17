@@ -83,4 +83,4 @@ jobs:
           gh release create ultima-versao cifras-*.apk \
             --title "Última versão (build ${{ github.run_number }})" \
             --notes "APK gerado automaticamente a partir do commit ${{ github.sha }}." \
-            --prerelease --target "${{ github.sha }}"
+            --latest --target "${{ github.sha }}"
