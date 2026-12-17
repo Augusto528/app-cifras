@@ -122,7 +122,7 @@ class LibraryViewModel(
                 groups = src.groups,
                 // Separadores só no início da biblioteca e sem pesquisa digitada.
                 sections = if (folderId == null && f.query.isBlank() && src.groups.isNotEmpty()) {
-                    LibrarySearch.sections(shown, src.groups, showEmpty = !f.isActive)
+                    LibrarySearch.sections(shown, src.groups)
                 } else null,
                 upcomingEvents = src.upcomingEvents,
                 artists = src.songs.map { it.artist.trim() }.filter { it.isNotEmpty() }

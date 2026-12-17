@@ -134,7 +134,6 @@ fun LibraryScreen(
     var deletingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var syncDialog by remember { mutableStateOf(false) }
     // "Outras músicas" recolhida (os separadores de verdade guardam isso no banco).
-    var othersCollapsed by rememberSaveable { mutableStateOf(false) }
     var scoreQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -421,13 +420,13 @@ fun LibraryScreen(
                             // Separadores: título recolhível e as músicas dele embaixo.
                             sections.forEach { section ->
                                 val group = section.group
-                                val collapsed = group?.collapsed ?: othersCollapsed
-                                item(key = "sep-" + (group?.id ?: "outras"), span = { GridItemSpan(maxLineSpan) }) {
+                                val collapsed = group?.collapsed ?: false
+                                if (group != null) item(key = "sep-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
                                     GroupHeader(
                                         group = group,
                                         count = section.songs.size,
                                         collapsed = collapsed,
-                                        onToggle = { if (group != null) viewModel.toggleGroup(group) else othersCollapsed = !othersCollapsed },
+                                        onToggle = { viewModel.toggleGroup(group) },
                                     )
                                 }
                                 if (!collapsed) items(section.songs, key = { it.id }) { song -> songCard(song) }
@@ -477,7 +476,7 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { deletingGroup = null },
             title = { Text("Excluir o separador \"${g.name}\"?") },
-            text = { Text("As músicas dele continuam na biblioteca, em \"Outras músicas\".") },
+            text = { Text("As músicas e partituras dele continuam na biblioteca, no fim da lista.") },
             confirmButton = { TextButton(onClick = { viewModel.deleteGroup(g.id); deletingGroup = null }) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { deletingGroup = null }) { Text("Cancelar") } },
         )

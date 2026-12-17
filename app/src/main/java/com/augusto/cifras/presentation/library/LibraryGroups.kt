@@ -88,7 +88,7 @@ fun GroupPicker(
 
 /** Título de um separador na tela inicial. Tocar recolhe ou mostra as músicas dele. */
 @Composable
-fun GroupHeader(group: LibraryGroup?, count: Int, collapsed: Boolean, onToggle: () -> Unit, otherLabel: String = "Outras músicas") {
+fun GroupHeader(group: LibraryGroup, count: Int, collapsed: Boolean, onToggle: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = if (collapsed) "Mostrar" else "Recolher", onClick = onToggle)
@@ -102,7 +102,7 @@ fun GroupHeader(group: LibraryGroup?, count: Int, collapsed: Boolean, onToggle: 
                 modifier = Modifier.rotate(if (collapsed) -90f else 0f),
             )
             Text(
-                group?.name ?: otherLabel,
+                group.name,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
@@ -187,7 +187,7 @@ fun MoveToGroupDialog(
         text = {
             LazyColumn(Modifier.heightIn(max = 400.dp)) {
                 item {
-                    GroupRow("Nenhum (Outras músicas)", current == null && count == 1) { onPick(null) }
+                    GroupRow("Nenhum (fica no fim, sem separador)", current == null && count == 1) { onPick(null) }
                 }
                 items(groups, key = { it.id }) { g -> GroupRow(g.name, g.id == current && count == 1) { onPick(g.id) } }
             }

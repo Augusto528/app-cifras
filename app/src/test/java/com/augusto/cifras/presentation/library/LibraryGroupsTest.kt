@@ -17,7 +17,7 @@ class LibraryGroupsTest {
     @Test
     fun songsGoUnderTheirSeparatorAndTheRestAtTheEnd() {
         val songs = listOf(song("a", group = "g2"), song("b", group = "g1"), song("c"), song("d", group = "sumiu"))
-        val sections = LibrarySearch.sections(songs, listOf(louvor, natal), showEmpty = true)
+        val sections = LibrarySearch.sections(songs, listOf(louvor, natal))
         assertEquals(listOf("g1", "g2", null), sections.map { it.group?.id })
         assertEquals(listOf("b"), sections[0].songs.map { it.id })
         assertEquals(listOf("c", "d"), sections[2].songs.map { it.id })
@@ -25,7 +25,7 @@ class LibraryGroupsTest {
 
     @Test
     fun emptySeparatorsHiddenWhenFiltering() {
-        val sections = LibrarySearch.sections(listOf(song("a", group = "g1")), listOf(louvor, natal), showEmpty = false)
+        val sections = LibrarySearch.sections(listOf(song("a", group = "g1")), listOf(louvor, natal))
         assertEquals(listOf("g1"), sections.map { it.group?.id })
     }
 

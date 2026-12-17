@@ -135,20 +135,21 @@ object LibrarySearch {
     fun sections(
         songs: List<SongSummary>,
         groups: List<com.augusto.cifras.domain.model.LibraryGroup>,
-        showEmpty: Boolean,
-    ): List<GroupSection> = grouped(songs, groups, showEmpty) { it.groupId }.map { (g, list) -> GroupSection(g, list) }
+    ): List<GroupSection> = grouped(songs, groups) { it.groupId }.map { (g, list) -> GroupSection(g, list) }
 
-    /** Separa itens (cifras ou partituras) pelos separadores, na ordem deles; os sem separador vão no fim. */
+    /**
+     * Separa itens (cifras ou partituras) pelos separadores, na ordem deles. Separador sem nenhum
+     * item nesta aba não aparece; os itens sem separador vão no fim (grupo nulo, sem título).
+     */
     fun <T> grouped(
         items: List<T>,
         groups: List<com.augusto.cifras.domain.model.LibraryGroup>,
-        showEmpty: Boolean,
         groupOf: (T) -> String?,
     ): List<Pair<com.augusto.cifras.domain.model.LibraryGroup?, List<T>>> {
         if (groups.isEmpty()) return listOf(null to items)
         val ids = groups.mapTo(HashSet()) { it.id }
         val byGroup = items.groupBy { groupOf(it)?.takeIf { g -> g in ids } }
-        val out = groups.map { it to byGroup[it.id].orEmpty() }.filter { showEmpty || it.second.isNotEmpty() }
+        val out = groups.map { it to byGroup[it.id].orEmpty() }.filter { it.second.isNotEmpty() }
         val rest = byGroup[null].orEmpty()
         return if (rest.isEmpty()) out else out + (null to rest)
     }

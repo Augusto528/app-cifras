@@ -181,7 +181,6 @@ fun ScoreLibrary(
     onMoveToGroup: (Score) -> Unit = {},
     showRecent: Boolean = false,
 ) {
-    var othersCollapsed by rememberSaveable { mutableStateOf(false) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
     val setlists by viewModel.allSetlists.collectAsStateWithLifecycle()
@@ -263,15 +262,14 @@ fun ScoreLibrary(
             if (groups.isEmpty()) {
                 items(visible, key = { it.id }) { card(it) }
             } else {
-                LibrarySearch.grouped(visible, groups, showEmpty = !filters.isActive) { it.groupId }.forEach { (group, list) ->
-                    val collapsed = group?.collapsed ?: othersCollapsed
-                    item(key = "sep-" + (group?.id ?: "outras"), span = { GridItemSpan(maxLineSpan) }) {
+                LibrarySearch.grouped(visible, groups) { it.groupId }.forEach { (group, list) ->
+                    val collapsed = group?.collapsed ?: false
+                    if (group != null) item(key = "sep-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
                         GroupHeader(
                             group = group,
                             count = list.size,
                             collapsed = collapsed,
-                            onToggle = { if (group != null) onToggleGroup(group) else othersCollapsed = !othersCollapsed },
-                            otherLabel = "Outras partituras",
+                            onToggle = { onToggleGroup(group) },
                         )
                     }
                     if (!collapsed) items(list, key = { it.id }) { card(it) }
