@@ -130,7 +130,6 @@ internal fun FilterButton(
     onChange: (LibraryFilters) -> Unit,
     artists: List<String>,
     keys: List<String> = emptyList(),
-    chords: List<String> = emptyList(),
     /** "12 de 30"; nulo esconde a contagem. */
     countText: String? = null,
 ) {
@@ -172,9 +171,6 @@ internal fun FilterButton(
                 }
                 if (keys.isNotEmpty()) Section("Tom") {
                     keys.forEach { k -> FilterChip(filters.key == k, { onChange(filters.copy(key = k.takeIf { filters.key != k })) }, { Text(k) }) }
-                }
-                if (chords.isNotEmpty()) Section("Usa o acorde") {
-                    chords.forEach { c -> FilterChip(filters.chord == c, { onChange(filters.copy(chord = c.takeIf { filters.chord != c })) }, { Text(c) }) }
                 }
                 if (artists.isNotEmpty()) Section("Artista") {
                     artists.forEach { a ->

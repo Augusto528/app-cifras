@@ -374,7 +374,6 @@ fun LibraryScreen(
                             viewModel::setFilters,
                             artists = state.artists,
                             keys = state.keys,
-                            chords = state.chordOptions,
                             countText = "${state.songs.size} de ${state.totalCount}",
                         )
                     }
@@ -434,7 +433,7 @@ fun LibraryScreen(
                             items(state.songs, key = { it.id }) { song -> songCard(song) }
                         } else {
                             // Separadores: título recolhível e as músicas dele embaixo.
-                            sections.forEach { section ->
+                            sections.forEachIndexed { i, section ->
                                 val group = section.group
                                 val collapsed = group?.collapsed ?: false
                                 if (group != null) item(key = "sep-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
@@ -444,7 +443,7 @@ fun LibraryScreen(
                                         collapsed = collapsed,
                                         onToggle = { viewModel.toggleGroup(group) },
                                     )
-                                }
+                                } else if (i > 0) item(key = "fim-separadores", span = { GridItemSpan(maxLineSpan) }) { UngroupedDivider() }
                                 if (!collapsed) items(section.songs, key = { it.id }) { song -> songCard(song) }
                             }
                         }

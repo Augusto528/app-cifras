@@ -1,6 +1,7 @@
 package com.augusto.cifras.presentation.library
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -234,4 +235,16 @@ fun GroupNameDialog(title: String, initial: String, onDismiss: () -> Unit, onSav
         confirmButton = { TextButton(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
+}
+
+/** Traço curto que separa o último separador das músicas sem separador, no fim da lista. */
+@Composable
+fun UngroupedDivider() {
+    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(width = 96.dp, height = 3.dp)
+                .background(MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
+        )
+    }
 }

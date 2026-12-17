@@ -48,7 +48,6 @@ data class LibraryUiState(
     val scoresInFolder: Set<String>? = null,
     /** Tons e acordes usados na biblioteca, para os filtros. */
     val keys: List<String> = emptyList(),
-    val chordOptions: List<String> = emptyList(),
     val groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
     /** Músicas por separador no início da biblioteca; nulo = lista simples (pasta ou pesquisa). */
     val sections: List<GroupSection>? = null,
@@ -118,7 +117,6 @@ class LibraryViewModel(
                 filters = f,
                 songs = shown,
                 keys = LibrarySearch.keysOf(src.songs),
-                chordOptions = LibrarySearch.chordsOf(LibrarySearch.mainVersions(src.songs)),
                 groups = src.groups,
                 // Separadores só no início da biblioteca e sem pesquisa digitada.
                 sections = if (folderId == null && f.query.isBlank() && src.groups.isNotEmpty()) {
@@ -157,7 +155,6 @@ class LibraryViewModel(
     fun clearFilters() = filters.update { LibraryFilters(sort = it.sort) }
     fun setKey(key: String?) = filters.update { it.copy(key = key) }
     fun setFilters(f: LibraryFilters) = filters.update { f.copy(query = it.query) }
-    fun setChord(chord: String?) = filters.update { it.copy(chord = chord) }
 
     // Separadores da tela inicial.
     fun createGroup(name: String, songIds: List<String> = emptyList(), scoreIds: List<String> = emptyList()) {

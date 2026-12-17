@@ -252,7 +252,7 @@ fun ScoreLibrary(
             if (groups.isEmpty()) {
                 items(visible, key = { it.id }) { card(it) }
             } else {
-                LibrarySearch.grouped(visible, groups) { it.groupId }.forEach { (group, list) ->
+                LibrarySearch.grouped(visible, groups) { it.groupId }.forEachIndexed { i, (group, list) ->
                     val collapsed = group?.collapsed ?: false
                     if (group != null) item(key = "sep-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
                         GroupHeader(
@@ -261,7 +261,7 @@ fun ScoreLibrary(
                             collapsed = collapsed,
                             onToggle = { onToggleGroup(group) },
                         )
-                    }
+                    } else if (i > 0) item(key = "fim-separadores", span = { GridItemSpan(maxLineSpan) }) { UngroupedDivider() }
                     if (!collapsed) items(list, key = { it.id }) { card(it) }
                 }
             }
