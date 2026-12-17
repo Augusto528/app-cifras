@@ -44,4 +44,11 @@ class LibraryGroupsTest {
         assertEquals("1", findDuplicateIn(library, "Tempo Perdido", "Legião")?.id)
         assertNull(findDuplicateIn(library, "Tempo Perdido", "Cover Band"))
     }
+
+    @Test
+    fun upcomingEventsAreTheNextThreeDaysWithSongs() {
+        fun ev(id: String, day: Long?, songs: Int = 3) = com.augusto.cifras.domain.model.Setlist(id, id, songs, 0, day)
+        val list = listOf(ev("depois", 104), ev("ontem", 99), ev("vazio", 101, songs = 0), ev("d3", 103), ev("hoje", 100), ev("sem", null))
+        assertEquals(listOf("hoje", "d3"), LibrarySearch.upcomingEvents(list, today = 100).map { it.id })
+    }
 }

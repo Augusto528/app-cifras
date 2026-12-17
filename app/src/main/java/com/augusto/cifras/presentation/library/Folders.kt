@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.augusto.cifras.presentation.components.ColorOption
 import com.augusto.cifras.presentation.components.ColorChooser
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -117,7 +119,7 @@ fun FolderRow(
 ) {
     if (folders.isEmpty()) return
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        val gap = 10.dp
+        val gap = 8.dp
         val showMore = folders.size > VISIBLE_FOLDERS
         val moreWidth = if (showMore) 104.dp else 0.dp
         val rowWidth = maxWidth - moreWidth - (if (showMore) gap else 0.dp)
@@ -145,36 +147,36 @@ fun FolderRow(
 @Composable
 private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modifier = Modifier) {
     var menu by remember { mutableStateOf(false) }
+    // Pílula de uma linha: ícone, nome e o número de itens.
     Surface(
-        shape = MaterialTheme.shapes.medium,
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.heightIn(min = 56.dp),
+        modifier = modifier.height(40.dp),
     ) {
         Row(
             Modifier
                 .combinedClickable(onClick = { actions.open(item.folder.id) }, onLongClick = { menu = true })
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Folder, contentDescription = null, tint = folderTint(item.folder))
-            Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                Text(
-                    item.folder.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    if (item.count == 1) "1 item" else "${item.count} itens",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-            }
+            Icon(Icons.Filled.Folder, contentDescription = null, tint = folderTint(item.folder), modifier = Modifier.size(20.dp))
+            Text(
+                item.folder.name,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = 8.dp),
+            )
+            Text(
+                item.count.toString(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { contentDescription = if (item.count == 1) "1 item" else "${item.count} itens" },
+            )
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Filled.MoreVert, contentDescription = "Opções da pasta", modifier = Modifier.size(20.dp))
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Opções da pasta", modifier = Modifier.size(18.dp))
                 }
                 FolderMenu(menu, { menu = false }, item.folder, actions)
             }

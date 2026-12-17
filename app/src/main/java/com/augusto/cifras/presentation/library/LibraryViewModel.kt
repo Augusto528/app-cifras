@@ -53,7 +53,8 @@ data class LibraryUiState(
     /** Músicas por separador no início da biblioteca; nulo = lista simples (pasta ou pesquisa). */
     val sections: List<GroupSection>? = null,
     /** Próximo repertório com data (hoje ou depois). */
-    val nextEvent: Setlist? = null,
+    /** Repertórios com data de hoje até daqui a 3 dias, o mais próximo primeiro. */
+    val upcomingEvents: List<Setlist> = emptyList(),
 )
 
 class LibraryViewModel(
@@ -78,7 +79,7 @@ class LibraryViewModel(
         val scores: List<Score>,
         val links: FolderLinks,
         val groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
-        val nextEvent: Setlist? = null,
+        val upcomingEvents: List<Setlist> = emptyList(),
     )
 
     private val sources = combine(
@@ -91,7 +92,7 @@ class LibraryViewModel(
         val day = today()
         src.copy(
             groups = g,
-            nextEvent = sl.filter { it.eventDate != null && it.eventDate >= day && it.songCount > 0 }.minByOrNull { it.eventDate!! },
+            upcomingEvents = LibrarySearch.upcomingEvents(sl, day),
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, Sources(emptyList(), emptyList(), emptyList(), FolderLinks()))
 
@@ -123,7 +124,7 @@ class LibraryViewModel(
                 sections = if (folderId == null && f.query.isBlank() && src.groups.isNotEmpty()) {
                     LibrarySearch.sections(shown, src.groups, showEmpty = !f.isActive)
                 } else null,
-                nextEvent = src.nextEvent,
+                upcomingEvents = src.upcomingEvents,
                 artists = src.songs.map { it.artist.trim() }.filter { it.isNotEmpty() }
                     .distinctBy { TextNormalizer.normalize(it) }
                     .sortedBy { TextNormalizer.normalize(it) },

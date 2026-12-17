@@ -76,6 +76,11 @@ object LibrarySearch {
             .sortedBy { TextNormalizer.normalize(it) }
 
     /** Últimas músicas abertas, da mais recente para a mais antiga. */
+    /** Repertórios com músicas marcados de [today] até [today] + [days], o mais próximo primeiro. */
+    fun upcomingEvents(setlists: List<com.augusto.cifras.domain.model.Setlist>, today: Long, days: Int = 3) =
+        setlists.filter { s -> s.songCount > 0 && s.eventDate?.let { it in today..today + days } == true }
+            .sortedBy { it.eventDate }
+
     fun recent(songs: List<SongSummary>, limit: Int = 10): List<SongSummary> =
         songs.filter { it.lastOpenedAt != null }.sortedByDescending { it.lastOpenedAt }.take(limit)
 

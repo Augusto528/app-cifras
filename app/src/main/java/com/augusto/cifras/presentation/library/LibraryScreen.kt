@@ -1,5 +1,14 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.foundation.layout.windowInsetsPadding
 import com.augusto.cifras.presentation.theme.AccentTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalConfiguration
@@ -120,6 +129,7 @@ fun LibraryScreen(
         factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository, container.folderRepository, container.deletions) } }
     )
     var groupTarget by remember { mutableStateOf<List<String>?>(null) }
+    var creatingGroup by remember { mutableStateOf(false) }
     var renamingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var deletingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var syncDialog by remember { mutableStateOf(false) }
@@ -220,7 +230,8 @@ fun LibraryScreen(
                             { groupTarget = selection.songs.toList() }
                         } else null,
                     )
-                } else TopAppBar(
+                } else Box {
+                TopAppBar(
                     title = { Text(if (showScores) "Partituras" else "Cifras", fontWeight = FontWeight.SemiBold) },
                     actions = {
                         val syncing by container.stageSync.role.collectAsStateWithLifecycle()
@@ -237,6 +248,16 @@ fun LibraryScreen(
                         }
                     },
                 )
+                // Pílula dos eventos dos próximos dias, no centro da barra.
+                if (state.upcomingEvents.isNotEmpty()) Box(
+                    Modifier
+                        .matchParentSize()
+                        .windowInsetsPadding(TopAppBarDefaults.windowInsets),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EventPill(state.upcomingEvents, onOpen = onOpenSetlist, onPlay = onPlaySetlist)
+                }
+                }
             },
             floatingActionButton = {
                 val openFolder = state.path.lastOrNull()
@@ -259,6 +280,7 @@ fun LibraryScreen(
                     onCreateSetlist = onCreateSetlist,
                     onImportPdf = importPdf,
                     onNewFolder = { creatingFolder = true },
+                    onNewGroup = { creatingGroup = true },
                 )
             },
         ) { padding ->
@@ -273,7 +295,9 @@ fun LibraryScreen(
                         onValueChange = { scoreQuery = it },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        shape = CircleShape,
+                        colors = pillFieldColors(),
                         placeholder = { Text("Pesquisar partituras") },
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = {
@@ -315,7 +339,9 @@ fun LibraryScreen(
                     onValueChange = viewModel::onQueryChange,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = CircleShape,
+                    colors = pillFieldColors(),
                     placeholder = { Text("Pesquisar por título, artista ou trecho da letra") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                     trailingIcon = {
@@ -380,12 +406,6 @@ fun LibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = gridModifier,
                     ) {
-                        val event = state.nextEvent
-                        if (!state.filters.isActive && state.folderId == null && event != null) {
-                            item(key = "proximo-evento", span = { GridItemSpan(maxLineSpan) }) {
-                                NextEventCard(event, onOpen = { onOpenSetlist(event.id) }, onPlay = { onPlaySetlist(event.id) })
-                            }
-                        }
                         if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
                             item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
                                 RecentRow(state.recent, state.mostPlayed, openSong)
@@ -421,6 +441,9 @@ fun LibraryScreen(
         }
     }
 
+    if (creatingGroup) {
+        GroupNameDialog("Novo separador", "", onDismiss = { creatingGroup = false }) { viewModel.createGroup(it); creatingGroup = false }
+    }
     groupTarget?.let { ids ->
         MoveToGroupDialog(
             groups = state.groups,
@@ -852,6 +875,7 @@ private fun LibraryActions(
     onCreateSetlist: () -> Unit,
     onImportPdf: () -> Unit,
     onNewFolder: () -> Unit,
+    onNewGroup: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -884,6 +908,11 @@ private fun LibraryActions(
                     onClick = { menu = false; onNewFolder() },
                 )
                 DropdownMenuItem(
+                    text = { Text("Novo separador") },
+                    leadingIcon = { Icon(Icons.Filled.Bookmark, contentDescription = null) },
+                    onClick = { menu = false; onNewGroup() },
+                )
+                DropdownMenuItem(
                     text = { Text("Criar repertório") },
                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
                     onClick = { menu = false; onCreateSetlist() },
@@ -893,96 +922,140 @@ private fun LibraryActions(
     }
 }
 
-/** Linha de músicas abertas recentemente, no topo da biblioteca. */
+/** Linha de músicas abertas recentemente (ou mais tocadas), em pílulas de uma linha. */
 @Composable
 private fun RecentRow(recent: List<SongSummary>, mostPlayed: List<SongSummary>, onOpenSong: (String) -> Unit) {
     var showMostPlayed by rememberSaveable { mutableStateOf(false) }
     val songs = if (showMostPlayed && mostPlayed.isNotEmpty()) mostPlayed else recent
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            listOf(false to "Recentes", true to "Mais tocadas").forEach { (most, label) ->
-                if (most && mostPlayed.isEmpty()) return@forEach
-                val active = showMostPlayed == most
-                Text(
-                    label,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { showMostPlayed = most },
-                )
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        item(key = "modo") {
+            TextButton(
+                onClick = { showMostPlayed = !showMostPlayed },
+                enabled = mostPlayed.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 8.dp),
+            ) {
+                Text(if (showMostPlayed) "Mais tocadas" else "Recentes", fontWeight = FontWeight.SemiBold)
+                if (mostPlayed.isNotEmpty()) Icon(Icons.Filled.SwapHoriz, contentDescription = "Trocar entre recentes e mais tocadas", modifier = Modifier.padding(start = 4.dp).size(18.dp))
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(songs, key = { "r-" + it.id }) { song ->
-                Surface(
-                    onClick = { onOpenSong(song.id) },
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.width(200.dp),
-                ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        Text(
-                            song.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            listOfNotNull(
-                                song.artist.ifBlank { null },
-                                song.originalKey,
-                                if (showMostPlayed) "${song.playCount}×" else null,
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+        items(songs, key = { "r-" + it.id }) { song ->
+            Surface(
+                onClick = { onOpenSong(song.id) },
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.widthIn(max = 240.dp),
+            ) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    val extra = if (showMostPlayed) "${song.playCount}×" else song.originalKey
+                    if (extra != null) Text(
+                        extra,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
                 }
             }
         }
     }
 }
 
-
-/** Próximo repertório com data, com atalhos para abrir e para tocar em sequência. */
+/** Campo de busca em forma de pílula, preenchido e sem contorno. */
 @Composable
-private fun NextEventCard(event: com.augusto.cifras.domain.model.Setlist, onOpen: () -> Unit, onPlay: () -> Unit) {
-    val day = event.eventDate ?: return
-    val today = java.time.LocalDate.now().toEpochDay()
-    val date = java.time.LocalDate.ofEpochDay(day)
-    val whenText = when (day - today) {
-        0L -> "Hoje"
-        1L -> "Amanhã"
-        else -> date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d/M", java.util.Locale.forLanguageTag("pt-BR")))
-            .replaceFirstChar { it.uppercase() }
-    }
-    Card(
-        onClick = onOpen,
-        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        modifier = Modifier.fillMaxWidth(),
+private fun pillFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+)
+
+/**
+ * Eventos dos próximos 3 dias numa pílula no topo: nome, data, número de músicas e o botão de
+ * tocar em sequência. Com mais de um evento, arrasta-se para os lados dentro dela.
+ */
+@Composable
+private fun EventPill(
+    events: List<com.augusto.cifras.domain.model.Setlist>,
+    onOpen: (String) -> Unit,
+    onPlay: (String) -> Unit,
+) {
+    val pager = androidx.compose.foundation.pager.rememberPagerState { events.size }
+    val dateFormat = remember { java.time.format.DateTimeFormatter.ofPattern("dd/MM") }
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.widthIn(max = 400.dp).height(44.dp),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Próximo evento · $whenText", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(event.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    listOfNotNull(
-                        if (event.songCount == 1) "1 música" else "${event.songCount} músicas",
-                        event.totalSeconds.takeIf { it > 0 }?.let { "≈ ${(it + 59) / 60} min" },
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
+        Box {
+            androidx.compose.foundation.pager.HorizontalPager(state = pager) { page ->
+                val event = events[page]
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .clickable { onOpen(event.id) }
+                        .padding(start = 18.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        event.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    PillDivider()
+                    Text(
+                        java.time.LocalDate.ofEpochDay(event.eventDate ?: 0).format(dateFormat),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    PillDivider()
+                    Text(
+                        event.songCount.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.semantics { contentDescription = "${event.songCount} músicas" },
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    androidx.compose.material3.FilledIconButton(
+                        onClick = { onPlay(event.id) },
+                        modifier = Modifier.size(36.dp),
+                    ) { Icon(Icons.Filled.PlayArrow, contentDescription = "Tocar ${event.name} em sequência") }
+                }
             }
-            androidx.compose.material3.Button(onClick = onPlay) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                Text("Tocar em sequência", modifier = Modifier.padding(start = 6.dp))
+            if (events.size > 1) Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                repeat(events.size) { i ->
+                    Box(
+                        Modifier
+                            .size(4.dp)
+                            .background(
+                                LocalContentColor.current.copy(alpha = if (i == pager.currentPage) 0.9f else 0.35f),
+                                CircleShape,
+                            )
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun PillDivider() {
+    Box(
+        Modifier
+            .padding(horizontal = 10.dp)
+            .width(1.dp)
+            .height(16.dp)
+            .background(LocalContentColor.current.copy(alpha = 0.35f))
+    )
 }
 
 /** Cifras e partituras escolhidas para uma ação. */
