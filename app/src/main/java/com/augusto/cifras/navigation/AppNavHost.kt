@@ -1,5 +1,9 @@
 package com.augusto.cifras.navigation
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.augusto.cifras.appContainer
+import androidx.compose.ui.platform.LocalContext
+import com.augusto.cifras.presentation.theme.AccentTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -42,6 +46,10 @@ fun AppNavHost(
     onSharedTextConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
+    val appSettings by LocalContext.current.appContainer.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
+    // Cor de cada área; nulo (ainda carregando) mantém a do sistema.
+    val songColor = appSettings?.accentColor
+    val setlistColor = appSettings?.setlistAccentColor
     // Aba da tela inicial (cifras ou partituras), escolhida na barra de baixo.
     var showScores by rememberSaveable { mutableStateOf(false) }
     val backStack by navController.currentBackStackEntryAsState()
@@ -70,7 +78,16 @@ fun AppNavHost(
         }
     }
     Scaffold(
-        bottomBar = { if (tab != null) MainNavigationBar(tab, goTab) },
+        bottomBar = {
+            if (tab != null) AccentTheme(
+                when (tab) {
+                    0 -> songColor
+                    1 -> appSettings?.scoreAccentColor
+                    2 -> setlistColor
+                    else -> null
+                }
+            ) { MainNavigationBar(tab, goTab) }
+        },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { outer ->
     NavHost(
@@ -97,6 +114,7 @@ fun AppNavHost(
         }
         composable<SongViewerRoute> { entry ->
             val route = entry.toRoute<SongViewerRoute>()
+            AccentTheme(songColor) {
             SongViewerScreen(
                 songId = route.songId,
                 scoreId = route.scoreId,
@@ -106,9 +124,11 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onEdit = { id -> navController.navigate(SongEditorRoute(id)) },
             )
+            }
         }
         composable<SongEditorRoute> { entry ->
             val route = entry.toRoute<SongEditorRoute>()
+            AccentTheme(songColor) {
             SongEditorScreen(
                 songId = route.songId,
                 folderId = route.folderId,
@@ -125,16 +145,20 @@ fun AppNavHost(
                 },
                 onDeleted = { navController.popBackStack(LibraryRoute, inclusive = false) },
             )
+            }
         }
         composable<SetlistsRoute> { entry ->
+            AccentTheme(setlistColor) {
             SetlistsScreen(
                 startCreating = entry.toRoute<SetlistsRoute>().create,
                 onBack = { navController.popBackStack() },
                 onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
             )
+            }
         }
         composable<SetlistDetailRoute> { entry ->
             val route = entry.toRoute<SetlistDetailRoute>()
+            AccentTheme(setlistColor) {
             SetlistDetailScreen(
                 setlistId = route.setlistId,
                 onBack = { navController.popBackStack() },
@@ -142,9 +166,11 @@ fun AppNavHost(
                     navController.navigate(SongViewerRoute(entry.songId, route.setlistId, index, entry.scoreId))
                 },
             )
+            }
         }
         composable<ImportRoute> { entry ->
             val route = entry.toRoute<ImportRoute>()
+            AccentTheme(songColor) {
             ImportScreen(
                 sharedText = route.sharedText,
                 folderId = route.folderId,
@@ -156,9 +182,11 @@ fun AppNavHost(
                     }
                 },
             )
+            }
         }
         composable<WebImportRoute> { entry ->
             val route = entry.toRoute<WebImportRoute>()
+            AccentTheme(songColor) {
             WebImportScreen(
                 startUrl = route.url,
                 onClose = { navController.popBackStack() },
@@ -169,6 +197,7 @@ fun AppNavHost(
                     }
                 },
             )
+            }
         }
         composable<ChordDictionaryRoute> {
             ChordDictionaryScreen(onBack = { navController.popBackStack() })

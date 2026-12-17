@@ -63,7 +63,8 @@ fun CifrasTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val colorScheme = remember(dark, settings.accentColor) { buildScheme(settings.accentColor, dark) }
+    // Cifras, partituras e repertórios trocam a cor nas próprias telas (AccentTheme); o resto usa a do sistema.
+    val colorScheme = remember(dark, settings.systemAccentColor) { buildScheme(settings.systemAccentColor, dark) }
     val sheetColors = remember(dark, settings.effectiveChordColor, settings.chordStyle) {
         val chord = accentShade(settings.effectiveChordColor, dark)
         SheetColors(

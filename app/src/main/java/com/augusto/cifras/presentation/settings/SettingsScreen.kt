@@ -149,6 +149,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         scope.launch { repo.setScoreAccentColor(c) }
                                     }
                                 }
+                                Option("Cor dos repertórios") {
+                                    ColorPalette(selected = settings.setlistAccentColor, dark = dark) { c ->
+                                        scope.launch { repo.setSetlistAccentColor(c) }
+                                    }
+                                }
+                                Option("Cor do sistema (configurações, acordes e o resto do app)") {
+                                    ColorPalette(selected = settings.systemAccentColor, dark = dark) { c ->
+                                        scope.launch { repo.setSystemAccentColor(c) }
+                                    }
+                                }
                                 Option("Prévia na biblioteca") {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Switch(

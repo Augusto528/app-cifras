@@ -203,7 +203,7 @@ fun LibraryScreen(
         }
     }
 
-    AccentTheme(if (showScores) splitSetting?.scoreAccentColor else null) {
+    AccentTheme(if (showScores) splitSetting?.scoreAccentColor else splitSetting?.accentColor) {
         Scaffold(
             topBar = {
                 if (selection.active) {

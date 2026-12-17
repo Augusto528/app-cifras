@@ -87,6 +87,10 @@ data class AppSettings(
     val accentColor: Long = PaletteColor.ORANGE.argb,
     /** Cor de destaque das partituras (ARGB); escolhida à parte da das cifras. */
     val scoreAccentColor: Long = PaletteColor.ORANGE.argb,
+    /** Cor de destaque dos repertórios (ARGB). */
+    val setlistAccentColor: Long = PaletteColor.ORANGE.argb,
+    /** Cor do resto do app: configurações, acordes e o que não é cifra, partitura ou repertório. */
+    val systemAccentColor: Long = PaletteColor.ORANGE.argb,
     /** Últimas cores escolhidas em qualquer lugar do app, a mais recente primeiro. */
     val recentColors: List<Long> = emptyList(),
     /** Nulo: acordes usam a cor de destaque do app. */
@@ -137,6 +141,8 @@ class SettingsRepository(private val context: Context) {
         val CHORD_COLOR = stringPreferencesKey("chord_color")
         val ACCENT_ARGB = longPreferencesKey("accent_argb")
         val SCORE_ACCENT_ARGB = longPreferencesKey("score_accent_argb")
+        val SETLIST_ACCENT_ARGB = longPreferencesKey("setlist_accent_argb")
+        val SYSTEM_ACCENT_ARGB = longPreferencesKey("system_accent_argb")
         val CHORD_ARGB = longPreferencesKey("chord_argb")
         val RECENT_COLORS = stringPreferencesKey("recent_colors")
         val CHORD_STYLE = stringPreferencesKey("chord_style")
@@ -198,6 +204,9 @@ class SettingsRepository(private val context: Context) {
             accentColor = prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
             scoreAccentColor = prefs[Keys.SCORE_ACCENT_ARGB]
                 ?: prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
+            // Quem ainda não escolheu fica com a cor das cifras, como era antes.
+            setlistAccentColor = prefs[Keys.SETLIST_ACCENT_ARGB] ?: prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
+            systemAccentColor = prefs[Keys.SYSTEM_ACCENT_ARGB] ?: prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
             chordColor = prefs[Keys.CHORD_ARGB] ?: enumOrNull<PaletteColor>(prefs[Keys.CHORD_COLOR])?.argb,
             recentColors = decodeColors(prefs[Keys.RECENT_COLORS]),
             chordStyle = enumOrNull<ChordStyle>(prefs[Keys.CHORD_STYLE]) ?: ChordStyle.COLOR,
@@ -290,6 +299,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setScoreAccentColor(value: Long) {
         context.dataStore.edit { it[Keys.SCORE_ACCENT_ARGB] = value; pushRecent(it, value) }
+    }
+
+    suspend fun setSetlistAccentColor(value: Long) {
+        context.dataStore.edit { it[Keys.SETLIST_ACCENT_ARGB] = value; pushRecent(it, value) }
+    }
+
+    suspend fun setSystemAccentColor(value: Long) {
+        context.dataStore.edit { it[Keys.SYSTEM_ACCENT_ARGB] = value; pushRecent(it, value) }
     }
 
     /** Guarda uma cor escolhida fora das configurações (pasta, separador) entre as recentes. */
