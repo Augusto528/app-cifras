@@ -129,7 +129,7 @@ fun LibraryScreen(
         factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository, container.folderRepository, container.deletions) } }
     )
     var groupTarget by remember { mutableStateOf<List<String>?>(null) }
-    var creatingGroup by remember { mutableStateOf(false) }
+    var managingGroups by remember { mutableStateOf(false) }
     var renamingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var deletingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var syncDialog by remember { mutableStateOf(false) }
@@ -280,7 +280,7 @@ fun LibraryScreen(
                     onCreateSetlist = onCreateSetlist,
                     onImportPdf = importPdf,
                     onNewFolder = { creatingFolder = true },
-                    onNewGroup = { creatingGroup = true },
+                    onGroups = { managingGroups = true },
                 )
             },
         ) { padding ->
@@ -425,9 +425,6 @@ fun LibraryScreen(
                                         count = section.songs.size,
                                         collapsed = collapsed,
                                         onToggle = { if (group != null) viewModel.toggleGroup(group) else othersCollapsed = !othersCollapsed },
-                                        onRename = { renamingGroup = group },
-                                        onMove = { d -> group?.let { viewModel.shiftGroup(it.id, d) } },
-                                        onDelete = { deletingGroup = group },
                                     )
                                 }
                                 if (!collapsed) items(section.songs, key = { it.id }) { song -> songCard(song) }
@@ -441,8 +438,15 @@ fun LibraryScreen(
         }
     }
 
-    if (creatingGroup) {
-        GroupNameDialog("Novo separador", "", onDismiss = { creatingGroup = false }) { viewModel.createGroup(it); creatingGroup = false }
+    if (managingGroups) {
+        ManageGroupsDialog(
+            groups = state.groups,
+            onCreate = { viewModel.createGroup(it) },
+            onRename = { renamingGroup = it },
+            onMove = { g, d -> viewModel.shiftGroup(g.id, d) },
+            onDelete = { deletingGroup = it },
+            onDismiss = { managingGroups = false },
+        )
     }
     groupTarget?.let { ids ->
         MoveToGroupDialog(
@@ -875,7 +879,7 @@ private fun LibraryActions(
     onCreateSetlist: () -> Unit,
     onImportPdf: () -> Unit,
     onNewFolder: () -> Unit,
-    onNewGroup: () -> Unit,
+    onGroups: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -908,9 +912,9 @@ private fun LibraryActions(
                     onClick = { menu = false; onNewFolder() },
                 )
                 DropdownMenuItem(
-                    text = { Text("Novo separador") },
+                    text = { Text("Separadores") },
                     leadingIcon = { Icon(Icons.Filled.Bookmark, contentDescription = null) },
-                    onClick = { menu = false; onNewGroup() },
+                    onClick = { menu = false; onGroups() },
                 )
                 DropdownMenuItem(
                     text = { Text("Criar repertório") },

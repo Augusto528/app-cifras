@@ -18,6 +18,10 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -82,25 +86,13 @@ fun GroupPicker(
     }
 }
 
-/**
- * Título de um separador na tela inicial. Tocar recolhe ou mostra as músicas dele; o menu
- * renomeia, muda a ordem ou exclui.
- */
+/** Título de um separador na tela inicial. Tocar recolhe ou mostra as músicas dele. */
 @Composable
-fun GroupHeader(
-    group: LibraryGroup?,
-    count: Int,
-    collapsed: Boolean,
-    onToggle: () -> Unit,
-    onRename: () -> Unit = {},
-    onMove: (Int) -> Unit = {},
-    onDelete: () -> Unit = {},
-) {
-    var menu by remember { mutableStateOf(false) }
+fun GroupHeader(group: LibraryGroup?, count: Int, collapsed: Boolean, onToggle: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = if (collapsed) "Mostrar" else "Recolher", onClick = onToggle)
-                .padding(vertical = 4.dp),
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -122,19 +114,59 @@ fun GroupHeader(
                 "  $count",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
             )
-            if (group != null) Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Opções do separador") }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text("Renomear") }, onClick = { menu = false; onRename() })
-                    DropdownMenuItem(text = { Text("Mover para cima") }, onClick = { menu = false; onMove(-1) })
-                    DropdownMenuItem(text = { Text("Mover para baixo") }, onClick = { menu = false; onMove(1) })
-                    DropdownMenuItem(text = { Text("Excluir separador") }, onClick = { menu = false; onDelete() })
-                }
-            }
         }
         HorizontalDivider()
+    }
+}
+
+/** Tela dos separadores (aberta pelo botão +): criar, renomear, mudar a ordem e excluir. */
+@Composable
+fun ManageGroupsDialog(
+    groups: List<LibraryGroup>,
+    onCreate: (String) -> Unit,
+    onRename: (LibraryGroup) -> Unit,
+    onMove: (LibraryGroup, Int) -> Unit,
+    onDelete: (LibraryGroup) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var creating by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Separadores") },
+        text = {
+            if (groups.isEmpty()) {
+                Text(
+                    "Separadores dividem a tela inicial em blocos com nome, que abrem e fecham. Crie um e depois " +
+                        "escolha o separador de cada música no menu dela, ao selecionar várias ou ao importar.",
+                )
+            } else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(groups, key = { it.id }) { g ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            g.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp),
+                        )
+                        IconButton(onClick = { onMove(g, -1) }, enabled = g != groups.first()) {
+                            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Subir ${g.name}")
+                        }
+                        IconButton(onClick = { onMove(g, 1) }, enabled = g != groups.last()) {
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Descer ${g.name}")
+                        }
+                        IconButton(onClick = { onRename(g) }) { Icon(Icons.Filled.Edit, contentDescription = "Renomear ${g.name}") }
+                        IconButton(onClick = { onDelete(g) }) { Icon(Icons.Filled.Delete, contentDescription = "Excluir ${g.name}") }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { creating = true }) { Text("Novo separador") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
+    )
+    if (creating) {
+        GroupNameDialog("Novo separador", "", onDismiss = { creating = false }) { onCreate(it); creating = false }
     }
 }
 
