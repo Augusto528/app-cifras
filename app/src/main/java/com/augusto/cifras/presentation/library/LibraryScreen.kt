@@ -303,7 +303,19 @@ fun LibraryScreen(
                         },
                         singleLine = true,
                     )
-                    ScoreFilterBar(scoreViewModel)
+                    val scoreFilters by scoreViewModel.filters.collectAsStateWithLifecycle()
+                    val atRoot = state.folderId == null && scoreQuery.isBlank()
+                    QuickRow(
+                        if (atRoot) LibrarySearch.recentScores(state.allScores).map { RecentItem(it.id, it.title, null, it.playCount) } else emptyList(),
+                        if (atRoot) LibrarySearch.mostPlayedScores(state.allScores).map { RecentItem(it.id, it.title, null, it.playCount) } else emptyList(),
+                        openScore,
+                    ) {
+                        FilterButton(
+                            scoreFilters,
+                            scoreViewModel::setFilters,
+                            artists = LibrarySearch.artistsOf(state.allScores.map { it.artist }),
+                        )
+                    }
                     folderHeader()
                     LibrarySplit(
                         preview,
@@ -326,7 +338,6 @@ fun LibraryScreen(
                                 groups = if (state.folderId == null && scoreQuery.isBlank()) state.groups else emptyList(),
                                 onToggleGroup = viewModel::toggleGroup,
                                 onMoveToGroup = { groupTarget = Targets(emptyList(), listOf(it.id)) },
-                                showRecent = state.folderId == null && scoreQuery.isBlank(),
                             )
                         }
                     }
@@ -352,7 +363,21 @@ fun LibraryScreen(
                     singleLine = true,
                 )
                 if (state.totalCount > 0) {
-                    FilterBar(state, viewModel)
+                    val atRoot = state.folderId == null && state.filters.query.isBlank()
+                    QuickRow(
+                        if (atRoot) state.recent.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) } else emptyList(),
+                        if (atRoot) state.mostPlayed.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) } else emptyList(),
+                        openSong,
+                    ) {
+                        FilterButton(
+                            state.filters,
+                            viewModel::setFilters,
+                            artists = state.artists,
+                            keys = state.keys,
+                            chords = state.chordOptions,
+                            countText = "${state.songs.size} de ${state.totalCount}",
+                        )
+                    }
                 }
                 folderHeader()
 
@@ -404,15 +429,6 @@ fun LibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = gridModifier,
                     ) {
-                        if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
-                            item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
-                                RecentRow(
-                                    state.recent.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) },
-                                    state.mostPlayed.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) },
-                                    openSong,
-                                )
-                            }
-                        }
                         val sections = state.sections
                         if (sections == null) {
                             items(state.songs, key = { it.id }) { song -> songCard(song) }
@@ -782,103 +798,6 @@ private fun EmptyLibrary(onAddSong: () -> Unit, onImport: () -> Unit) {
     }
 }
 
-@Composable
-private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
-    val f = state.filters
-    var artistMenu by remember { mutableStateOf(false) }
-    var sortMenu by remember { mutableStateOf(false) }
-    var keyMenu by remember { mutableStateOf(false) }
-    var chordMenu by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FilterChip(
-            selected = f.favoritesOnly,
-            onClick = viewModel::toggleFavoritesOnly,
-            label = { Text("Favoritas") },
-            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) },
-        )
-        Box {
-            FilterChip(
-                selected = f.artist != null,
-                onClick = { artistMenu = true },
-                label = { Text(f.artist ?: "Artista") },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            )
-            DropdownMenu(expanded = artistMenu, onDismissRequest = { artistMenu = false }) {
-                DropdownMenuItem(text = { Text("Todos os artistas") }, onClick = { viewModel.setArtist(null); artistMenu = false })
-                state.artists.forEach { artist ->
-                    DropdownMenuItem(text = { Text(artist) }, onClick = { viewModel.setArtist(artist); artistMenu = false })
-                }
-            }
-        }
-        if (state.keys.isNotEmpty()) Box {
-            FilterChip(
-                selected = f.key != null,
-                onClick = { keyMenu = true },
-                label = { Text(f.key?.let { "Tom $it" } ?: "Tom") },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            )
-            DropdownMenu(expanded = keyMenu, onDismissRequest = { keyMenu = false }) {
-                DropdownMenuItem(text = { Text("Todos os tons") }, onClick = { viewModel.setKey(null); keyMenu = false })
-                state.keys.forEach { key ->
-                    DropdownMenuItem(text = { Text(key) }, onClick = { viewModel.setKey(key); keyMenu = false })
-                }
-            }
-        }
-        if (state.chordOptions.isNotEmpty()) Box {
-            FilterChip(
-                selected = f.chord != null,
-                onClick = { chordMenu = true },
-                label = { Text(f.chord?.let { "Usa $it" } ?: "Acorde") },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            )
-            DropdownMenu(expanded = chordMenu, onDismissRequest = { chordMenu = false }) {
-                DropdownMenuItem(text = { Text("Qualquer acorde") }, onClick = { viewModel.setChord(null); chordMenu = false })
-                state.chordOptions.forEach { chord ->
-                    DropdownMenuItem(text = { Text(chord) }, onClick = { viewModel.setChord(chord); chordMenu = false })
-                }
-            }
-        }
-        Box {
-            FilterChip(
-                selected = false,
-                onClick = { sortMenu = true },
-                label = {
-                    Text(
-                        "Ordem: " + when (f.sort) {
-                            LibrarySort.TITLE -> "título"
-                            LibrarySort.ARTIST -> "artista"
-                            LibrarySort.RECENT -> "recentes"
-                            LibrarySort.MOST_PLAYED -> "mais tocadas"
-                        }
-                    )
-                },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            )
-            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                DropdownMenuItem(text = { Text("Título") }, onClick = { viewModel.setSort(LibrarySort.TITLE); sortMenu = false })
-                DropdownMenuItem(text = { Text("Artista") }, onClick = { viewModel.setSort(LibrarySort.ARTIST); sortMenu = false })
-                DropdownMenuItem(text = { Text("Editadas recentemente") }, onClick = { viewModel.setSort(LibrarySort.RECENT); sortMenu = false })
-                DropdownMenuItem(text = { Text("Mais tocadas") }, onClick = { viewModel.setSort(LibrarySort.MOST_PLAYED); sortMenu = false })
-            }
-        }
-        if (f.isActive) {
-            TextButton(onClick = viewModel::clearFilters) { Text("Limpar") }
-        }
-        Text(
-            "${state.songs.size} de ${state.totalCount}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 /** Botão redondo de inserir, que abre as opções de criação (acordes e repertórios ficam na barra de baixo). */
 @Composable
 private fun LibraryActions(
@@ -929,53 +848,6 @@ private fun LibraryActions(
                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
                     onClick = { menu = false; onCreateSetlist() },
                 )
-            }
-        }
-    }
-}
-
-/** Item da linha de recentes: cifra ou partitura. */
-internal data class RecentItem(val id: String, val title: String, val detail: String?, val playCount: Int)
-
-/** Linha de músicas abertas recentemente (ou mais tocadas), em pílulas de uma linha. */
-@Composable
-internal fun RecentRow(recent: List<RecentItem>, mostPlayed: List<RecentItem>, onOpenSong: (String) -> Unit) {
-    var showMostPlayed by rememberSaveable { mutableStateOf(false) }
-    val songs = if (showMostPlayed && mostPlayed.isNotEmpty()) mostPlayed else recent
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        item(key = "modo") {
-            TextButton(
-                onClick = { showMostPlayed = !showMostPlayed },
-                enabled = mostPlayed.isNotEmpty(),
-                contentPadding = PaddingValues(horizontal = 8.dp),
-            ) {
-                Text(if (showMostPlayed) "Mais tocadas" else "Recentes", fontWeight = FontWeight.SemiBold)
-                if (mostPlayed.isNotEmpty()) Icon(Icons.Filled.SwapHoriz, contentDescription = "Trocar entre recentes e mais tocadas", modifier = Modifier.padding(start = 4.dp).size(18.dp))
-            }
-        }
-        items(songs, key = { "r-" + it.id }) { song ->
-            Surface(
-                onClick = { onOpenSong(song.id) },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.widthIn(max = 240.dp),
-            ) {
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        song.title,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    val extra = if (showMostPlayed) "${song.playCount}×" else song.detail
-                    if (extra != null) Text(
-                        extra,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                }
             }
         }
     }

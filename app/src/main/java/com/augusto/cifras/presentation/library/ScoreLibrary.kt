@@ -130,6 +130,7 @@ class ScoreLibraryViewModel(
     fun toggleFavoritesOnly() = _filters.update { it.copy(favoritesOnly = !it.favoritesOnly) }
     fun setArtist(artist: String?) = _filters.update { it.copy(artist = artist) }
     fun setSort(sort: LibrarySort) = _filters.update { it.copy(sort = sort) }
+    fun setFilters(f: LibraryFilters) = _filters.update { f }
     fun clearFilters() = _filters.update { LibraryFilters(sort = it.sort) }
 
     fun toggleFavorite(score: Score) {
@@ -179,7 +180,6 @@ fun ScoreLibrary(
     groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
     onToggleGroup: (com.augusto.cifras.domain.model.LibraryGroup) -> Unit = {},
     onMoveToGroup: (Score) -> Unit = {},
-    showRecent: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
@@ -248,16 +248,6 @@ fun ScoreLibrary(
                     selection = selection,
                     onMoveToGroup = { onMoveToGroup(score) },
                 )
-            }
-            val recent = LibrarySearch.recentScores(state.scores)
-            if (showRecent && !filters.isActive && recent.isNotEmpty()) {
-                item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
-                    RecentRow(
-                        recent.map { RecentItem(it.id, it.title, null, it.playCount) },
-                        LibrarySearch.mostPlayedScores(state.scores).map { RecentItem(it.id, it.title, null, it.playCount) },
-                        onOpen,
-                    )
-                }
             }
             if (groups.isEmpty()) {
                 items(visible, key = { it.id }) { card(it) }
@@ -437,74 +427,3 @@ private fun RenameScoreDialog(score: Score, onDismiss: () -> Unit, onSave: (Stri
     )
 }
 
-/** Filtros da aba de partituras: os mesmos da aba de cifras (favoritas, artista e ordem). */
-@Composable
-fun ScoreFilterBar(viewModel: ScoreLibraryViewModel) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val f by viewModel.filters.collectAsStateWithLifecycle()
-    if (state.scores.isEmpty()) return
-    val artists = remember(state.scores) { LibrarySearch.artistsOf(state.scores.map { it.artist }) }
-    val shown = remember(state.scores, f) { LibrarySearch.filterScores(state.scores, f).size }
-    var artistMenu by remember { mutableStateOf(false) }
-    var sortMenu by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FilterChip(
-            selected = f.favoritesOnly,
-            onClick = viewModel::toggleFavoritesOnly,
-            label = { Text("Favoritas") },
-            leadingIcon = { Icon(Icons.Filled.Star, contentDescription = null, modifier = Modifier.size(18.dp)) },
-        )
-        Box {
-            FilterChip(
-                selected = f.artist != null,
-                onClick = { artistMenu = true },
-                label = { Text(f.artist ?: "Artista") },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            )
-            DropdownMenu(expanded = artistMenu, onDismissRequest = { artistMenu = false }) {
-                DropdownMenuItem(text = { Text("Todos os artistas") }, onClick = { viewModel.setArtist(null); artistMenu = false })
-                artists.forEach { artist ->
-                    DropdownMenuItem(text = { Text(artist) }, onClick = { viewModel.setArtist(artist); artistMenu = false })
-                }
-            }
-        }
-        Box {
-            FilterChip(
-                selected = false,
-                onClick = { sortMenu = true },
-                label = {
-                    Text(
-                        "Ordem: " + when (f.sort) {
-                            LibrarySort.TITLE -> "título"
-                            LibrarySort.ARTIST -> "artista"
-                            LibrarySort.RECENT -> "recentes"
-                            LibrarySort.MOST_PLAYED -> "mais tocadas"
-                        }
-                    )
-                },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-            )
-            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                DropdownMenuItem(text = { Text("Título") }, onClick = { viewModel.setSort(LibrarySort.TITLE); sortMenu = false })
-                DropdownMenuItem(text = { Text("Artista") }, onClick = { viewModel.setSort(LibrarySort.ARTIST); sortMenu = false })
-                DropdownMenuItem(text = { Text("Editadas recentemente") }, onClick = { viewModel.setSort(LibrarySort.RECENT); sortMenu = false })
-                DropdownMenuItem(text = { Text("Mais tocadas") }, onClick = { viewModel.setSort(LibrarySort.MOST_PLAYED); sortMenu = false })
-            }
-        }
-        if (f.isActive) {
-            TextButton(onClick = viewModel::clearFilters) { Text("Limpar") }
-        }
-        Text(
-            "$shown de ${state.scores.size}",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}

@@ -156,6 +156,7 @@ class LibraryViewModel(
     fun setSort(sort: LibrarySort) = filters.update { it.copy(sort = sort) }
     fun clearFilters() = filters.update { LibraryFilters(sort = it.sort) }
     fun setKey(key: String?) = filters.update { it.copy(key = key) }
+    fun setFilters(f: LibraryFilters) = filters.update { f.copy(query = it.query) }
     fun setChord(chord: String?) = filters.update { it.copy(chord = chord) }
 
     // Separadores da tela inicial.

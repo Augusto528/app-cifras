@@ -15,8 +15,10 @@ data class LibraryFilters(
     val key: String? = null,
     /** Só músicas que usam este acorde. */
     val chord: String? = null,
+    /** Só as que nunca foram tocadas. */
+    val neverPlayed: Boolean = false,
 ) {
-    val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null || key != null || chord != null
+    val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null || key != null || chord != null || neverPlayed
 }
 
 /** Um separador da tela inicial com as músicas dele; [group] nulo = músicas sem separador. */
@@ -55,6 +57,7 @@ object LibrarySearch {
         val artistKey = f.artist?.let(TextNormalizer::normalize)
         val filtered = scores.filter { s ->
             (!f.favoritesOnly || s.isFavorite) &&
+                (!f.neverPlayed || s.playCount == 0) &&
                 (artistKey == null || TextNormalizer.normalize(s.artist) == artistKey)
         }
         return when (f.sort) {
@@ -96,6 +99,7 @@ object LibrarySearch {
             (keyFilter == null || song.originalKey?.let(::normalizeKey) == keyFilter) &&
                 (f.chord == null || f.chord in song.chords) &&
                 (!f.favoritesOnly || song.isFavorite) &&
+                (!f.neverPlayed || song.playCount == 0) &&
                 (artistKey == null || TextNormalizer.normalize(song.artist) == artistKey) &&
                 words.all { w -> song.searchText.contains(w) || TextNormalizer.normalize(song.title).contains(w) }
         }
