@@ -53,6 +53,9 @@ class BackupRepository(
     private val scores: ScoreRepository,
     private val cacheDir: File,
     private val folders: FolderRepository? = null,
+    private val groups: com.augusto.cifras.data.repository.LibraryGroupRepository? = null,
+    /** Gravações de cada música (files/memos/<id>/), que vão junto no backup completo. */
+    private val memoDir: File? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     /** PDFs do último backup lido, extraídos para uma pasta temporária até a restauração. */
@@ -72,6 +75,17 @@ class BackupRepository(
                 zip.putNextEntry(ZipEntry("backup.json"))
                 zip.write(text.toByteArray())
                 zip.closeEntry()
+                // Gravações de trechos de cada música (só no backup completo).
+                val memoRoot = memoDir
+                if (onlySetlist == null && memoRoot != null && memoRoot.isDirectory) {
+                    memoRoot.listFiles().orEmpty().filter { it.isDirectory }.forEach { dir ->
+                        dir.listFiles().orEmpty().filter { it.isFile }.forEach { f ->
+                            zip.putNextEntry(ZipEntry("memos/${dir.name}/${f.name}"))
+                            f.inputStream().use { it.copyTo(zip) }
+                            zip.closeEntry()
+                        }
+                    }
+                }
                 for (score in all) {
                     val file = scores.fileOf(score)
                     if (!file.exists()) continue
@@ -107,6 +121,16 @@ class BackupRepository(
                                 File(restoreDir, name).outputStream().use { zip.copyTo(it) }
                             }
                         }
+                        entry.name.startsWith("memos/") -> {
+                            val parts = entry.name.removePrefix("memos/").split('/')
+                            // Só "<id>/<arquivo>" com nomes simples: nada de caminhos para fora da pasta.
+                            if (parts.size == 2 && parts[0].matches(Regex("[A-Za-z0-9-]{1,64}")) &&
+                                parts[1].matches(Regex("[A-Za-z0-9._-]{1,80}"))
+                            ) {
+                                val dir = File(File(restoreDir, "memos"), parts[0]).apply { mkdirs() }
+                                File(dir, parts[1]).outputStream().use { zip.copyTo(it) }
+                            }
+                        }
                     }
                 }
             }
@@ -139,7 +163,8 @@ class BackupRepository(
             appVersion = appVersion,
             songs = songs.map { e ->
                 val b = e.toDomain().toBackup(songFolders[e.id].orEmpty())
-                if (onlySetlist == null) b else b.copy(versionGroup = null, versionName = null)
+                if (onlySetlist == null) b
+                else b.copy(versionGroup = null, versionName = null, groupId = null, audioUri = null)
             },
             setlists = setlists.map { s ->
                 BackupSetlist(
@@ -169,6 +194,9 @@ class BackupRepository(
                 )
             },
             folders = if (onlySetlist != null) emptyList() else folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color, it.position) },
+            groups = if (onlySetlist != null) emptyList() else groups?.getAll().orEmpty().map {
+                com.augusto.cifras.domain.backup.BackupGroup(it.id, it.name, it.position, it.collapsed)
+            },
         )
         return json.encodeToString(BackupFile.serializer(), file)
     }
@@ -206,6 +234,11 @@ class BackupRepository(
         val actions = BackupPlanner.resolve(plan, strategy, { UUID.randomUUID().toString() }, existingIds)
 
         val folderIds = restoreFolders()
+        lastRead?.groups.orEmpty().forEach { g ->
+            groups?.saveFromBackup(
+                com.augusto.cifras.domain.model.LibraryGroup(g.id, g.name.ifBlank { "Separador" }, g.position, g.collapsed)
+            )
+        }
         val scoreIdMap = restoreScores(strategy)
 
         db.withTransaction {
@@ -269,6 +302,7 @@ class BackupRepository(
                 setlistCount++
             }
         }
+        restoreMemos(actions.idMap)
         val skipped = plan.identical.size + if (strategy == ConflictStrategy.SKIP) plan.conflicts.size else 0
         return RestoreResult(
             added = actions.insert.size,
@@ -286,7 +320,21 @@ class BackupRepository(
         folderIds = folderIds,
         listenUrl = listenUrl, playCount = playCount, lastPlayedAt = lastPlayedAt,
         versionGroup = versionGroup, versionName = versionName,
+        scoreId = scoreId, audioUri = audioUri, groupId = groupId,
     )
+
+    /** Copia as gravações do backup para as músicas restauradas (pelo id que ficaram). */
+    private suspend fun restoreMemos(idMap: Map<String, String>) = withContext(Dispatchers.IO) {
+        val target = memoDir ?: return@withContext
+        File(restoreDir, "memos").listFiles().orEmpty().filter { it.isDirectory }.forEach { dir ->
+            val songId = idMap[dir.name] ?: return@forEach
+            val out = File(target, songId).apply { mkdirs() }
+            dir.listFiles().orEmpty().forEach { f ->
+                val dest = File(out, f.name)
+                if (!dest.exists()) f.copyTo(dest)
+            }
+        }
+    }
 
     /** Item do repertório no formato do backup; nulo para um item sem nada. */
     private fun SetlistSongEntity.backupItem(): String? =
@@ -317,6 +365,7 @@ class BackupRepository(
             playCapo = playCapo?.coerceIn(0, 12),
             listenUrl = listenUrl, playCount = playCount.coerceAtLeast(0), lastPlayedAt = lastPlayedAt,
             versionGroup = versionGroup?.takeIf { it != id }, versionName = versionName,
+            scoreId = scoreId, audioUri = audioUri, groupId = groupId,
         ).toEntity()
     }
 

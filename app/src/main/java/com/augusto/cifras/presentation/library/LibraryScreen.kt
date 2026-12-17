@@ -47,6 +47,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -96,30 +98,38 @@ fun LibraryScreen(
     onAddSong: (folderId: String?) -> Unit,
     onOpenSong: (String) -> Unit,
     onEditSong: (String) -> Unit,
-    onOpenSetlists: () -> Unit,
     onOpenSettings: () -> Unit,
     onImport: (folderId: String?) -> Unit,
-    onOpenChords: () -> Unit,
     onCreateSetlist: () -> Unit,
     onOpenScore: (String) -> Unit = {},
     onPlayFolder: (String) -> Unit = {},
+    /** Aba ativa (cifras ou partituras), escolhida na barra de baixo. */
+    showScores: Boolean = false,
+    onShowScores: (Boolean) -> Unit = {},
+    onOpenSetlist: (String) -> Unit = {},
+    onPlaySetlist: (String) -> Unit = {},
+    onFollowStage: () -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
-        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository, container.setlistRepository, container.deletions) } }
+        factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository, container.setlistRepository, container.deletions, container.groupRepository) } }
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<SongSummary?>(null) }
     val scoreViewModel: ScoreLibraryViewModel = viewModel(
         factory = viewModelFactory { initializer { ScoreLibraryViewModel(container.scoreRepository, container.setlistRepository, container.folderRepository, container.deletions) } }
     )
-    // Aba ativa da tela inicial: cifras ou partituras.
-    var showScores by rememberSaveable { mutableStateOf(false) }
+    var groupTarget by remember { mutableStateOf<List<String>?>(null) }
+    var renamingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
+    var deletingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
+    var syncDialog by remember { mutableStateOf(false) }
+    // "Outras músicas" recolhida (os separadores de verdade guardam isso no banco).
+    var othersCollapsed by rememberSaveable { mutableStateOf(false) }
     var scoreQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) {
-            showScores = true
+            onShowScores(true)
             scoreViewModel.import(uris, state.folderId) { ok, failed -> importToast(context, ok, failed) }
         }
     }
@@ -206,15 +216,22 @@ fun LibraryScreen(
                                 selection.clear()
                             }
                         } else null,
+                        onMoveToGroup = if (!showScores && selection.songs.isNotEmpty()) {
+                            { groupTarget = selection.songs.toList() }
+                        } else null,
                     )
                 } else TopAppBar(
-                    title = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LibraryTab("Cifras", selected = !showScores) { showScores = false }
-                            LibraryTab("Partituras", selected = showScores) { showScores = true }
-                        }
-                    },
+                    title = { Text(if (showScores) "Partituras" else "Cifras", fontWeight = FontWeight.SemiBold) },
                     actions = {
+                        val syncing by container.stageSync.role.collectAsStateWithLifecycle()
+                        IconButton(onClick = { syncDialog = true }) {
+                            Icon(
+                                Icons.Filled.Wifi,
+                                contentDescription = "Palco sincronizado",
+                                tint = if (syncing != com.augusto.cifras.data.sync.SyncRole.IDLE) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         IconButton(onClick = onOpenSettings) {
                             Icon(Icons.Filled.Settings, contentDescription = "Configurações")
                         }
@@ -237,8 +254,6 @@ fun LibraryScreen(
                     onImportSong = { onImport(state.folderId) },
                     onImportPdf = importPdf,
                 ) else LibraryActions(
-                    onOpenChords = onOpenChords,
-                    onOpenSetlists = onOpenSetlists,
                     onAddSong = { onAddSong(state.folderId) },
                     onImport = { onImport(state.folderId) },
                     onCreateSetlist = onCreateSetlist,
@@ -338,19 +353,7 @@ fun LibraryScreen(
                         TextButton(onClick = viewModel::clearFilters) { Text("Limpar filtros") }
                     }
                     else -> {
-                    val grid: @Composable (Modifier) -> Unit = { gridModifier -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 320.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = gridModifier,
-                    ) {
-                        if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
-                            item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
-                                RecentRow(state.recent, state.mostPlayed, openSong)
-                            }
-                        }
-                        items(state.songs, key = { it.id }) { song ->
+                    val songCard: @Composable (SongSummary) -> Unit = { song ->
                             SongCard(
                                 song = song,
                                 versions = state.versionCounts[song.versionRoot] ?: 0,
@@ -367,7 +370,48 @@ fun LibraryScreen(
                                     { viewModel.removeFromFolder(listOf(song.id), emptyList()) }
                                 } else null,
                                 selection = selection,
+                                onMoveToGroup = { groupTarget = listOf(song.id) },
                             )
+                    }
+                    val grid: @Composable (Modifier) -> Unit = { gridModifier -> LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 320.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = gridModifier,
+                    ) {
+                        val event = state.nextEvent
+                        if (!state.filters.isActive && state.folderId == null && event != null) {
+                            item(key = "proximo-evento", span = { GridItemSpan(maxLineSpan) }) {
+                                NextEventCard(event, onOpen = { onOpenSetlist(event.id) }, onPlay = { onPlaySetlist(event.id) })
+                            }
+                        }
+                        if (!state.filters.isActive && state.folderId == null && state.recent.isNotEmpty()) {
+                            item(key = "recentes", span = { GridItemSpan(maxLineSpan) }) {
+                                RecentRow(state.recent, state.mostPlayed, openSong)
+                            }
+                        }
+                        val sections = state.sections
+                        if (sections == null) {
+                            items(state.songs, key = { it.id }) { song -> songCard(song) }
+                        } else {
+                            // Separadores: título recolhível e as músicas dele embaixo.
+                            sections.forEach { section ->
+                                val group = section.group
+                                val collapsed = group?.collapsed ?: othersCollapsed
+                                item(key = "sep-" + (group?.id ?: "outras"), span = { GridItemSpan(maxLineSpan) }) {
+                                    GroupHeader(
+                                        group = group,
+                                        count = section.songs.size,
+                                        collapsed = collapsed,
+                                        onToggle = { if (group != null) viewModel.toggleGroup(group) else othersCollapsed = !othersCollapsed },
+                                        onRename = { renamingGroup = group },
+                                        onMove = { d -> group?.let { viewModel.shiftGroup(it.id, d) } },
+                                        onDelete = { deletingGroup = group },
+                                    )
+                                }
+                                if (!collapsed) items(section.songs, key = { it.id }) { song -> songCard(song) }
+                            }
                         }
                     } }
                     LibrarySplit(preview, onOpenSong = onOpenSong, onOpenScore = onOpenScore, onClose = { preview = null }, list = grid)
@@ -375,6 +419,35 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    groupTarget?.let { ids ->
+        MoveToGroupDialog(
+            groups = state.groups,
+            current = ids.singleOrNull()?.let { id -> state.library.firstOrNull { it.id == id }?.groupId },
+            count = ids.size,
+            onPick = { id -> viewModel.moveToGroup(ids, id); groupTarget = null; selection.clear() },
+            onCreate = { name -> viewModel.createGroup(name, ids); groupTarget = null; selection.clear() },
+            onDismiss = { groupTarget = null },
+        )
+    }
+    renamingGroup?.let { g ->
+        GroupNameDialog("Renomear separador", g.name, onDismiss = { renamingGroup = null }) { viewModel.renameGroup(g.id, it); renamingGroup = null }
+    }
+    deletingGroup?.let { g ->
+        AlertDialog(
+            onDismissRequest = { deletingGroup = null },
+            title = { Text("Excluir o separador \"${g.name}\"?") },
+            text = { Text("As músicas dele continuam na biblioteca, em \"Outras músicas\".") },
+            confirmButton = { TextButton(onClick = { viewModel.deleteGroup(g.id); deletingGroup = null }) { Text("Excluir") } },
+            dismissButton = { TextButton(onClick = { deletingGroup = null }) { Text("Cancelar") } },
+        )
+    }
+    if (syncDialog) {
+        com.augusto.cifras.presentation.sync.StageSyncDialog(
+            onFollow = { syncDialog = false; onFollowStage() },
+            onDismiss = { syncDialog = false },
+        )
     }
 
     pendingDelete?.let { song ->
@@ -537,6 +610,7 @@ private fun SongCard(
     onAddToFolder: () -> Unit,
     onRemoveFromFolder: (() -> Unit)?,
     selection: Selection,
+    onMoveToGroup: () -> Unit = {},
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val selected = song.id in selection.songs
@@ -603,6 +677,15 @@ private fun SongCard(
                     tint = if (song.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 )
             }
+            // Andamento ao lado do tom, para escolher músicas de ritmo parecido.
+            song.bpm?.let { bpm ->
+                Text(
+                    "♩ $bpm",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
             song.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -623,6 +706,7 @@ private fun SongCard(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Editar") }, onClick = { menuOpen = false; onEdit() })
                     DropdownMenuItem(text = { Text("Adicionar à pasta") }, onClick = { menuOpen = false; onAddToFolder() })
+                    DropdownMenuItem(text = { Text("Separador na tela inicial") }, onClick = { menuOpen = false; onMoveToGroup() })
                     onRemoveFromFolder?.let { remove ->
                         DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
                     }
@@ -668,6 +752,8 @@ private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
     val f = state.filters
     var artistMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
+    var keyMenu by remember { mutableStateOf(false) }
+    var chordMenu by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -693,6 +779,34 @@ private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
                 DropdownMenuItem(text = { Text("Todos os artistas") }, onClick = { viewModel.setArtist(null); artistMenu = false })
                 state.artists.forEach { artist ->
                     DropdownMenuItem(text = { Text(artist) }, onClick = { viewModel.setArtist(artist); artistMenu = false })
+                }
+            }
+        }
+        if (state.keys.isNotEmpty()) Box {
+            FilterChip(
+                selected = f.key != null,
+                onClick = { keyMenu = true },
+                label = { Text(f.key?.let { "Tom $it" } ?: "Tom") },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            )
+            DropdownMenu(expanded = keyMenu, onDismissRequest = { keyMenu = false }) {
+                DropdownMenuItem(text = { Text("Todos os tons") }, onClick = { viewModel.setKey(null); keyMenu = false })
+                state.keys.forEach { key ->
+                    DropdownMenuItem(text = { Text(key) }, onClick = { viewModel.setKey(key); keyMenu = false })
+                }
+            }
+        }
+        if (state.chordOptions.isNotEmpty()) Box {
+            FilterChip(
+                selected = f.chord != null,
+                onClick = { chordMenu = true },
+                label = { Text(f.chord?.let { "Usa $it" } ?: "Acorde") },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+            )
+            DropdownMenu(expanded = chordMenu, onDismissRequest = { chordMenu = false }) {
+                DropdownMenuItem(text = { Text("Qualquer acorde") }, onClick = { viewModel.setChord(null); chordMenu = false })
+                state.chordOptions.forEach { chord ->
+                    DropdownMenuItem(text = { Text(chord) }, onClick = { viewModel.setChord(chord); chordMenu = false })
                 }
             }
         }
@@ -730,14 +844,9 @@ private fun FilterBar(state: LibraryUiState, viewModel: LibraryViewModel) {
     }
 }
 
-/**
- * Três botões redondos empilhados no canto: acordes (em cima), repertórios (no meio) e, embaixo,
- * o de inserir, que abre as opções de criação.
- */
+/** Botão redondo de inserir, que abre as opções de criação (acordes e repertórios ficam na barra de baixo). */
 @Composable
 private fun LibraryActions(
-    onOpenChords: () -> Unit,
-    onOpenSetlists: () -> Unit,
     onAddSong: () -> Unit,
     onImport: () -> Unit,
     onCreateSetlist: () -> Unit,
@@ -746,18 +855,6 @@ private fun LibraryActions(
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FloatingActionButton(
-            onClick = onOpenChords,
-            shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.primary,
-        ) { Icon(Icons.Filled.MusicNote, contentDescription = "Acordes") }
-        FloatingActionButton(
-            onClick = onOpenSetlists,
-            shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            contentColor = MaterialTheme.colorScheme.primary,
-        ) { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = "Repertórios") }
         Box {
             FloatingActionButton(
                 onClick = { menu = true },
@@ -850,21 +947,41 @@ private fun RecentRow(recent: List<SongSummary>, mostPlayed: List<SongSummary>, 
 }
 
 
-/** Botão de aba no topo da tela inicial; a aba ativa fica destacada. */
+/** Próximo repertório com data, com atalhos para abrir e para tocar em sequência. */
 @Composable
-private fun LibraryTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+private fun NextEventCard(event: com.augusto.cifras.domain.model.Setlist, onOpen: () -> Unit, onPlay: () -> Unit) {
+    val day = event.eventDate ?: return
+    val today = java.time.LocalDate.now().toEpochDay()
+    val date = java.time.LocalDate.ofEpochDay(day)
+    val whenText = when (day - today) {
+        0L -> "Hoje"
+        1L -> "Amanhã"
+        else -> date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d/M", java.util.Locale.forLanguageTag("pt-BR")))
+            .replaceFirstChar { it.uppercase() }
+    }
+    Card(
+        onClick = onOpen,
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        )
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Próximo evento · $whenText", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(event.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(
+                        if (event.songCount == 1) "1 música" else "${event.songCount} músicas",
+                        event.totalSeconds.takeIf { it > 0 }?.let { "≈ ${(it + 59) / 60} min" },
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            androidx.compose.material3.Button(onClick = onPlay) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Text("Tocar em sequência", modifier = Modifier.padding(start = 6.dp))
+            }
+        }
     }
 }
 

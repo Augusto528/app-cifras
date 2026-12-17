@@ -59,4 +59,17 @@ class ExportLayoutTest {
         assertEquals("AC DC.pdf", ExportLayout.fileName("AC/DC", ExportMode.CHORDS))
         assertEquals("Hino (letra).pdf", ExportLayout.fileName("Hino", ExportMode.LYRICS))
     }
+
+    @Test
+    fun lyricsContentKeepsSectionNumbersAndDropsChords() {
+        val keyed = com.augusto.cifras.domain.model.SectionFolding.keyed(content)
+        val lyrics = ExportLayout.lyricsContent(keyed)
+        // A intro só tem acordes e some; o verso continua com o número 1.
+        assertEquals(1, lyrics.sections.size)
+        assertEquals(1, lyrics.sections[0].key)
+        val texts = lyrics.sections[0].lines.filterIsInstance<ChordLyricLine>().filter { !it.isBlank }
+            .map { line -> line.segments.single().also { assertEquals(null, it.chord) }.lyric }
+        assertEquals(listOf("Quando eu canto", "sem acordes aqui"), texts)
+        assertTrue(lyrics.sections[0].lines.none { it is TabLine })
+    }
 }

@@ -30,4 +30,14 @@ interface SongRepository {
     suspend fun makeMainVersion(id: String)
     /** Exclui; se era a principal, outra versão assume o lugar dela. */
     suspend fun deleteKeepingVersions(id: String)
+    /** Salva uma edição e guarda no histórico como a cifra estava antes. */
+    suspend fun saveEdited(song: Song)
+    fun observeHistory(songId: String): Flow<List<com.augusto.cifras.domain.model.SongHistoryItem>>
+    /** Volta a cifra a uma edição anterior (a atual entra no histórico). */
+    suspend fun restoreHistory(historyId: Long)
+    suspend fun setScoreLink(id: String, scoreId: String?)
+    /** Cifra ligada a uma partitura, se houver. */
+    fun observeSongForScore(scoreId: String): Flow<Song?>
+    suspend fun setAudioUri(id: String, uri: String?)
+    suspend fun setGroup(ids: List<String>, groupId: String?)
 }

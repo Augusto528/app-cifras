@@ -74,6 +74,29 @@ object ExportLayout {
         }
     }
 
+    /**
+     * A cifra só com a letra, para a tela "só letra": sem acordes, sem tablaturas e sem as partes
+     * que só têm acordes (intro, solo). As partes mantêm o número ([com.augusto.cifras.domain.model.Section.key]),
+     * então recolher uma etiqueta continua valendo.
+     */
+    fun lyricsContent(content: SongContent): SongContent = content.copy(
+        sections = content.sections.mapNotNull { section ->
+            val lines = section.lines.mapNotNull { line ->
+                when (line) {
+                    is TabLine -> null
+                    is CommentLine -> line
+                    is ChordLyricLine -> when {
+                        line.isBlank -> line
+                        !line.hasLyrics -> null
+                        else -> ChordLyricLine(listOf(com.augusto.cifras.domain.model.Segment(null, lyricsOnly(line))))
+                    }
+                }
+            }
+            val trimmed = lines.dropWhile { it.isBlank }.dropLastWhile { it.isBlank }
+            if (trimmed.none { it is ChordLyricLine }) null else section.copy(lines = trimmed)
+        }
+    )
+
     /** A letra da linha sem os espaços que só serviam para alinhar acordes. */
     fun lyricsOnly(line: ChordLyricLine): String =
         line.segments.joinToString("") { it.lyric }.replace(Regex(" {2,}"), " ").trim()

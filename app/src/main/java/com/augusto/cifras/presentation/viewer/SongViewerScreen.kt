@@ -1,6 +1,19 @@
 package com.augusto.cifras.presentation.viewer
 
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material.icons.filled.Lyrics
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.derivedStateOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import com.augusto.cifras.domain.model.SectionFolding
 import com.augusto.cifras.presentation.components.SheetFolding
 import com.augusto.cifras.presentation.theme.AccentTheme
@@ -178,6 +191,14 @@ fun SongViewerScreen(
     var editingNote by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    var linkingScore by remember { mutableStateOf(false) }
+    var showingHistory by remember { mutableStateOf(false) }
+    var showingEvents by remember { mutableStateOf(false) }
+    var syncDialog by remember { mutableStateOf(false) }
+    var rehearsal by rememberSaveable { mutableStateOf(false) }
+    var adjusting by remember { mutableStateOf(false) }
+    // Página da partitura na tela, para o palco sincronizado.
+    var scorePage by remember { mutableIntStateOf(0) }
     val online = rememberOnline()
     var openChord by rememberSaveable { mutableStateOf<String?>(null) }
     val collapsedBySong by viewModel.collapsed.collectAsStateWithLifecycle()
@@ -273,6 +294,7 @@ fun SongViewerScreen(
             com.augusto.cifras.settings.PedalAction.NEXT_SONG -> turnSong(1)
             com.augusto.cifras.settings.PedalAction.PREV_SONG -> turnSong(-1)
             com.augusto.cifras.settings.PedalAction.TOGGLE_SCROLL -> scrolling = !scrolling
+            com.augusto.cifras.settings.PedalAction.TOGGLE_LINKED -> viewModel.toggleLinked()
             com.augusto.cifras.settings.PedalAction.NONE -> {}
         }
     }
@@ -298,6 +320,37 @@ fun SongViewerScreen(
             )
             null -> {}
         }
+    }
+
+    // Palco sincronizado: este aparelho conduz e publica o que está na tela.
+    val sync = container.stageSync
+    val syncRole by sync.role.collectAsStateWithLifecycle()
+    LaunchedEffect(syncRole, state.song?.id, state.content, state.displayedKey, state.playCapo, state.score?.id, scorePage, state.setlist) {
+        if (syncRole != com.augusto.cifras.data.sync.SyncRole.LEADING) return@LaunchedEffect
+        val position = state.setlist?.let { "${it.index + 1}/${it.total} · ${it.name}" }
+        val score = state.score
+        if (score != null) {
+            sync.publish(com.augusto.cifras.data.sync.StageMessage(scoreTitle = score.title, artist = score.artist, page = scorePage, position = position))
+            return@LaunchedEffect
+        }
+        val current = song ?: return@LaunchedEffect
+        val scroll = verticalScroll
+        snapshotFlow { if (scroll.maxValue > 0) scroll.value.toFloat() / scroll.maxValue else 0f }
+            .map { (it * 400).toInt() / 400f }
+            .distinctUntilChanged()
+            .collect { fraction ->
+                sync.publish(
+                    com.augusto.cifras.data.sync.StageMessage(
+                        title = current.title,
+                        artist = current.artist,
+                        key = state.displayedKey,
+                        info = if (state.playCapo > 0) "Capo ${state.playCapo}ª" else null,
+                        content = state.content,
+                        scroll = fraction,
+                        position = position,
+                    )
+                )
+            }
     }
 
     AutoScrollEffect(
@@ -328,6 +381,8 @@ fun SongViewerScreen(
             onCropChange = viewModel::setScoreCrop,
             night = state.settings.pdfNight,
             onNightChange = viewModel::setPdfNight,
+            onSwitchLinked = if (state.hasLinked) viewModel::toggleLinked else null,
+            onPageShown = { scorePage = it },
         ) }
         return
     }
@@ -356,6 +411,8 @@ fun SongViewerScreen(
             onToggleMetronome = { metronomeOn = !metronomeOn },
             turnDirection = turnDirection,
             folding = foldingFor,
+            onToggleLyrics = viewModel::toggleLyricsOnly,
+            onSwitchLinked = if (state.hasLinked) viewModel::toggleLinked else null,
         )
         keyPicker()
         dialogs()
@@ -395,6 +452,17 @@ fun SongViewerScreen(
                                 Text("Ouvir", modifier = Modifier.padding(start = 4.dp))
                             }
                         }
+                        if (state.hasLinked) {
+                            TextButton(onClick = viewModel::toggleLinked) {
+                                Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
+                                Text("Partitura", modifier = Modifier.padding(start = 4.dp))
+                            }
+                        }
+                        if (syncRole == com.augusto.cifras.data.sync.SyncRole.LEADING) {
+                            IconButton(onClick = { syncDialog = true }) {
+                                Icon(Icons.Filled.Wifi, contentDescription = "Conduzindo o palco sincronizado", tint = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                         TextButton(onClick = { stageMode = true }) {
                             Icon(Icons.Filled.Fullscreen, contentDescription = null)
                             Text("Modo palco", modifier = Modifier.padding(start = 4.dp))
@@ -431,6 +499,31 @@ fun SongViewerScreen(
                                     onClick = { moreMenu = false; viewModel.toggleDegrees() },
                                 )
                                 DropdownMenuItem(
+                                    text = { Text(if (state.settings.lyricsOnly) "Mostrar a cifra completa" else "Só a letra") },
+                                    leadingIcon = { Icon(Icons.Filled.Lyrics, contentDescription = null) },
+                                    onClick = { moreMenu = false; viewModel.toggleLyricsOnly() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (song.scoreId != null) "Partitura ligada" else "Ligar a uma partitura") },
+                                    leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
+                                    onClick = { moreMenu = false; linkingScore = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Histórico de edições") },
+                                    leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
+                                    onClick = { moreMenu = false; showingHistory = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Em quais eventos foi tocada") },
+                                    leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null) },
+                                    onClick = { moreMenu = false; showingEvents = true },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Palco sincronizado (Wi-Fi)") },
+                                    leadingIcon = { Icon(Icons.Filled.Wifi, contentDescription = null) },
+                                    onClick = { moreMenu = false; syncDialog = true },
+                                )
+                                DropdownMenuItem(
                                     text = { Text("Exportar PDF") },
                                     leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
                                     onClick = { moreMenu = false; scrolling = false; exporting = true },
@@ -443,6 +536,9 @@ fun SongViewerScreen(
         },
         bottomBar = {
             if (song != null) Column {
+                if (rehearsal) {
+                    RehearsalPanel(song.id, song.audioUri, onAudioChange = viewModel::setAudio, onClose = { rehearsal = false })
+                }
                 state.setlist?.let { pos ->
                     SetlistBar(pos, onPrevious = { turnSong(-1) }, onNext = { turnSong(1) })
                 }
@@ -467,7 +563,10 @@ fun SongViewerScreen(
                             if (song.bpm == null) dialog = ViewerDialog.BPM else metronomeOn = !metronomeOn
                         },
                         toggleInk = { inkTool = if (inkTool == null) InkTool.PEN else null },
+                        toggleRehearsal = { rehearsal = !rehearsal },
+                        openAdjustments = { adjusting = true },
                     ),
+                    rehearsing = rehearsal,
                 )
             }
         },
@@ -483,7 +582,7 @@ fun SongViewerScreen(
                 state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 state.notFound || song == null -> Text("Esta música não existe mais.", Modifier.align(Alignment.Center))
                 else -> Column(Modifier.fillMaxSize()) {
-                    ChordStrip(
+                    if (!state.settings.lyricsOnly) ChordStrip(
                         state.chords,
                         expanded = state.settings.showChordStrip,
                         onToggle = viewModel::toggleChordStrip,
@@ -505,16 +604,19 @@ fun SongViewerScreen(
                             onDone = { inkTool = null },
                         )
                     }
-                    SongTurnAnimation(state, turnDirection) { s -> SheetArea(
-                        s,
-                        scrollFor(s),
-                        Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                        onChordClick = { openChord = it },
-                        folding = foldingFor,
-                        inkTool = inkTool,
-                        inkColor = inkColor,
-                        onInkChange = { strokes -> viewModel.setInk(song.ink.with(state.settings.sheetColumns, strokes)) },
-                    ) }
+                    Box(Modifier.fillMaxSize()) {
+                        SongTurnAnimation(state, turnDirection) { s -> SheetArea(
+                            s,
+                            scrollFor(s),
+                            Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                            onChordClick = { openChord = it },
+                            folding = foldingFor,
+                            inkTool = inkTool,
+                            inkColor = inkColor,
+                            onInkChange = { strokes -> viewModel.setInk(song.ink.with(state.settings.sheetColumns, strokes)) },
+                        ) }
+                        ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
+                    }
                 }
             }
         }
@@ -559,6 +661,39 @@ fun SongViewerScreen(
         )
     }
 
+    if (linkingScore && song != null) {
+        LinkScoreDialog(
+            current = song.scoreId,
+            onPick = { viewModel.setLinkedScore(it); linkingScore = false },
+            onDismiss = { linkingScore = false },
+        )
+    }
+    if (showingHistory && song != null) {
+        HistoryDialog(song, onRestore = { id -> viewModel.restoreHistory(id); showingHistory = false }, onDismiss = { showingHistory = false })
+    }
+    if (showingEvents && song != null) {
+        EventsDialog(song, onDismiss = { showingEvents = false })
+    }
+    if (syncDialog) {
+        com.augusto.cifras.presentation.sync.StageSyncDialog(onFollow = null, onDismiss = { syncDialog = false })
+    }
+    if (adjusting && song != null) {
+        AdjustmentsSheet(
+            state = state,
+            onDismiss = { adjusting = false },
+            pickKey = { adjusting = false; pickingKey = true },
+            pickCapo = { adjusting = false; dialog = ViewerDialog.CAPO },
+            cycleAccidentals = viewModel::cycleAccidentals,
+            fontSize = viewModel::changeFontSize,
+            cycleColumns = viewModel::cycleColumns,
+            editBpm = { adjusting = false; dialog = ViewerDialog.BPM },
+            editDuration = { adjusting = false; dialog = ViewerDialog.DURATION },
+            toggleLyrics = viewModel::toggleLyricsOnly,
+            toggleDegrees = viewModel::toggleDegrees,
+            transpose = viewModel::transposeBy,
+        )
+    }
+
     if (addingToSetlist) {
         AddToSetlistDialog(
             setlists = allSetlists,
@@ -588,9 +723,12 @@ private fun SheetArea(
     val fold = folding?.invoke(state)
     val collapsed = fold?.collapsed.orEmpty()
     // Com partes recolhidas o texto muda de lugar; as anotações à mão voltam ao abrir tudo.
-    val ink = if (collapsed.isEmpty()) Modifier.inkLayer(song.ink.strokes(columns), emPx, inkTool, inkColor, onInkChange) else Modifier
-    val sheet = remember(state.content, collapsed) {
-        SectionFolding.fold(SectionFolding.keyed(state.content), collapsed)
+    val lyricsOnly = state.settings.lyricsOnly
+    // Só letra: as anotações à mão ficariam fora do lugar, então somem enquanto isso.
+    val ink = if (collapsed.isEmpty() && !lyricsOnly) Modifier.inkLayer(song.ink.strokes(columns), emPx, inkTool, inkColor, onInkChange) else Modifier
+    val sheet = remember(state.content, collapsed, lyricsOnly) {
+        val keyed = SectionFolding.keyed(state.content)
+        SectionFolding.fold(if (lyricsOnly) com.augusto.cifras.domain.export.ExportLayout.lyricsContent(keyed) else keyed, collapsed)
     }
     // Com a S Pen encostada no modo de anotação, a rolagem fica parada para a caneta escrever.
     var penDown by remember { mutableStateOf(false) }
@@ -672,6 +810,8 @@ private fun StageMode(
     onToggleMetronome: () -> Unit,
     turnDirection: Int,
     folding: (SongViewerUiState) -> SheetFolding,
+    onToggleLyrics: () -> Unit = {},
+    onSwitchLinked: (() -> Unit)? = null,
 ) {
     val song = state.song ?: return
     val stageStartedAt = remember { System.currentTimeMillis() }
@@ -704,6 +844,16 @@ private fun StageMode(
                 }
             }
     ) {
+        // Barra fina no topo: quanto da música já passou.
+        val progress by remember(scrollState) {
+            derivedStateOf { if (scrollState.maxValue > 0) scrollState.value.toFloat() / scrollState.maxValue else 0f }
+        }
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.TopCenter),
+            drawStopIndicator = {},
+            gapSize = 0.dp,
+        )
         Column(Modifier.fillMaxSize()) {
             // Cabeçalho fixo: nome centralizado e tom no canto direito, sempre visíveis.
             Box(Modifier.fillMaxWidth().padding(start = 40.dp, end = 24.dp, top = 16.dp)) {
@@ -800,7 +950,7 @@ private fun StageMode(
                     }
                 }
             }
-            ChordStrip(
+            if (!state.settings.lyricsOnly) ChordStrip(
                 state.chords,
                 expanded = state.settings.showChordStrip,
                 onToggle = onToggleChords,
@@ -809,8 +959,11 @@ private fun StageMode(
                 startPadding = 40.dp,
                 showToggle = false,
             )
-            SongTurnAnimation(state, turnDirection) { s ->
-                SheetArea(s, scrollFor(s), Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false, folding = folding)
+            Box(Modifier.fillMaxSize()) {
+                SongTurnAnimation(state, turnDirection) { s ->
+                    SheetArea(s, scrollFor(s), Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false, folding = folding)
+                }
+                ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
             }
         }
 
@@ -853,6 +1006,16 @@ private fun StageMode(
                     IconButton(onClick = { touch(); onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
                     StageDivider()
                     ColumnsButton(state.settings.sheetColumns) { touch(); onCycleColumns() }
+                    IconButton(onClick = { touch(); onToggleLyrics() }) {
+                        Icon(
+                            Icons.Filled.Lyrics,
+                            contentDescription = if (state.settings.lyricsOnly) "Mostrar a cifra completa" else "Só a letra",
+                            tint = if (state.settings.lyricsOnly) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        )
+                    }
+                    onSwitchLinked?.let { switch ->
+                        TextButton(onClick = { touch(); switch() }) { Text("Partitura") }
+                    }
                     if (song.bpm != null) {
                         StageDivider()
                         IconButton(onClick = { touch(); onToggleMetronome() }) {
@@ -983,10 +1146,13 @@ class ViewerActions(
     val editBpm: () -> Unit,
     val toggleMetronome: () -> Unit,
     val toggleInk: () -> Unit,
+    val toggleRehearsal: () -> Unit = {},
+    val openAdjustments: () -> Unit = {},
 )
 
 /**
- * Barra de baixo enxuta: ícones e valores curtos. Segurar qualquer botão mostra o que ele faz.
+ * Barra de baixo enxuta: rolagem, tom, metrônomo, anotação, ensaio e "Ajustes", que junta o resto
+ * (capo, sustenidos, fonte, colunas, andamento, só letra). Segurar um botão mostra o que ele faz.
  */
 @Composable
 private fun ViewerControls(
@@ -996,6 +1162,7 @@ private fun ViewerControls(
     beat: Int,
     inking: Boolean,
     actions: ViewerActions,
+    rehearsing: Boolean = false,
 ) {
     val song = state.song ?: return
     Column {
@@ -1028,60 +1195,64 @@ private fun ViewerControls(
 
             ControlDivider(6.dp)
 
-            // Tom e capotraste
+            // Tom
             BarButton("Meio tom abaixo", { actions.transpose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = null) }
             BarButton("Escolher o tom", actions.pickKey) {
                 val steps = state.transposeSteps
-                BarValue((state.displayedKey ?: "Tom") + if (steps != 0) " (${if (steps > 0) "+" else ""}$steps)" else "")
-            }
-            BarButton("Meio tom acima", { actions.transpose(1) }) { Icon(Icons.Filled.Add, contentDescription = null) }
-            BarButton("Capotraste", actions.pickCapo, highlighted = state.playCapo > 0) {
-                BarValue(if (state.playCapo > 0) "Capo ${state.playCapo}" else "Capo")
-            }
-            BarButton(
-                when (state.settings.accidentalPreference) {
-                    AccidentalPreference.AUTO -> "Sustenidos ou bemóis: automático"
-                    AccidentalPreference.SHARPS -> "Sempre sustenidos"
-                    AccidentalPreference.FLATS -> "Sempre bemóis"
-                },
-                actions.cycleAccidentals,
-            ) {
                 BarValue(
-                    when (state.settings.accidentalPreference) {
-                        AccidentalPreference.AUTO -> "♯♭"
-                        AccidentalPreference.SHARPS -> "♯"
-                        AccidentalPreference.FLATS -> "♭"
-                    }
+                    (state.displayedKey ?: "Tom") + (if (steps != 0) " (${if (steps > 0) "+" else ""}$steps)" else "") +
+                        (if (state.playCapo > 0) " · capo ${state.playCapo}" else "")
                 )
             }
+            BarButton("Meio tom acima", { actions.transpose(1) }) { Icon(Icons.Filled.Add, contentDescription = null) }
 
             ControlDivider(6.dp)
 
-            // Leitura
-            BarButton("Diminuir fonte", { actions.fontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = null) }
-            BarButton("Aumentar fonte", { actions.fontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = null) }
-            BarButton("Colunas", actions.cycleColumns) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.ViewColumn, contentDescription = null)
-                    BarValue(" ${state.settings.sheetColumns}")
-                }
-            }
-
-            ControlDivider(6.dp)
-
-            // Metrônomo e anotações
-            BarButton("Andamento (BPM)", actions.editBpm) { BarValue("♩ ${song.bpm ?: "–"}") }
             BarButton(
                 if (metronomeOn) "Parar metrônomo" else "Ligar metrônomo",
                 actions.toggleMetronome,
                 highlighted = metronomeOn && beat % 2 == 1,
             ) {
-                Icon(if (metronomeOn) Icons.Filled.TimerOff else Icons.Filled.Timer, contentDescription = null)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(if (metronomeOn) Icons.Filled.TimerOff else Icons.Filled.Timer, contentDescription = null)
+                    BarValue(" ${song.bpm ?: "–"}")
+                }
             }
             BarButton("Anotar com a S Pen", actions.toggleInk, highlighted = inking) {
                 Icon(Icons.Filled.Draw, contentDescription = null)
             }
+            BarButton("Ensaio: áudio da música e gravações", actions.toggleRehearsal, highlighted = rehearsing) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Mic, contentDescription = null)
+                    BarValue(" Ensaio")
+                }
+            }
+
+            ControlDivider(6.dp)
+
+            BarButton("Ajustes: capo, fonte, colunas, andamento, só letra", actions.openAdjustments) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Tune, contentDescription = null)
+                    BarValue(" Ajustes")
+                }
+            }
         }
+    }
+}
+
+/** Faixa de leitura: com a rolagem ligada, marca a altura da tela onde se lê a linha atual. */
+@Composable
+private fun ReadingBand(visible: Boolean, fontSize: Float) {
+    if (!visible) return
+    val bandHeight = with(LocalDensity.current) { (fontSize * 2.6f).sp.toDp() }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        Box(
+            Modifier
+                .offset(y = maxHeight * 0.3f)
+                .fillMaxWidth()
+                .height(bandHeight)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+        )
     }
 }
 

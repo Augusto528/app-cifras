@@ -76,7 +76,13 @@ fun BackupSection() {
         }
     }
 
-    val restore = rememberRestorePicker(onBusy = { busy = it }, onMessage = { message = it }, resultTitle = "Backup restaurado")
+    var loadLocal by remember { mutableStateOf<((() -> java.io.InputStream?) -> Unit)?>(null) }
+    val restore = rememberRestorePicker(
+        onBusy = { busy = it },
+        onMessage = { message = it },
+        resultTitle = "Backup restaurado",
+        onLoader = { loadLocal = it },
+    )
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -98,6 +104,7 @@ fun BackupSection() {
         }
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         AutoBackupCard()
+        LocalCopiesCard(enabled = !busy) { file -> loadLocal?.invoke { file.inputStream() } }
     }
 
 }
@@ -111,6 +118,8 @@ fun rememberRestorePicker(
     onBusy: (Boolean) -> Unit,
     onMessage: (String?) -> Unit,
     resultTitle: String = "Arquivo importado",
+    /** Recebe a função que restaura de outra origem (as cópias guardadas no tablet). */
+    onLoader: ((((() -> java.io.InputStream?) -> Unit)) -> Unit)? = null,
 ): () -> Unit {
     val context = LocalContext.current
     val backup = context.appContainer.backupRepository
@@ -122,12 +131,11 @@ fun rememberRestorePicker(
     LaunchedEffect(busy) { onBusy(busy) }
     LaunchedEffect(message) { onMessage(message) }
 
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val load: (() -> java.io.InputStream?) -> Unit = remember { { open ->
         busy = true
         scope.launch {
             try {
-                val input = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri) }
+                val input = withContext(Dispatchers.IO) { open() }
                     ?: throw BackupException("Não foi possível ler o arquivo.")
                 val file = input.use { backup.read(it) }
                 pendingPlan = backup.analyze(file)
@@ -139,7 +147,11 @@ fun rememberRestorePicker(
             }
             busy = false
         }
+    } }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) load { context.contentResolver.openInputStream(uri) }
     }
+    LaunchedEffect(Unit) { onLoader?.invoke(load) }
 
     pendingPlan?.let { plan ->
         RestoreDialog(
@@ -319,5 +331,31 @@ private fun AutoBackupCard() {
             },
             dismissButton = { TextButton(onClick = { confirmOff = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** As últimas cópias que o app guarda sozinho no tablet, uma por dia. */
+@Composable
+private fun LocalCopiesCard(enabled: Boolean, onRestore: (java.io.File) -> Unit) {
+    val container = LocalContext.current.appContainer
+    val copies = remember { container.autoBackup.localCopies() }
+    Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Cópias no tablet", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "O app guarda sozinho uma cópia por dia das últimas ${AutoBackup.LOCAL_KEEP} vezes que foi usado. " +
+                    "Elas somem se o app for desinstalado; para isso existe o backup no Drive.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (copies.isEmpty()) Text("Nenhuma cópia ainda.", style = MaterialTheme.typography.bodyMedium)
+            val format = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            copies.forEach { file ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(format.format(java.util.Date(file.lastModified())), modifier = Modifier.weight(1f))
+                    TextButton(onClick = { onRestore(file) }, enabled = enabled) { Text("Restaurar") }
+                }
+            }
+        }
     }
 }

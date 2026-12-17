@@ -35,7 +35,7 @@ class AppContainer(private val context: Context) {
 
     private val database: AppDatabase by lazy { AppDatabase.build(context) }
 
-    private val roomSongRepository by lazy { RoomSongRepository(database.songDao()) }
+    private val roomSongRepository by lazy { RoomSongRepository(database.songDao(), database.historyDao()) }
 
     val songRepository: SongRepository get() = roomSongRepository
 
@@ -45,12 +45,13 @@ class AppContainer(private val context: Context) {
 
     val scoreRepository: ScoreRepository by lazy { ScoreRepository(context, database.scoreDao()) }
     val folderRepository: FolderRepository by lazy { FolderRepository(database.folderDao()) }
+    val groupRepository by lazy { com.augusto.cifras.data.repository.LibraryGroupRepository(database.groupDao()) }
 
     val backupRepository: BackupRepository by lazy {
         val version = runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull()
-        BackupRepository(database, version, scoreRepository, context.cacheDir, folderRepository)
+        BackupRepository(database, version, scoreRepository, context.cacheDir, folderRepository, groupRepository, java.io.File(context.filesDir, "memos"))
     }
 
     val deletions: Deletions by lazy {
@@ -59,9 +60,16 @@ class AppContainer(private val context: Context) {
 
     val autoBackup: AutoBackup by lazy { AutoBackup(context, backupRepository, settingsRepository) }
 
+    /** Gravações de trechos (voz ou instrumento) de cada música, em files/memos/<id da música>. */
+    val memos by lazy { com.augusto.cifras.data.audio.MemoStore(java.io.File(context.filesDir, "memos")) }
+
+    /** Palco sincronizado pela rede Wi-Fi (um aparelho conduz, os outros seguem). */
+    val stageSync by lazy { com.augusto.cifras.data.sync.StageSync(context) }
+
     /** Tarefas rápidas ao abrir o app, como completar dados de versões antigas. */
     suspend fun runMaintenance() {
         runCatching { roomSongRepository.backfillSearchText() }
+        runCatching { roomSongRepository.backfillChordText() }
         runCatching { deletions.emptyTrash() }
         runCatching { autoBackup.runIfDue() }
     }

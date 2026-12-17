@@ -33,4 +33,8 @@ interface SetlistRepository {
     suspend fun setEntrySong(entryId: Long, songId: String)
     suspend fun removeEntry(setlistId: String, entryId: Long)
     suspend fun reorder(setlistId: String, orderedEntryIds: List<Long>)
+    /** Eventos (repertórios com data) em que a música entrou, do mais recente ao mais antigo. */
+    fun observeSongEvents(rootId: String): Flow<List<com.augusto.cifras.domain.model.SongEvent>>
+    /** Dia do último evento já acontecido de cada música (chave = id da versão principal). */
+    fun observeLastEvents(today: Long): Flow<Map<String, Long>>
 }

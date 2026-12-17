@@ -48,9 +48,35 @@ class AutoBackup(
         }
     }
 
-    /** Faz o backup se já passou o intervalo desde o último. */
+    /** Faz o backup se já passou o intervalo desde o último, e a cópia diária no tablet. */
     suspend fun runIfDue() {
         if (settings.autoBackup.first().isDue(clock())) runNow()
+        saveLocalCopyIfDue()
+    }
+
+    private val localDir = java.io.File(context.filesDir, "backups")
+
+    /** Cópias guardadas no próprio tablet, a mais nova primeiro. */
+    fun localCopies(): List<java.io.File> =
+        localDir.listFiles { f -> f.name.startsWith("backup-") && f.name.endsWith(".zip") }
+            .orEmpty().sortedByDescending { it.name }
+
+    /** Uma cópia por dia dentro do app, guardando as [LOCAL_KEEP] mais novas (independe do Drive). */
+    suspend fun saveLocalCopyIfDue() = mutex.withLock {
+        val now = clock()
+        val newest = localCopies().firstOrNull()
+        if (newest != null && now - newest.lastModified() < LOCAL_INTERVAL) return@withLock
+        runCatching {
+            withContext(Dispatchers.IO) {
+                localDir.mkdirs()
+                val tmp = java.io.File(localDir, "parcial.tmp")
+                tmp.outputStream().use { backup.exportTo(it) }
+                // Nome pela data e hora, que ordena do mais antigo para o mais novo.
+                val name = java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.ROOT).format(java.util.Date(now))
+                tmp.renameTo(java.io.File(localDir, "backup-$name.zip"))
+                localCopies().drop(LOCAL_KEEP).forEach { it.delete() }
+            }
+        }
     }
 
     /** Grava o backup agora. Devolve se deu certo; o erro fica registrado para a tela. */
@@ -73,6 +99,9 @@ class AutoBackup(
     }
 
     companion object {
+        const val LOCAL_KEEP = 5
+        private const val LOCAL_INTERVAL = 20L * 60 * 60 * 1000
+
         /** Nome amigável de onde o arquivo está. */
         fun placeOf(uri: String?): String = when {
             uri == null -> ""

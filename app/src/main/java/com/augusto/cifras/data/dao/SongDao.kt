@@ -12,7 +12,7 @@ interface SongDao {
 
     @Query(
         "SELECT id, title, artist, original_key, is_favorite, updated_at, search_text, last_opened_at, " +
-            "play_count, last_played_at, version_group, version_name, listen_url FROM songs " +
+            "play_count, last_played_at, version_group, version_name, listen_url, bpm, chord_text, group_id FROM songs " +
             "ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE"
     )
     fun observeSummaries(): Flow<List<SongSummaryRow>>
@@ -84,6 +84,25 @@ interface SongDao {
 
     @Query("SELECT * FROM songs WHERE version_group = :group OR id = :group ORDER BY created_at")
     fun observeVersions(group: String): Flow<List<SongEntity>>
+
+    @Query("SELECT * FROM songs WHERE chord_text IS NULL")
+    suspend fun songsWithoutChordText(): List<SongEntity>
+
+    @Query("UPDATE songs SET chord_text = :text WHERE id = :id")
+    suspend fun setChordText(id: String, text: String)
+
+    @Query("UPDATE songs SET score_id = :scoreId WHERE id = :id")
+    suspend fun setScoreLink(id: String, scoreId: String?)
+
+    /** Primeira cifra ligada à partitura (para alternar a partir da partitura). */
+    @Query("SELECT * FROM songs WHERE score_id = :scoreId ORDER BY created_at LIMIT 1")
+    fun observeByScore(scoreId: String): Flow<SongEntity?>
+
+    @Query("UPDATE songs SET audio_uri = :uri WHERE id = :id")
+    suspend fun setAudioUri(id: String, uri: String?)
+
+    @Query("UPDATE songs SET group_id = :groupId WHERE id IN (:ids)")
+    suspend fun setGroup(ids: List<String>, groupId: String?)
 
     @Query("SELECT COUNT(*) FROM songs")
     suspend fun count(): Int

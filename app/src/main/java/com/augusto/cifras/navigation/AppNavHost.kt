@@ -1,5 +1,25 @@
 package com.augusto.cifras.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.compose.NavHost
@@ -22,6 +42,26 @@ fun AppNavHost(
     onSharedTextConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
+    // Aba da tela inicial (cifras ou partituras), escolhida na barra de baixo.
+    var showScores by rememberSaveable { mutableStateOf(false) }
+    val backStack by navController.currentBackStackEntryAsState()
+    val destination = backStack?.destination
+    val tab = when {
+        destination?.hasRoute<SetlistsRoute>() == true -> 2
+        destination?.hasRoute<ChordDictionaryRoute>() == true -> 3
+        destination?.hasRoute<LibraryRoute>() == true -> if (showScores) 1 else 0
+        else -> null
+    }
+    val goTab: (Int) -> Unit = { t ->
+        when (t) {
+            0, 1 -> {
+                showScores = t == 1
+                navController.popBackStack(LibraryRoute, inclusive = false)
+            }
+            2 -> navController.navigate(SetlistsRoute()) { popUpTo<LibraryRoute>(); launchSingleTop = true }
+            3 -> navController.navigate(ChordDictionaryRoute) { popUpTo<LibraryRoute>(); launchSingleTop = true }
+        }
+    }
     // Conteúdo compartilhado por outro app (por exemplo, o navegador) abre a importação.
     LaunchedEffect(sharedText) {
         if (!sharedText.isNullOrBlank()) {
@@ -29,19 +69,30 @@ fun AppNavHost(
             onSharedTextConsumed()
         }
     }
-    NavHost(navController = navController, startDestination = LibraryRoute) {
+    Scaffold(
+        bottomBar = { if (tab != null) MainNavigationBar(tab, goTab) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { outer ->
+    NavHost(
+        navController = navController,
+        startDestination = LibraryRoute,
+        modifier = Modifier.padding(outer).consumeWindowInsets(outer),
+    ) {
         composable<LibraryRoute> {
             LibraryScreen(
                 onAddSong = { folder -> navController.navigate(SongEditorRoute(folderId = folder)) },
                 onOpenSong = { id -> navController.navigate(SongViewerRoute(id)) },
                 onOpenScore = { id -> navController.navigate(SongViewerRoute(scoreId = id)) },
                 onEditSong = { id -> navController.navigate(SongEditorRoute(id)) },
-                onOpenSetlists = { navController.navigate(SetlistsRoute()) },
                 onCreateSetlist = { navController.navigate(SetlistsRoute(create = true)) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onImport = { folder -> navController.navigate(ImportRoute(folderId = folder)) },
-                onOpenChords = { navController.navigate(ChordDictionaryRoute) },
                 onPlayFolder = { id -> navController.navigate(SongViewerRoute(folderId = id)) },
+                showScores = showScores,
+                onShowScores = { showScores = it },
+                onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
+                onPlaySetlist = { id -> navController.navigate(SongViewerRoute(setlistId = id)) },
+                onFollowStage = { navController.navigate(FollowStageRoute) },
             )
         }
         composable<SongViewerRoute> { entry ->
@@ -124,6 +175,30 @@ fun AppNavHost(
         }
         composable<SettingsRoute> {
             SettingsScreen(onBack = { navController.popBackStack() })
+        }
+        composable<FollowStageRoute> {
+            com.augusto.cifras.presentation.sync.FollowStageScreen(onBack = { navController.popBackStack() })
+        }
+    }
+    }
+}
+
+/** Barra fixa da parte de baixo: cifras, partituras, repertórios e acordes. */
+@Composable
+private fun MainNavigationBar(selected: Int, onSelect: (Int) -> Unit) {
+    NavigationBar {
+        listOf(
+            Triple("Cifras", Icons.Filled.LibraryMusic, 0),
+            Triple("Partituras", Icons.Filled.PictureAsPdf, 1),
+            Triple("Repertórios", Icons.AutoMirrored.Filled.QueueMusic, 2),
+            Triple("Acordes", Icons.Filled.MusicNote, 3),
+        ).forEach { (label, icon, index) ->
+            NavigationBarItem(
+                selected = selected == index,
+                onClick = { if (selected != index) onSelect(index) },
+                icon = { Icon(icon, contentDescription = null) },
+                label = { Text(label) },
+            )
         }
     }
 }

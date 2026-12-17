@@ -73,6 +73,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -135,9 +136,13 @@ fun ScoreViewer(
     onCropChange: (Boolean) -> Unit = {},
     night: Boolean = false,
     onNightChange: (Boolean) -> Unit = {},
+    /** Volta para a cifra ligada a esta partitura; nulo quando não há. */
+    onSwitchLinked: (() -> Unit)? = null,
+    /** Página na tela, na hora (o palco sincronizado usa). */
+    onPageShown: (Int) -> Unit = {},
 ) {
     CompositionLocalProvider(LocalPdfNight provides night) {
-        ScoreViewerContent(score, file, setlist, stage, onStageChange, onBack, onTurnItem, arrivedFrom, onInk, pedal, onPageChange, onCropChange, night, onNightChange)
+        ScoreViewerContent(score, file, setlist, stage, onStageChange, onBack, onTurnItem, arrivedFrom, onInk, pedal, onPageChange, onCropChange, night, onNightChange, onSwitchLinked, onPageShown)
     }
 }
 
@@ -172,6 +177,8 @@ private fun ScoreViewerContent(
     onCropChange: (Boolean) -> Unit,
     night: Boolean,
     onNightChange: (Boolean) -> Unit,
+    onSwitchLinked: (() -> Unit)?,
+    onPageShown: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -207,7 +214,7 @@ private fun ScoreViewerContent(
     // Guarda a página lida, para abrir nela da próxima vez.
     LaunchedEffect(score.id) {
         snapshotFlow { if (fitWidth) listState.firstVisibleItemIndex else firstPage }
-            .collectLatest { page -> delay(800); onPageChange(page) }
+            .collectLatest { page -> onPageShown(page); delay(800); onPageChange(page) }
     }
     LaunchedEffect(fitWidth) {
         if (fitWidth) listState.scrollToItem(firstPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
@@ -253,6 +260,7 @@ private fun ScoreViewerContent(
             PedalAction.PREV_PAGE -> turn(-1)
             PedalAction.NEXT_SONG -> if (setlist?.hasNext == true) onTurnItem(1) else pageToast(context, "Último item")
             PedalAction.PREV_SONG -> if (setlist?.hasPrevious == true) onTurnItem(-1) else pageToast(context, "Primeiro item")
+            PedalAction.TOGGLE_LINKED -> onSwitchLinked?.invoke()
             PedalAction.TOGGLE_SCROLL, PedalAction.NONE -> {}
         }
     }
@@ -418,6 +426,9 @@ private fun ScoreViewerContent(
                         IconButton(onClick = { onNightChange(!night) }) {
                             Icon(Icons.Filled.DarkMode, contentDescription = if (night) "Partitura clara" else "Modo noturno")
                         }
+                        onSwitchLinked?.let { switch ->
+                            TextButton(onClick = switch) { Text("Cifra") }
+                        }
                         IconButton(onClick = { onStageChange(false) }) {
                             Icon(Icons.Filled.Close, contentDescription = "Sair do modo palco")
                         }
@@ -446,6 +457,12 @@ private fun ScoreViewerContent(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
                 actions = {
+                    onSwitchLinked?.let { switch ->
+                        TextButton(onClick = switch) {
+                            Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
+                            Text("Cifra", modifier = Modifier.padding(start = 4.dp))
+                        }
+                    }
                     BarButton(
                         if (fitWidth) "Mostrar a página inteira" else "Ajustar à largura (rolar)",
                         { fitWidth = !fitWidth },

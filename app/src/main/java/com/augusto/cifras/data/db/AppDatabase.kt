@@ -24,8 +24,9 @@ import com.augusto.cifras.data.entity.SongEntity
  */
 @Database(
     entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class, FolderEntity::class,
-        FolderSongEntity::class, FolderScoreEntity::class],
-    version = 10,
+        FolderSongEntity::class, FolderScoreEntity::class,
+        com.augusto.cifras.data.entity.SongHistoryEntity::class, com.augusto.cifras.data.entity.LibraryGroupEntity::class],
+    version = 11,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -33,6 +34,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun setlistDao(): SetlistDao
     abstract fun scoreDao(): ScoreDao
     abstract fun folderDao(): FolderDao
+    abstract fun historyDao(): com.augusto.cifras.data.dao.HistoryDao
+    abstract fun groupDao(): com.augusto.cifras.data.dao.LibraryGroupDao
 
     companion object {
         private const val NAME = "cifras.db"
@@ -191,9 +194,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Versão 11: acordes de cada música (filtro), partitura e áudio ligados à cifra,
+         * separadores da tela inicial e histórico de edições.
+         */
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `chord_text` TEXT")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `score_id` TEXT")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `audio_uri` TEXT")
+                db.execSQL("ALTER TABLE `songs` ADD COLUMN `group_id` TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `song_history` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`song_id` TEXT NOT NULL, `saved_at` INTEGER NOT NULL, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, " +
+                        "`original_key` TEXT, `content` TEXT NOT NULL, " +
+                        "FOREIGN KEY(`song_id`) REFERENCES `songs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_song_history_song_id` ON `song_history` (`song_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `library_groups` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                        "`position` INTEGER NOT NULL DEFAULT 0, `collapsed` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`id`))"
+                )
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
                 .build()
     }
 }

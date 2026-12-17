@@ -106,4 +106,10 @@ class RoomSetlistRepository(
 
     override suspend fun reorder(setlistId: String, orderedEntryIds: List<Long>) =
         dao.reorder(setlistId, orderedEntryIds, clock())
+
+    override fun observeSongEvents(rootId: String): Flow<List<com.augusto.cifras.domain.model.SongEvent>> =
+        dao.observeEvents(rootId).map { rows -> rows.map { com.augusto.cifras.domain.model.SongEvent(it.name, it.eventDate) } }
+
+    override fun observeLastEvents(today: Long): Flow<Map<String, Long>> =
+        dao.observeLastEvents(today).map { rows -> rows.associate { it.root to it.day } }
 }

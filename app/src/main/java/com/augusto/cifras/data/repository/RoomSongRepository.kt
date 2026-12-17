@@ -11,7 +11,69 @@ import com.augusto.cifras.domain.repository.SongRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class RoomSongRepository(private val dao: SongDao) : SongRepository {
+class RoomSongRepository(
+    private val dao: SongDao,
+    private val history: com.augusto.cifras.data.dao.HistoryDao? = null,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : SongRepository {
+
+    /** Salva uma edição guardando antes como a cifra estava (se o texto mudou). */
+    override suspend fun saveEdited(song: Song) {
+        val before = dao.getById(song.id)
+        if (before != null && history != null) {
+            val changed = before.content != SongContentJson.encode(song.content) || before.title != song.title ||
+                before.artist != song.artist || before.originalKey != song.originalKey
+            if (changed) {
+                history.insert(
+                    com.augusto.cifras.data.entity.SongHistoryEntity(
+                        songId = before.id, savedAt = clock(), title = before.title, artist = before.artist,
+                        originalKey = before.originalKey, content = before.content,
+                    )
+                )
+                history.prune(before.id, HISTORY_KEEP)
+            }
+        }
+        dao.upsert(song.toEntity())
+    }
+
+    override fun observeHistory(songId: String): Flow<List<com.augusto.cifras.domain.model.SongHistoryItem>> =
+        history?.observe(songId)?.map { list ->
+            list.map {
+                com.augusto.cifras.domain.model.SongHistoryItem(
+                    it.id, it.savedAt, it.title, it.artist, it.originalKey, SongContentJson.decode(it.content),
+                )
+            }
+        } ?: kotlinx.coroutines.flow.flowOf(emptyList())
+
+    override suspend fun restoreHistory(historyId: Long) {
+        val item = history?.get(historyId) ?: return
+        val song = dao.getById(item.songId)?.toDomain() ?: return
+        // A versão atual também vai para o histórico, então restaurar pode ser desfeito.
+        saveEdited(
+            song.copy(
+                title = item.title, artist = item.artist, originalKey = item.originalKey,
+                content = SongContentJson.decode(item.content), updatedAt = clock(),
+            )
+        )
+    }
+
+    override suspend fun setScoreLink(id: String, scoreId: String?) = dao.setScoreLink(id, scoreId)
+    override fun observeSongForScore(scoreId: String): Flow<Song?> = dao.observeByScore(scoreId).map { it?.toDomain() }
+    override suspend fun setAudioUri(id: String, uri: String?) = dao.setAudioUri(id, uri)
+    override suspend fun setGroup(ids: List<String>, groupId: String?) {
+        if (ids.isNotEmpty()) dao.setGroup(ids, groupId)
+    }
+
+    /** Calcula os acordes de músicas salvas antes da versão 11 do banco. */
+    suspend fun backfillChordText() {
+        for (entity in dao.songsWithoutChordText()) {
+            dao.setChordText(entity.id, chordTextOf(SongContentJson.decode(entity.content)))
+        }
+    }
+
+    companion object {
+        const val HISTORY_KEEP = 20
+    }
 
     override fun observeSummaries(): Flow<List<SongSummary>> =
         dao.observeSummaries().map { rows -> rows.map { it.toDomain() } }
@@ -123,6 +185,9 @@ internal fun SongEntity.toDomain() = Song(
     lastPlayedAt = lastPlayedAt,
     versionGroup = versionGroup,
     versionName = versionName,
+    scoreId = scoreId,
+    audioUri = audioUri,
+    groupId = groupId,
 )
 
 internal fun Song.toEntity() = SongEntity(
@@ -150,7 +215,15 @@ internal fun Song.toEntity() = SongEntity(
     lastPlayedAt = lastPlayedAt,
     versionGroup = versionGroup,
     versionName = versionName?.trim()?.takeIf { it.isNotEmpty() },
+    chordText = chordTextOf(content),
+    scoreId = scoreId,
+    audioUri = audioUri,
+    groupId = groupId,
 )
+
+/** Acordes da cifra separados por espaço (os símbolos não têm espaço). */
+internal fun chordTextOf(content: com.augusto.cifras.domain.model.SongContent): String =
+    com.augusto.cifras.domain.chords.SongChords.of(content).joinToString(" ")
 
 internal fun SongSummaryRow.toDomain() = SongSummary(
     id = id,
@@ -166,4 +239,7 @@ internal fun SongSummaryRow.toDomain() = SongSummary(
     versionGroup = versionGroup,
     versionName = versionName,
     listenUrl = listenUrl,
+    bpm = bpm,
+    chords = chordText.orEmpty().split(' ').filter { it.isNotEmpty() }.toSet(),
+    groupId = groupId,
 )

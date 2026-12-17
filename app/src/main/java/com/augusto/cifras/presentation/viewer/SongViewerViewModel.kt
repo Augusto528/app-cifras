@@ -72,7 +72,13 @@ data class SongViewerUiState(
     val versions: List<Song> = emptyList(),
     /** Tocando uma pasta em sequência (e não um repertório). */
     val playingFolder: Boolean = false,
-)
+    /** Cifra ligada à partitura aberta (para alternar), ou partitura ligada à cifra aberta. */
+    val linkedSongId: String? = null,
+    val linkedScoreId: String? = null,
+) {
+    /** Dá para alternar entre cifra e partitura deste item. */
+    val hasLinked: Boolean get() = linkedSongId != null || linkedScoreId != null
+}
 
 data class SetlistPosition(val name: String, val index: Int, val total: Int) {
     val hasPrevious: Boolean get() = index > 0
@@ -96,7 +102,18 @@ class SongViewerViewModel(
 
     /** Item aberto: uma cifra ou uma partitura. */
     private data class ItemRef(val songId: String?, val scoreId: String?)
-    private data class Loaded(val song: Song?, val score: Score?)
+    private data class Loaded(
+        val song: Song?,
+        val score: Score?,
+        val linkedSongId: String? = null,
+        val linkedScoreId: String? = null,
+    )
+
+    /**
+     * Preferência ao alternar cifra e partitura ligadas: verdadeiro mostra a partitura, falso a
+     * cifra, nulo o que o item é. Vale para os próximos itens do repertório também.
+     */
+    private val preferScore = MutableStateFlow<Boolean?>(null)
 
     private val entries: Flow<List<SetlistEntry>> = when {
         // Separadores aparecem na lista do repertório, mas não ao tocar.
@@ -130,12 +147,50 @@ class SongViewerViewModel(
         if (version != null && ref.songId != null && setlistId == null) ref.copy(songId = version) else ref
     }.distinctUntilChanged()
 
-    private val loaded: Flow<Loaded> = currentItem.flatMapLatest { ref ->
+    private val loaded: Flow<Loaded> = combine(currentItem, preferScore) { ref, pref -> ref to pref }.flatMapLatest { (ref, pref) ->
         when {
-            ref.scoreId != null -> scores.observe(ref.scoreId).map { Loaded(null, it) }
-            ref.songId != null -> songs.observeSong(ref.songId).map { Loaded(it, null) }
+            ref.scoreId != null -> songs.observeSongForScore(ref.scoreId).flatMapLatest { partner ->
+                if (pref == false && partner != null) songs.observeSong(partner.id).map { Loaded(it, null, linkedScoreId = ref.scoreId) }
+                else scores.observe(ref.scoreId).map { Loaded(null, it, linkedSongId = partner?.id) }
+            }
+            ref.songId != null -> songs.observeSong(ref.songId).flatMapLatest { song ->
+                val linked = song?.scoreId
+                if (pref == true && linked != null) {
+                    scores.observe(linked).map { sc -> if (sc == null) Loaded(song, null) else Loaded(null, sc, linkedSongId = song?.id) }
+                } else {
+                    // A partitura ligada pode ter sido excluída: só oferece a troca se ela existir.
+                    (linked?.let { scores.observe(it) } ?: flowOf(null)).map { sc -> Loaded(song, null, linkedScoreId = sc?.id) }
+                }
+            }
             else -> flowOf(Loaded(null, null))
         }
+    }
+
+    /** Troca entre a cifra e a partitura ligadas (botão ou pedal). */
+    fun toggleLinked() {
+        val state = uiState.value
+        if (!state.hasLinked) return
+        preferScore.value = state.score == null
+    }
+
+    /** Liga (ou desliga, com nulo) uma partitura a esta cifra. */
+    fun setLinkedScore(scoreId: String?) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { songs.setScoreLink(song.id, scoreId) }
+    }
+
+    fun setAudio(uri: String?) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { songs.setAudioUri(song.id, uri) }
+    }
+
+    fun toggleLyricsOnly() {
+        val on = !uiState.value.settings.lyricsOnly
+        viewModelScope.launch { settingsRepository.setLyricsOnly(on) }
+    }
+
+    fun restoreHistory(id: Long) {
+        viewModelScope.launch { songs.restoreHistory(id) }
     }
 
     private val position: Flow<SetlistPosition?> = combine(setlistName, entries, index) { name, list, i ->
@@ -175,7 +230,11 @@ class SongViewerViewModel(
                 SongViewerUiState(
                     isLoading = false, score = item.score, settings = settings, setlist = pos,
                     entryNote = entry?.note, nextTitle = extra.next, playingFolder = folderId != null,
+                    linkedSongId = item.linkedSongId,
                 )
+            } else if (song == null && setlistId != null && pos == null) {
+                // Repertório ainda carregando: sem item, nada a mostrar além da espera.
+                SongViewerUiState(isLoading = true, settings = settings)
             } else if (song == null) {
                 SongViewerUiState(isLoading = false, notFound = true, settings = settings, setlist = pos)
             } else {
@@ -217,6 +276,7 @@ class SongViewerViewModel(
                     nextTitle = extra.next,
                     versions = extra.versions,
                     playingFolder = folderId != null,
+                    linkedScoreId = item.linkedScoreId,
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SongViewerUiState())

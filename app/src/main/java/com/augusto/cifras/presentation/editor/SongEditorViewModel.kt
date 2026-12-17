@@ -147,8 +147,11 @@ class SongEditorViewModel(
                 lastPlayedAt = base?.lastPlayedAt,
                 versionGroup = base?.versionGroup,
                 versionName = base?.versionName,
+                scoreId = base?.scoreId,
+                audioUri = base?.audioUri,
+                groupId = base?.groupId,
             )
-            repository.save(song)
+            if (base == null) repository.save(song) else repository.saveEdited(song)
             // Música nova criada com uma pasta aberta: entra nela também.
             if (base == null && newFolderId != null) folders?.addSongs(newFolderId, listOf(song.id))
             _uiState.update { it.copy(isSaving = false, hasChanges = false, savedId = song.id) }

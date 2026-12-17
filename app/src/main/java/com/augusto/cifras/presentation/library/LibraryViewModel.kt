@@ -46,6 +46,14 @@ data class LibraryUiState(
     val allScores: List<Score> = emptyList(),
     /** Partituras da pasta aberta; nulo no início (mostra todas). */
     val scoresInFolder: Set<String>? = null,
+    /** Tons e acordes usados na biblioteca, para os filtros. */
+    val keys: List<String> = emptyList(),
+    val chordOptions: List<String> = emptyList(),
+    val groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
+    /** Músicas por separador no início da biblioteca; nulo = lista simples (pasta ou pesquisa). */
+    val sections: List<GroupSection>? = null,
+    /** Próximo repertório com data (hoje ou depois). */
+    val nextEvent: Setlist? = null,
 )
 
 class LibraryViewModel(
@@ -54,6 +62,8 @@ class LibraryViewModel(
     scores: ScoreRepository,
     private val setlists: SetlistRepository,
     private val deletions: Deletions? = null,
+    private val groupRepo: com.augusto.cifras.data.repository.LibraryGroupRepository? = null,
+    private val today: () -> Long = { java.time.LocalDate.now().toEpochDay() },
 ) : ViewModel() {
 
     val allSetlists: StateFlow<List<Setlist>> = setlists.observeSetlists()
@@ -67,12 +77,23 @@ class LibraryViewModel(
         val folders: List<Folder>,
         val scores: List<Score>,
         val links: FolderLinks,
+        val groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
+        val nextEvent: Setlist? = null,
     )
 
     private val sources = combine(
-        repository.observeSummaries(), folders.observeAll(), scores.observeAll(), folders.observeLinks(),
-    ) { s, f, sc, l -> Sources(s, f, sc, l) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, Sources(emptyList(), emptyList(), emptyList(), FolderLinks()))
+        combine(repository.observeSummaries(), folders.observeAll(), scores.observeAll(), folders.observeLinks()) { s, f, sc, l ->
+            Sources(s, f, sc, l)
+        },
+        groupRepo?.observeAll() ?: kotlinx.coroutines.flow.flowOf(emptyList()),
+        allSetlists,
+    ) { src, g, sl ->
+        val day = today()
+        src.copy(
+            groups = g,
+            nextEvent = sl.filter { it.eventDate != null && it.eventDate >= day && it.songCount > 0 }.minByOrNull { it.eventDate!! },
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Sources(emptyList(), emptyList(), emptyList(), FolderLinks()))
 
     /** Cifras e partituras da pasta aberta, em ordem alfabética (para virar repertório). */
     fun folderContents(): Pair<List<SongSummary>, List<Score>> {
@@ -90,10 +111,19 @@ class LibraryViewModel(
             // Se a pasta aberta foi excluída, volta para o início.
             val folderId = tree.existing(requested)
             val inFolder = LibrarySearch.inFolder(src.songs, folderId?.let(src.links::songsIn), f)
+            val shown = LibrarySearch.filter(inFolder, f)
             LibraryUiState(
                 isLoading = false,
                 filters = f,
-                songs = LibrarySearch.filter(inFolder, f),
+                songs = shown,
+                keys = LibrarySearch.keysOf(src.songs),
+                chordOptions = LibrarySearch.chordsOf(LibrarySearch.mainVersions(src.songs)),
+                groups = src.groups,
+                // Separadores só no início da biblioteca e sem pesquisa digitada.
+                sections = if (folderId == null && f.query.isBlank() && src.groups.isNotEmpty()) {
+                    LibrarySearch.sections(shown, src.groups, showEmpty = !f.isActive)
+                } else null,
+                nextEvent = src.nextEvent,
                 artists = src.songs.map { it.artist.trim() }.filter { it.isNotEmpty() }
                     .distinctBy { TextNormalizer.normalize(it) }
                     .sortedBy { TextNormalizer.normalize(it) },
@@ -124,6 +154,43 @@ class LibraryViewModel(
     fun setArtist(artist: String?) = filters.update { it.copy(artist = artist) }
     fun setSort(sort: LibrarySort) = filters.update { it.copy(sort = sort) }
     fun clearFilters() = filters.update { LibraryFilters(sort = it.sort) }
+    fun setKey(key: String?) = filters.update { it.copy(key = key) }
+    fun setChord(chord: String?) = filters.update { it.copy(chord = chord) }
+
+    // Separadores da tela inicial.
+    fun createGroup(name: String, songIds: List<String> = emptyList()) {
+        val repo = groupRepo ?: return
+        viewModelScope.launch {
+            val id = repo.create(name)
+            repository.setGroup(songIds, id)
+        }
+    }
+
+    fun moveToGroup(songIds: List<String>, groupId: String?) {
+        viewModelScope.launch { repository.setGroup(songIds, groupId) }
+    }
+
+    fun renameGroup(id: String, name: String) {
+        viewModelScope.launch { groupRepo?.rename(id, name) }
+    }
+
+    fun toggleGroup(group: com.augusto.cifras.domain.model.LibraryGroup) {
+        viewModelScope.launch { groupRepo?.setCollapsed(group.id, !group.collapsed) }
+    }
+
+    /** Sobe (-1) ou desce (1) o separador na lista. */
+    fun shiftGroup(id: String, delta: Int) {
+        val ids = uiState.value.groups.map { it.id }.toMutableList()
+        val i = ids.indexOf(id)
+        val j = i + delta
+        if (i < 0 || j !in ids.indices) return
+        ids[i] = ids[j].also { ids[j] = id }
+        viewModelScope.launch { groupRepo?.reorder(ids) }
+    }
+
+    fun deleteGroup(id: String) {
+        viewModelScope.launch { groupRepo?.delete(id) }
+    }
 
     fun openFolder(id: String?) {
         currentFolder.value = id

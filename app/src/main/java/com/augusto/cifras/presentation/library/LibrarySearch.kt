@@ -11,9 +11,16 @@ data class LibraryFilters(
     val favoritesOnly: Boolean = false,
     val artist: String? = null,
     val sort: LibrarySort = LibrarySort.TITLE,
+    /** Só músicas neste tom (como salvo na música). */
+    val key: String? = null,
+    /** Só músicas que usam este acorde. */
+    val chord: String? = null,
 ) {
-    val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null
+    val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null || key != null || chord != null
 }
+
+/** Um separador da tela inicial com as músicas dele; [group] nulo = músicas sem separador. */
+data class GroupSection(val group: com.augusto.cifras.domain.model.LibraryGroup?, val songs: List<SongSummary>)
 
 object LibrarySearch {
     /**
@@ -79,8 +86,11 @@ object LibrarySearch {
     fun filter(songs: List<SongSummary>, f: LibraryFilters): List<SongSummary> {
         val words = TextNormalizer.normalize(f.query).split(' ').filter { it.isNotEmpty() }
         val artistKey = f.artist?.let(TextNormalizer::normalize)
+        val keyFilter = f.key?.let(::normalizeKey)
         val filtered = songs.filter { song ->
-            (!f.favoritesOnly || song.isFavorite) &&
+            (keyFilter == null || song.originalKey?.let(::normalizeKey) == keyFilter) &&
+                (f.chord == null || f.chord in song.chords) &&
+                (!f.favoritesOnly || song.isFavorite) &&
                 (artistKey == null || TextNormalizer.normalize(song.artist) == artistKey) &&
                 words.all { w -> song.searchText.contains(w) || TextNormalizer.normalize(song.title).contains(w) }
         }
@@ -97,5 +107,37 @@ object LibrarySearch {
         if (words.isEmpty()) return sorted
         val q = TextNormalizer.normalize(f.query)
         return sorted.sortedBy { if (TextNormalizer.normalize(it.title).contains(q)) 0 else 1 }
+    }
+
+    /** Tom escrito de um jeito só ("am" e "Am" são o mesmo). */
+    fun normalizeKey(key: String): String = key.trim().replaceFirstChar { it.uppercase() }
+
+    /** Tons usados na biblioteca, em ordem de nota, para o filtro. */
+    fun keysOf(songs: List<SongSummary>): List<String> =
+        songs.mapNotNull { it.originalKey?.takeIf(String::isNotBlank)?.let(::normalizeKey) }.distinct()
+            .sortedWith(compareBy({ it.endsWith("m") }, { it }))
+
+    /** Acordes usados na biblioteca, os mais comuns primeiro. */
+    fun chordsOf(songs: List<SongSummary>): List<String> =
+        songs.flatMap { it.chords }.groupingBy { it }.eachCount().entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { it.key }
+
+    /**
+     * Músicas divididas pelos separadores, na ordem deles; as sem separador (ou de um separador
+     * que não existe mais) vão no fim. Com [showEmpty], separadores sem músicas também aparecem.
+     */
+    fun sections(
+        songs: List<SongSummary>,
+        groups: List<com.augusto.cifras.domain.model.LibraryGroup>,
+        showEmpty: Boolean,
+    ): List<GroupSection> {
+        if (groups.isEmpty()) return listOf(GroupSection(null, songs))
+        val ids = groups.mapTo(HashSet()) { it.id }
+        val byGroup = songs.groupBy { it.groupId?.takeIf { g -> g in ids } }
+        val out = groups.map { GroupSection(it, byGroup[it.id].orEmpty()) }
+            .filter { showEmpty || it.songs.isNotEmpty() }
+        val rest = byGroup[null].orEmpty()
+        return if (rest.isEmpty()) out else out + GroupSection(null, rest)
     }
 }

@@ -74,7 +74,7 @@ fun ImportScreen(
     val container = context.appContainer
     val viewModel: ImportViewModel = viewModel(
         key = "import-${sharedText.hashCode()}",
-        factory = viewModelFactory { initializer { ImportViewModel(container.songRepository, sharedText, folderId, container.folderRepository) } },
+        factory = viewModelFactory { initializer { ImportViewModel(container.songRepository, sharedText, folderId, container.folderRepository, container.groupRepository) } },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -217,6 +217,11 @@ private fun InputStep(
                         Text("Ler cifra")
                     }
                 }
+                Text(
+                    "Ou leia de uma foto ou de um PDF (o texto é reconhecido no tablet, sem internet). Confira os acordes na prévia.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                ScanButtons(state.scanning, onStart = { viewModel.setScanning(true) }, onText = viewModel::fromScan)
                 OutlinedTextField(
                     value = state.pastedText,
                     onValueChange = viewModel::onPastedTextChange,
@@ -361,6 +366,13 @@ private fun DraftForm(
                 modifier = Modifier.weight(1.3f),
             )
         }
+        val groups by viewModel.groups.collectAsStateWithLifecycle()
+        com.augusto.cifras.presentation.library.GroupPicker(
+            groups = groups,
+            selected = state.groupId,
+            onSelect = viewModel::setGroup,
+            onCreate = viewModel::createGroup,
+        )
         OutlinedTextField(
             value = draft.listenUrl.orEmpty(),
             onValueChange = { v -> viewModel.editDraft { copy(listenUrl = v.trim().ifEmpty { null }) } },

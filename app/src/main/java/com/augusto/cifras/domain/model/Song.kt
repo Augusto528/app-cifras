@@ -37,6 +37,12 @@ data class Song(
     val versionGroup: String? = null,
     /** Nome curto da versão ("Acústica", "Meu arranjo"). */
     val versionName: String? = null,
+    /** Partitura ligada a esta cifra; no palco dá para alternar entre as duas. */
+    val scoreId: String? = null,
+    /** Áudio de ensaio (MP3 do aparelho), como endereço do Android. */
+    val audioUri: String? = null,
+    /** Separador da tela inicial. */
+    val groupId: String? = null,
 ) {
     /** Grupo de versões a que a música pertence (o id da principal). */
     val versionRoot: String get() = versionGroup ?: id
@@ -60,7 +66,32 @@ data class SongSummary(
     val versionGroup: String? = null,
     val versionName: String? = null,
     val listenUrl: String? = null,
+    val bpm: Int? = null,
+    /** Acordes que a música usa (como escritos, sem repetir). */
+    val chords: Set<String> = emptySet(),
+    val groupId: String? = null,
 ) {
     val versionRoot: String get() = versionGroup ?: id
     val isMainVersion: Boolean get() = versionGroup == null
 }
+
+/** Uma edição anterior da cifra. */
+data class SongHistoryItem(
+    val id: Long,
+    val savedAt: Long,
+    val title: String,
+    val artist: String,
+    val originalKey: String?,
+    val content: SongContent,
+)
+
+/** Repertório com data em que a música entrou. */
+data class SongEvent(val name: String, val day: Long)
+
+/** Separador da tela inicial. */
+data class LibraryGroup(
+    val id: String,
+    val name: String,
+    val position: Int,
+    val collapsed: Boolean,
+)

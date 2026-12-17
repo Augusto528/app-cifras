@@ -109,6 +109,8 @@ data class AppSettings(
     val pdfNight: Boolean = false,
     /** Biblioteca com lista e prévia lado a lado na tela deitada. */
     val librarySplit: Boolean = true,
+    /** Tela da música só com a letra (sem acordes), para quem canta. */
+    val lyricsOnly: Boolean = false,
 ) {
     val effectiveChordColor: Long get() = chordColor ?: accentColor
 
@@ -154,6 +156,7 @@ class SettingsRepository(private val context: Context) {
         // Chave nova na versão 38: a prévia passou a abrir só ao tocar, então volta ligada para
         // quem tinha desligado a tela dividida antiga.
         val LIBRARY_SPLIT = booleanPreferencesKey("library_preview_on_tap")
+        val LYRICS_ONLY = booleanPreferencesKey("lyrics_only")
         val AUTO_BACKUP_URI = stringPreferencesKey("auto_backup_uri")
         val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
         val AUTO_BACKUP_LAST = longPreferencesKey("auto_backup_last")
@@ -214,6 +217,7 @@ class SettingsRepository(private val context: Context) {
             showDegrees = prefs[Keys.SHOW_DEGREES] ?: false,
             pdfNight = prefs[Keys.PDF_NIGHT] ?: false,
             librarySplit = prefs[Keys.LIBRARY_SPLIT] ?: true,
+            lyricsOnly = prefs[Keys.LYRICS_ONLY] ?: false,
         )
     }
 
@@ -262,6 +266,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setLibrarySplit(value: Boolean) {
         context.dataStore.edit { it[Keys.LIBRARY_SPLIT] = value }
+    }
+
+    suspend fun setLyricsOnly(value: Boolean) {
+        context.dataStore.edit { it[Keys.LYRICS_ONLY] = value }
     }
 
     suspend fun setPdfNight(value: Boolean) {

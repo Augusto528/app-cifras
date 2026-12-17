@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -112,6 +113,7 @@ fun SelectionTopBar(
     onAddToFolder: () -> Unit,
     onAddToSetlist: () -> Unit,
     onRemoveFromFolder: (() -> Unit)?,
+    onMoveToGroup: (() -> Unit)? = null,
 ) {
     TopAppBar(
         title = { Text(if (count == 1) "1 selecionada" else "$count selecionadas") },
@@ -128,6 +130,12 @@ fun SelectionTopBar(
             TextButton(onClick = onAddToSetlist) {
                 Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
                 Text("Repertório", modifier = Modifier.padding(start = 6.dp))
+            }
+            onMoveToGroup?.let { move ->
+                TextButton(onClick = move) {
+                    Icon(Icons.Filled.Bookmark, contentDescription = null)
+                    Text("Separador", modifier = Modifier.padding(start = 6.dp))
+                }
             }
             onRemoveFromFolder?.let { remove ->
                 TextButton(onClick = remove) {

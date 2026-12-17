@@ -7,6 +7,7 @@ enum class PedalAction(val label: String) {
     NEXT_SONG("Próxima música"),
     PREV_SONG("Música anterior"),
     TOGGLE_SCROLL("Ligar/desligar a rolagem"),
+    TOGGLE_LINKED("Alternar cifra e partitura"),
     NONE("Nada"),
 }
 

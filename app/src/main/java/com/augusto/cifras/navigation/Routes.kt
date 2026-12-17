@@ -44,3 +44,7 @@ data class ImportRoute(val sharedText: String? = null, val folderId: String? = n
 /** Navegador do app para buscar uma música no site e importá-la. */
 @Serializable
 data class WebImportRoute(val url: String, val folderId: String? = null)
+
+/** Segue o palco de outro aparelho pela rede Wi-Fi. */
+@Serializable
+data object FollowStageRoute

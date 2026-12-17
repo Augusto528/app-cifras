@@ -19,6 +19,8 @@ data class BackupFile(
     val scores: List<BackupScore> = emptyList(),
     /** Pastas e subpastas. */
     val folders: List<BackupFolder> = emptyList(),
+    /** Separadores da tela inicial. */
+    val groups: List<BackupGroup> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "cifras-backup"
@@ -55,9 +57,23 @@ data class BackupSong(
     /** Id da versão principal (outra [BackupSong]) quando esta é uma versão dela. */
     val versionGroup: String? = null,
     val versionName: String? = null,
+    /** Partitura ligada (id de [BackupScore]). */
+    val scoreId: String? = null,
+    /** Áudio de ensaio: endereço no aparelho de origem (o arquivo não vai no backup). */
+    val audioUri: String? = null,
+    /** Separador da tela inicial (id de [BackupGroup]). */
+    val groupId: String? = null,
 ) {
     val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
 }
+
+@Serializable
+data class BackupGroup(
+    val id: String,
+    val name: String,
+    val position: Int = 0,
+    val collapsed: Boolean = false,
+)
 
 @Serializable
 data class BackupSetlist(

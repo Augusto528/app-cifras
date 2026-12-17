@@ -41,6 +41,14 @@ data class SongEntity(
     /** Músicas com o mesmo grupo são versões umas das outras; o id do grupo é o da principal. */
     @ColumnInfo(name = "version_group") val versionGroup: String? = null,
     @ColumnInfo(name = "version_name") val versionName: String? = null,
+    /** Acordes usados, separados por espaço, para o filtro por acorde; nulo = ainda não calculado. */
+    @ColumnInfo(name = "chord_text") val chordText: String? = null,
+    /** Partitura ligada a esta cifra (alternar no palco). */
+    @ColumnInfo(name = "score_id") val scoreId: String? = null,
+    /** Áudio de ensaio escolhido no aparelho (permissão guardada pelo Android). */
+    @ColumnInfo(name = "audio_uri") val audioUri: String? = null,
+    /** Separador da tela inicial onde a música aparece; nulo = sem separador. */
+    @ColumnInfo(name = "group_id") val groupId: String? = null,
 )
 
 /** Projeção leve usada nas listas. */
@@ -58,4 +66,7 @@ data class SongSummaryRow(
     @ColumnInfo(name = "version_group") val versionGroup: String? = null,
     @ColumnInfo(name = "version_name") val versionName: String? = null,
     @ColumnInfo(name = "listen_url") val listenUrl: String? = null,
+    val bpm: Int? = null,
+    @ColumnInfo(name = "chord_text") val chordText: String? = null,
+    @ColumnInfo(name = "group_id") val groupId: String? = null,
 )

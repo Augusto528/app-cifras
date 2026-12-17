@@ -40,6 +40,10 @@ data class ImportUiState(
     val savedId: String? = null,
     /** Aviso para o usuário quando o texto não pôde ser usado. */
     val inputMessage: String? = null,
+    /** Separador da tela inicial escolhido para a música nova. */
+    val groupId: String? = null,
+    /** Lendo uma foto ou PDF. */
+    val scanning: Boolean = false,
 )
 
 class ImportViewModel(
@@ -48,6 +52,7 @@ class ImportViewModel(
     /** Pasta aberta na biblioteca ao importar; a música nova vai para ela. */
     private val targetFolderId: String? = null,
     private val folders: com.augusto.cifras.data.repository.FolderRepository? = null,
+    private val groupRepo: com.augusto.cifras.data.repository.LibraryGroupRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
@@ -56,6 +61,34 @@ class ImportViewModel(
 
     private val library = songs.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** Separadores da tela inicial, para escolher onde a música vai aparecer. */
+    val groups: StateFlow<List<com.augusto.cifras.domain.model.LibraryGroup>> =
+        (groupRepo?.observeAll() ?: kotlinx.coroutines.flow.flowOf(emptyList()))
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun setGroup(id: String?) = _uiState.update { it.copy(groupId = id) }
+
+    fun createGroup(name: String) {
+        val repo = groupRepo ?: return
+        viewModelScope.launch {
+            val id = repo.create(name)
+            _uiState.update { it.copy(groupId = id) }
+        }
+    }
+
+    fun setScanning(on: Boolean) = _uiState.update { it.copy(scanning = on, inputMessage = null) }
+
+    /** Texto lido de uma foto ou PDF da cifra. */
+    fun fromScan(text: String?) {
+        val clean = text?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            _uiState.update { it.copy(scanning = false, inputMessage = "Não consegui ler texto nessa imagem. Tente uma foto mais nítida e reta.") }
+            return
+        }
+        _uiState.update { it.copy(scanning = false, mode = ImportMode.TEXT, pastedText = clean, inputMessage = null) }
+        readText()
+    }
 
     init {
         if (!sharedText.isNullOrBlank()) receiveShared(sharedText)
@@ -170,13 +203,11 @@ class ImportViewModel(
     /** Guarda como outra versão da música que já existe (aparece em "Versões"). */
     fun saveAsVersion() = _uiState.value.duplicate?.let { persist(replaceId = null, versionOf = it.versionRoot) }
 
-    private fun findDuplicate(draft: ImportDraft): SongSummary? {
-        val title = TextNormalizer.normalize(draft.title)
-        val artist = TextNormalizer.normalize(draft.artist)
-        return library.value.firstOrNull {
-            TextNormalizer.normalize(it.title) == title && TextNormalizer.normalize(it.artist) == artist
-        }
-    }
+    /**
+     * Mesma música já salva: primeiro título e artista iguais; depois o mesmo título quando um
+     * dos dois não tem artista, ou quando o artista foi escrito diferente ("Legião" e "Legião Urbana").
+     */
+    private fun findDuplicate(draft: ImportDraft): SongSummary? = findDuplicateIn(library.value, draft.title, draft.artist)
 
     private fun persist(replaceId: String?, versionOf: String? = null) {
         val draft = _uiState.value.draft ?: return
@@ -186,6 +217,9 @@ class ImportViewModel(
             val previous = replaceId?.let { songs.getSong(it) }
             val parsed = ChordSheetTextParser.parse(draft.body)
             val song = Song(
+                scoreId = previous?.scoreId,
+                audioUri = previous?.audioUri,
+                groupId = previous?.groupId ?: _uiState.value.groupId,
                 id = previous?.id ?: UUID.randomUUID().toString(),
                 title = draft.title.trim(),
                 artist = draft.artist.trim(),
@@ -208,9 +242,22 @@ class ImportViewModel(
                 versionGroup = previous?.versionGroup ?: versionOf,
                 versionName = previous?.versionName ?: versionOf?.let { "Importada" },
             )
-            songs.save(song)
+            if (previous != null) songs.saveEdited(song) else songs.save(song)
             if (previous == null && targetFolderId != null) folders?.addSongs(targetFolderId, listOf(song.id))
             _uiState.update { it.copy(savedId = song.id) }
         }
     }
+}
+
+/** Música da biblioteca que parece ser a mesma (veja [ImportViewModel.save]). */
+fun findDuplicateIn(library: List<SongSummary>, title: String, artist: String): SongSummary? {
+    val t = TextNormalizer.normalize(title)
+    val a = TextNormalizer.normalize(artist)
+    if (t.isEmpty()) return null
+    val sameTitle = library.filter { TextNormalizer.normalize(it.title) == t }
+    return sameTitle.firstOrNull { TextNormalizer.normalize(it.artist) == a }
+        ?: sameTitle.firstOrNull {
+            val other = TextNormalizer.normalize(it.artist)
+            a.isEmpty() || other.isEmpty() || other.startsWith(a) || a.startsWith(other)
+        }
 }

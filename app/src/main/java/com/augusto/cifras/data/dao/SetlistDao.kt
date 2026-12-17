@@ -113,6 +113,23 @@ interface SetlistDao {
     @Query("UPDATE setlist_songs SET position = :position WHERE entry_id = :entryId")
     suspend fun setPosition(entryId: Long, position: Int)
 
+    /** Repertórios com data em que a música (qualquer versão dela) entrou, do mais recente ao mais antigo. */
+    @Query(
+        "SELECT s.name, s.event_date FROM setlist_songs e " +
+            "JOIN setlists s ON s.id = e.setlist_id JOIN songs so ON so.id = e.song_id " +
+            "WHERE s.event_date IS NOT NULL AND (so.id = :root OR so.version_group = :root) " +
+            "GROUP BY s.id ORDER BY s.event_date DESC"
+    )
+    fun observeEvents(root: String): Flow<List<com.augusto.cifras.data.entity.SongEventRow>>
+
+    /** Dia do último evento até [today] de cada música, pela versão principal. */
+    @Query(
+        "SELECT COALESCE(so.version_group, so.id) AS root, MAX(s.event_date) AS day FROM setlist_songs e " +
+            "JOIN setlists s ON s.id = e.setlist_id JOIN songs so ON so.id = e.song_id " +
+            "WHERE s.event_date IS NOT NULL AND s.event_date <= :today GROUP BY root"
+    )
+    fun observeLastEvents(today: Long): Flow<List<com.augusto.cifras.data.entity.LastEventRow>>
+
     @Transaction
     suspend fun addSongs(setlistId: String, songIds: List<String>, now: Long) {
         val start = (maxPosition(setlistId) ?: -1) + 1
