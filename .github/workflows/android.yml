@@ -60,27 +60,44 @@ jobs:
       - name: Renomear APK
         run: cp app/build/outputs/apk/release/app-release.apk "cifras-${{ github.run_number }}.apk"
 
+      # Só para testar PRs; as versões da main ficam nas releases (não gastam a cota de artefatos)
       - uses: actions/upload-artifact@v5
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
         with:
           name: cifras-apk
           path: cifras-*.apk
+          retention-days: 2
 
       - name: Mostrar esquema do banco
         run: find app/schemas -name '*.json' -print -exec cat {} \;
 
       - uses: actions/upload-artifact@v5
         if: always()
+        continue-on-error: true
         with:
           name: test-reports
           path: app/build/reports/tests/
+          retention-days: 7
 
-      - name: Publicar na release "ultima-versao"
+      - name: Publicar a versão e manter só as 3 últimas
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete ultima-versao --yes --cleanup-tag || true
-          gh release create ultima-versao cifras-*.apk \
-            --title "Última versão (build ${{ github.run_number }})" \
+          gh release create "versao-${{ github.run_number }}" cifras-*.apk \
+            --title "Versão ${{ github.run_number }}" \
             --notes "APK gerado automaticamente a partir do commit ${{ github.sha }}." \
             --latest --target "${{ github.sha }}"
+          # Migração única: a antiga release "ultima-versao" vira "versao-N"
+          if gh release view ultima-versao >/dev/null 2>&1; then
+            n=$(gh release view ultima-versao --json assets --jq '.assets[0].name' | grep -o '[0-9]\+')
+            gh release edit ultima-versao --tag "versao-$n" --title "Versão $n" \
+              && gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/ultima-versao" || true
+          fi
+          gh release list --limit 100 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("versao-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' \
+          | while read -r tag; do
+              echo "Apagando versão antiga $tag"
+              gh release delete "$tag" --yes --cleanup-tag
+            done

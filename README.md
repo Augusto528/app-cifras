@@ -6,7 +6,7 @@ Feito para o Galaxy Tab S10+ (funciona em qualquer Android 8 ou mais novo).
 ## Como instalar no tablet
 
 1. No tablet, abra a página [Releases](../../releases) deste repositório (precisa estar logado no GitHub).
-2. Baixe o arquivo `cifras-N.apk` da release **Última versão**.
+2. Baixe o arquivo `cifras-N.apk` da release marcada como **Latest** (a mais nova; as 2 anteriores ficam de reserva).
 3. Abra o arquivo e permita a instalação de apps desta fonte quando o Android pedir.
 
 Com a chave de assinatura configurada (ver [docs/assinatura.md](docs/assinatura.md)), toda versão
