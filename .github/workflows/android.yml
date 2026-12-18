@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -64,6 +65,8 @@ jobs:
         with:
           name: cifras-apk
           path: cifras-*.apk
+          # APKs de teste (pull request) somem sozinhos; os da main ficam até a limpeza abaixo
+          retention-days: ${{ github.event_name == 'pull_request' && 2 || 90 }}
 
       - name: Mostrar esquema do banco
         run: find app/schemas -name '*.json' -print -exec cat {} \;
@@ -73,6 +76,7 @@ jobs:
         with:
           name: test-reports
           path: app/build/reports/tests/
+          retention-days: 7
 
       - name: Publicar na release "ultima-versao"
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
@@ -84,3 +88,15 @@ jobs:
             --title "Última versão (build ${{ github.run_number }})" \
             --notes "APK gerado automaticamente a partir do commit ${{ github.sha }}." \
             --latest --target "${{ github.sha }}"
+
+      - name: Manter só as 3 últimas versões (APKs) da main
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/actions/artifacts?name=cifras-apk&per_page=100" \
+            --jq '[.artifacts[] | select(.workflow_run.head_branch == "main")] | sort_by(.created_at) | reverse | .[3:] | .[].id' \
+          | while read -r id; do
+              echo "Apagando APK antigo (artifact $id)"
+              gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"
+            done
