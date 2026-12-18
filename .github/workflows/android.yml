@@ -89,6 +89,12 @@ jobs:
             --title "Versão ${{ github.run_number }}" \
             --notes "APK gerado automaticamente a partir do commit ${{ github.sha }}." \
             --latest --target "${{ github.sha }}"
+          # Migração única: a antiga release "ultima-versao" vira "versao-N"
+          if gh release view ultima-versao >/dev/null 2>&1; then
+            n=$(gh release view ultima-versao --json assets --jq '.assets[0].name' | grep -o '[0-9]\+')
+            gh release edit ultima-versao --tag "versao-$n" --title "Versão $n" \
+              && gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/ultima-versao" || true
+          fi
           gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | startswith("versao-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' \
           | while read -r tag; do
