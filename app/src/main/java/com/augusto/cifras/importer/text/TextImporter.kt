@@ -32,12 +32,12 @@ object TextImporter {
             else -> parsed.headerLines[0] to parsed.headerLines[1]
         }
         return ImportDraft(
-            title = title.trim(),
+            title = LyricCase.title(title.trim()),
             artist = artist.trim(),
             key = parsed.key.orEmpty(),
             capo = parsed.capo ?: 0,
             tuning = parsed.tuning.orEmpty(),
-            body = ChordSheetFormatter.format(WrappedChordLines.merge(parsed.content)),
+            body = LyricCase.apply(ChordSheetFormatter.format(WrappedChordLines.merge(parsed.content))),
             sourceUrl = sourceUrl,
             listenUrl = listenUrl,
         )

@@ -33,7 +33,7 @@ data class UrlMatch(val url: String, val source: ChordSheetSource, val draft: Im
 object SourceRegistry {
 
     /** O site é escolhido pelo endereço; a primeira fonte que reconhecer o link é usada. */
-    val sources: List<ChordSheetSource> = listOf(CifraClubSource, GenericWebSource)
+    val sources: List<ChordSheetSource> = listOf(CifraClubSource, MusicasParaMissaSource, BananaCifrasSource, GenericWebSource)
 
     private val URL_REGEX = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 

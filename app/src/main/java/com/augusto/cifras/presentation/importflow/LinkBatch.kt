@@ -88,12 +88,16 @@ fun LinkFetcher(item: LinkItem?, onResult: (url: String, text: String?) -> Unit)
                     override fun onPageFinished(view: WebView, url: String?) {
                         val match = view.tag as? com.augusto.cifras.importer.source.UrlMatch ?: return
                         if (current != match.url) return
-                        // Dá um instante para a página terminar de montar a cifra.
-                        view.postDelayed({
+                        // Tenta de novo até achar a cifra: a página pode ainda estar montando ou
+                        // passando por uma verificação antirrobô que recarrega sozinha.
+                        fun attempt() {
+                            if (current != match.url) return
                             view.evaluateJavascript(match.source.pageScript) { raw ->
-                                finish(match.url, PageTextExtractor.toImportText(raw))
+                                val text = PageTextExtractor.toImportText(raw)
+                                if (text != null) finish(match.url, text) else view.postDelayed({ attempt() }, 1500)
                             }
-                        }, 800)
+                        }
+                        view.postDelayed({ attempt() }, 800)
                     }
 
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

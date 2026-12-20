@@ -49,4 +49,29 @@ class SourceRegistryTest {
         """
         assertEquals(listOf("https://www.cifraclub.com.br/a/b/", "https://exemplo.com/musica"), SourceRegistry.findUrls(text))
     }
+
+    @Test
+    fun cifraClubKeepsChosenKeyInPrintVersion() {
+        val main = java.net.URI("https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/#tabs=false&capo=0&key=7")
+        val print = java.net.URI("https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/imprimir.html?capo=0&keyShape=7&tabs=false")
+        assertEquals(
+            "https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/imprimir.html?tabs=false&capo=0&keyShape=7",
+            CifraClubSource.browserUrl(main),
+        )
+        assertEquals(
+            "https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/imprimir.html?capo=0&keyShape=7&tabs=false",
+            CifraClubSource.browserUrl(print),
+        )
+    }
+
+    @Test
+    fun siteIsChosenByLink() {
+        val mpm = SourceRegistry.match("https://musicasparamissa.com.br/musica/gloria-a-deus-ls/")!!
+        assertEquals(MusicasParaMissaSource, mpm.source)
+        assertEquals("Gloria a Deus Ls", mpm.draft.title)
+        val banana = SourceRegistry.match("https://www.bananacifras.com/simplificada/a/angelo-la-serra/gloria-i")!!
+        assertEquals(BananaCifrasSource, banana.source)
+        assertEquals("Gloria I", banana.draft.title)
+        assertEquals("Angelo La Serra", banana.draft.artist)
+    }
 }

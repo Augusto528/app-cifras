@@ -18,11 +18,23 @@ object CifraClubSource : ChordSheetSource {
         return ImportDraft(title = title, artist = artist, sourceUrl = uri.toString())
     }
 
-    /** A versão para impressão mostra a cifra inteira, sem menus, e é mais fácil de copiar. */
+    /**
+     * A versão para impressão mostra a cifra inteira, sem menus. O tom e o capotraste escolhidos
+     * no site (no link da música vêm depois do "#", como `key=7`) seguem para ela; na impressão o
+     * site chama o tom de `keyShape`.
+     */
     override fun browserUrl(uri: URI): String {
         val parts = uri.path.orEmpty().split('/').filter { it.isNotBlank() && !it.contains('.') }
-        return if (parts.size >= 2) "https://www.cifraclub.com.br/${parts[0]}/${parts[1]}/imprimir.html"
-        else uri.toString()
+        if (parts.size < 2) return uri.toString()
+        val params = linkedMapOf<String, String>()
+        for (raw in listOfNotNull(uri.rawQuery, uri.rawFragment)) {
+            raw.split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 && it[0].isNotBlank() } }
+                .forEach { (k, v) -> params[k] = v }
+        }
+        params.remove("key")?.let { params.putIfAbsent("keyShape", it) }
+        params.remove("instrument")
+        val query = params.entries.joinToString("&") { "${it.key}=${it.value}" }
+        return "https://www.cifraclub.com.br/${parts[0]}/${parts[1]}/imprimir.html" + if (query.isEmpty()) "" else "?$query"
     }
 }
 
