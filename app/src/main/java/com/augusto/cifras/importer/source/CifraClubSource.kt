@@ -3,14 +3,9 @@ package com.augusto.cifras.importer.source
 import com.augusto.cifras.importer.ImportDraft
 import java.net.URI
 
-/**
- * Cifra Club. Não há API pública ou mecanismo oficial de integração para terceiros, então o
- * app não baixa nem lê as páginas do site. O endereço serve só para preencher título e artista,
- * e a cifra é trazida pelo próprio usuário, copiando o texto no navegador.
- */
+/** Cifra Club: lê a versão para impressão, que traz a cifra inteira sem menus. */
 object CifraClubSource : ChordSheetSource {
     override val name = "Cifra Club"
-    override val supportsDirectImport = false
 
     override fun matches(uri: URI): Boolean =
         uri.host?.lowercase()?.let { it == "cifraclub.com.br" || it.endsWith(".cifraclub.com.br") || it.endsWith("cifraclub.com") } == true
@@ -29,26 +24,13 @@ object CifraClubSource : ChordSheetSource {
         return if (parts.size >= 2) "https://www.cifraclub.com.br/${parts[0]}/${parts[1]}/imprimir.html"
         else uri.toString()
     }
-
-    override val manualSteps = listOf(
-        "Toque em \"Abrir no navegador\". Abre a versão para impressão, com a cifra inteira.",
-        "Na página, toque e segure numa palavra, escolha \"Selecionar tudo\" e depois \"Copiar\".",
-        "Volte para este app e toque em \"Colar da área de transferência\".",
-        "Confira a prévia e toque em \"Salvar na biblioteca\".",
-    )
 }
 
-/** Qualquer outro site: sem download automático, mesmo fluxo de copiar e colar. */
+/** Qualquer outro site: leitura genérica (título, artista e blocos de cifra da página). */
 object GenericWebSource : ChordSheetSource {
-    override val name = "Site"
-    override val supportsDirectImport = false
+    override val name = "Outro site (leitura genérica)"
     override fun matches(uri: URI) = true
     override fun draftFromUrl(uri: URI) = ImportDraft(sourceUrl = uri.toString())
-    override val manualSteps = listOf(
-        "Toque em \"Abrir no navegador\".",
-        "Selecione a cifra na página e toque em \"Copiar\".",
-        "Volte para este app e toque em \"Colar da área de transferência\".",
-    )
 }
 
 /** "joao-gilberto" vira "Joao Gilberto". Acentos não estão no endereço; o usuário pode corrigir na prévia. */

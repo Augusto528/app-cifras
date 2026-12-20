@@ -1,7 +1,6 @@
 package com.augusto.cifras.importer.source
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -13,7 +12,6 @@ class SourceRegistryTest {
         assertEquals(CifraClubSource, match.source)
         assertEquals("O Pato", match.draft.title)
         assertEquals("Joao Gilberto", match.draft.artist)
-        assertFalse(match.source.supportsDirectImport)
     }
 
     @Test
@@ -41,5 +39,14 @@ class SourceRegistryTest {
     fun cifraClubOpensPrintVersion() {
         val uri = java.net.URI("https://m.cifraclub.com.br/joao-gilberto/o-pato/#instrument=guitar")
         assertEquals("https://www.cifraclub.com.br/joao-gilberto/o-pato/imprimir.html", CifraClubSource.browserUrl(uri))
+    }
+
+    @Test
+    fun findsEveryUrlInPastedList() {
+        val text = """
+            https://www.cifraclub.com.br/a/b/
+            https://exemplo.com/musica, https://www.cifraclub.com.br/a/b/
+        """
+        assertEquals(listOf("https://www.cifraclub.com.br/a/b/", "https://exemplo.com/musica"), SourceRegistry.findUrls(text))
     }
 }
