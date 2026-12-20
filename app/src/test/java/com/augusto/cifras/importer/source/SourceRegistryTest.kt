@@ -1,7 +1,6 @@
 package com.augusto.cifras.importer.source
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -13,7 +12,6 @@ class SourceRegistryTest {
         assertEquals(CifraClubSource, match.source)
         assertEquals("O Pato", match.draft.title)
         assertEquals("Joao Gilberto", match.draft.artist)
-        assertFalse(match.source.supportsDirectImport)
     }
 
     @Test
@@ -41,5 +39,39 @@ class SourceRegistryTest {
     fun cifraClubOpensPrintVersion() {
         val uri = java.net.URI("https://m.cifraclub.com.br/joao-gilberto/o-pato/#instrument=guitar")
         assertEquals("https://www.cifraclub.com.br/joao-gilberto/o-pato/imprimir.html", CifraClubSource.browserUrl(uri))
+    }
+
+    @Test
+    fun findsEveryUrlInPastedList() {
+        val text = """
+            https://www.cifraclub.com.br/a/b/
+            https://exemplo.com/musica, https://www.cifraclub.com.br/a/b/
+        """
+        assertEquals(listOf("https://www.cifraclub.com.br/a/b/", "https://exemplo.com/musica"), SourceRegistry.findUrls(text))
+    }
+
+    @Test
+    fun cifraClubKeepsChosenKeyInPrintVersion() {
+        val main = java.net.URI("https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/#tabs=false&capo=0&key=7")
+        val print = java.net.URI("https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/imprimir.html?capo=0&keyShape=7&tabs=false")
+        assertEquals(
+            "https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/imprimir.html?tabs=false&capo=0&keyShape=7",
+            CifraClubSource.browserUrl(main),
+        )
+        assertEquals(
+            "https://www.cifraclub.com.br/banda-dom/cancao-de-pedro/imprimir.html?capo=0&keyShape=7&tabs=false",
+            CifraClubSource.browserUrl(print),
+        )
+    }
+
+    @Test
+    fun siteIsChosenByLink() {
+        val mpm = SourceRegistry.match("https://musicasparamissa.com.br/musica/gloria-a-deus-ls/")!!
+        assertEquals(MusicasParaMissaSource, mpm.source)
+        assertEquals("Gloria a Deus Ls", mpm.draft.title)
+        val banana = SourceRegistry.match("https://www.bananacifras.com/simplificada/a/angelo-la-serra/gloria-i")!!
+        assertEquals(BananaCifrasSource, banana.source)
+        assertEquals("Gloria I", banana.draft.title)
+        assertEquals("Angelo La Serra", banana.draft.artist)
     }
 }

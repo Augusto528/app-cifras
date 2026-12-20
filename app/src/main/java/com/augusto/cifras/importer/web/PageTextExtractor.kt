@@ -19,9 +19,15 @@ object PageTextExtractor {
      * (que pode exibir cada acorde como bloco) não quebra a linha. Elementos que não fazem parte
      * da cifra, como anúncios, botões e quadros inseridos no meio dela, são ignorados.
      */
-    const val SCRIPT = """
+    val SCRIPT = script()
+
+    /**
+     * Script com os seletores de um site: [title], [artist] e [key] são lidos como texto e
+     * [pre] indica os blocos da cifra. Sem seletor ("") o campo fica vazio.
+     */
+    fun script(title: String = "h1", artist: String = "h2", key: String = "#cifra_tom", pre: String = "pre"): String = """
         (function() {
-          function txt(sel) { var e = document.querySelector(sel); return e ? e.innerText : ''; }
+          function txt(sel) { var e = sel ? document.querySelector(sel) : null; return e ? e.innerText : ''; }
           var SKIP = /^(SCRIPT|STYLE|IFRAME|INS|BUTTON|ASIDE|NAV|FOOTER|HEADER|FORM|IMG|SVG|VIDEO|NOSCRIPT|FIGURE|DIV|SECTION|UL|OL|LI|TABLE|DIALOG|TEMPLATE)$/;
           var AD = /(^|[\s_-])(ad|ads|adv|anuncio|banner|publicidade|sponsor)([\s_-]|$)/i;
           function clean(node) {
@@ -59,12 +65,12 @@ object PageTextExtractor {
             return found;
           }
           var pres = [], rawPres = [];
-          document.querySelectorAll('pre').forEach(function(p) { pres.push(clean(p)); rawPres.push(p.innerText); });
+          document.querySelectorAll('$pre').forEach(function(p) { pres.push(clean(p)); rawPres.push(p.innerText); });
           return JSON.stringify({
             url: location.href,
-            title: txt('h1'),
-            artist: txt('h2'),
-            key: txt('#cifra_tom'),
+            title: txt('$title'),
+            artist: txt('$artist'),
+            key: txt('$key'),
             pres: pres,
             rawPres: rawPres,
             pre: pres.join('\n'),

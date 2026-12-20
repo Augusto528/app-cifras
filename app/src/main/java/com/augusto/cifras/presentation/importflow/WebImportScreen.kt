@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.augusto.cifras.importer.source.CifraClubImport
+import com.augusto.cifras.importer.source.SourceRegistry
 import com.augusto.cifras.importer.web.PageTextExtractor
 
 const val CIFRA_CLUB_HOME = "https://www.cifraclub.com.br/"
@@ -63,7 +64,8 @@ fun WebImportScreen(
 
     fun extract(wv: WebView) {
         reading = true
-        wv.evaluateJavascript(PageTextExtractor.SCRIPT) { raw ->
+        val script = wv.url?.let(SourceRegistry::match)?.source?.pageScript ?: PageTextExtractor.SCRIPT
+        wv.evaluateJavascript(script) { raw ->
             reading = false
             val text = PageTextExtractor.toImportText(raw)
             if (text == null) {

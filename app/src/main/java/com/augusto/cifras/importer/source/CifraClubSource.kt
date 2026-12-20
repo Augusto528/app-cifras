@@ -3,14 +3,9 @@ package com.augusto.cifras.importer.source
 import com.augusto.cifras.importer.ImportDraft
 import java.net.URI
 
-/**
- * Cifra Club. Não há API pública ou mecanismo oficial de integração para terceiros, então o
- * app não baixa nem lê as páginas do site. O endereço serve só para preencher título e artista,
- * e a cifra é trazida pelo próprio usuário, copiando o texto no navegador.
- */
+/** Cifra Club: lê a versão para impressão, que traz a cifra inteira sem menus. */
 object CifraClubSource : ChordSheetSource {
     override val name = "Cifra Club"
-    override val supportsDirectImport = false
 
     override fun matches(uri: URI): Boolean =
         uri.host?.lowercase()?.let { it == "cifraclub.com.br" || it.endsWith(".cifraclub.com.br") || it.endsWith("cifraclub.com") } == true
@@ -23,32 +18,31 @@ object CifraClubSource : ChordSheetSource {
         return ImportDraft(title = title, artist = artist, sourceUrl = uri.toString())
     }
 
-    /** A versão para impressão mostra a cifra inteira, sem menus, e é mais fácil de copiar. */
+    /**
+     * A versão para impressão mostra a cifra inteira, sem menus. O tom e o capotraste escolhidos
+     * no site (no link da música vêm depois do "#", como `key=7`) seguem para ela; na impressão o
+     * site chama o tom de `keyShape`.
+     */
     override fun browserUrl(uri: URI): String {
         val parts = uri.path.orEmpty().split('/').filter { it.isNotBlank() && !it.contains('.') }
-        return if (parts.size >= 2) "https://www.cifraclub.com.br/${parts[0]}/${parts[1]}/imprimir.html"
-        else uri.toString()
+        if (parts.size < 2) return uri.toString()
+        val params = linkedMapOf<String, String>()
+        for (raw in listOfNotNull(uri.rawQuery, uri.rawFragment)) {
+            raw.split('&').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 && it[0].isNotBlank() } }
+                .forEach { (k, v) -> params[k] = v }
+        }
+        params.remove("key")?.let { params.putIfAbsent("keyShape", it) }
+        params.remove("instrument")
+        val query = params.entries.joinToString("&") { "${it.key}=${it.value}" }
+        return "https://www.cifraclub.com.br/${parts[0]}/${parts[1]}/imprimir.html" + if (query.isEmpty()) "" else "?$query"
     }
-
-    override val manualSteps = listOf(
-        "Toque em \"Abrir no navegador\". Abre a versão para impressão, com a cifra inteira.",
-        "Na página, toque e segure numa palavra, escolha \"Selecionar tudo\" e depois \"Copiar\".",
-        "Volte para este app e toque em \"Colar da área de transferência\".",
-        "Confira a prévia e toque em \"Salvar na biblioteca\".",
-    )
 }
 
-/** Qualquer outro site: sem download automático, mesmo fluxo de copiar e colar. */
+/** Qualquer outro site: leitura genérica (título, artista e blocos de cifra da página). */
 object GenericWebSource : ChordSheetSource {
-    override val name = "Site"
-    override val supportsDirectImport = false
+    override val name = "Outro site (leitura genérica)"
     override fun matches(uri: URI) = true
     override fun draftFromUrl(uri: URI) = ImportDraft(sourceUrl = uri.toString())
-    override val manualSteps = listOf(
-        "Toque em \"Abrir no navegador\".",
-        "Selecione a cifra na página e toque em \"Copiar\".",
-        "Volte para este app e toque em \"Colar da área de transferência\".",
-    )
 }
 
 /** "joao-gilberto" vira "Joao Gilberto". Acentos não estão no endereço; o usuário pode corrigir na prévia. */

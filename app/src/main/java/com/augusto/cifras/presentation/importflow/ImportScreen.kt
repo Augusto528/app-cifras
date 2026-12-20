@@ -2,9 +2,6 @@ package com.augusto.cifras.presentation.importflow
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material3.AlertDialog
@@ -83,14 +79,32 @@ fun ImportScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (state.draft == null) "Importar cifra" else "Revisar antes de salvar") },
+                title = {
+                    val review = state.reviewIndex
+                    val reviewable = state.links.filter { it.status != LinkStatus.FAILED }
+                    Text(
+                        when {
+                            review != null -> "Revisar ${reviewable.indexOf(state.links[review]) + 1} de ${reviewable.size}"
+                            state.draft != null -> "Revisar antes de salvar"
+                            state.batchActive -> "Importar links"
+                            else -> "Importar cifra"
+                        }
+                    )
+                },
                 navigationIcon = {
-                    IconButton(onClick = { if (state.draft != null) viewModel.backToInput() else onBack() }) {
+                    IconButton(onClick = { if (state.draft != null || state.batchActive) viewModel.backToInput() else onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
                     }
                 },
                 actions = {
-                    if (state.draft != null) {
+                    if (state.draft != null && state.reviewIndex != null) {
+                        TextButton(onClick = viewModel::skipCurrent) { Text("Pular") }
+                        TextButton(onClick = viewModel::save) {
+                            Icon(Icons.Filled.Check, contentDescription = null)
+                            Text("Salvar", modifier = Modifier.padding(start = 4.dp))
+                        }
+                        TextButton(onClick = viewModel::saveAll) { Text("Salvar todas") }
+                    } else if (state.draft != null) {
                         TextButton(onClick = viewModel::save) {
                             Icon(Icons.Filled.Check, contentDescription = null)
                             Text("Salvar na biblioteca", modifier = Modifier.padding(start = 4.dp))
@@ -106,12 +120,14 @@ fun ImportScreen(
                 .fillMaxSize()
                 .imePadding()
         ) {
+            state.nextToFetch?.let { LinkFetcher(it, viewModel::onLinkFetched) }
             val draft = state.draft
-            if (draft == null) {
+            if (draft == null && state.batchActive) {
+                BatchStatus(state, onFinish = onBack)
+            } else if (draft == null) {
                 InputStep(
                     state, viewModel,
                     readClipboard = { readClipboard(context) },
-                    openUrl = { openInBrowser(context, it) },
                     onBrowse = onBrowse,
                 )
             } else {
@@ -148,7 +164,6 @@ private fun InputStep(
     state: ImportUiState,
     viewModel: ImportViewModel,
     readClipboard: () -> String?,
-    openUrl: (String) -> Unit,
     onBrowse: (String) -> Unit,
 ) {
     Column(
@@ -168,7 +183,7 @@ private fun InputStep(
             FilterChip(
                 selected = state.mode == ImportMode.LINK,
                 onClick = { viewModel.onModeChange(ImportMode.LINK) },
-                label = { Text("Link de um site") },
+                label = { Text("Links de sites") },
             )
         }
 
@@ -232,55 +247,7 @@ private fun InputStep(
                 )
             }
 
-            ImportMode.LINK -> {
-                OutlinedTextField(
-                    value = state.url,
-                    onValueChange = viewModel::onUrlChange,
-                    label = { Text("Endereço da música") },
-                    placeholder = { Text("https://www.cifraclub.com.br/artista/musica/") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                val match = state.urlMatch
-                if (match == null) {
-                    if (state.url.isNotBlank()) Text("Endereço não reconhecido. Confira se começa com https://")
-                } else {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(match.source.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                            if (match.draft.title.isNotBlank()) {
-                                Text("Música: ${match.draft.title}" + if (match.draft.artist.isNotBlank()) " · ${match.draft.artist}" else "")
-                            }
-                            Text(
-                                "Este site não oferece uma integração oficial para outros apps, então o app não baixa a página. " +
-                                    "Traga a cifra copiando o texto:",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            match.source.manualSteps.forEachIndexed { i, step -> Text("${i + 1}. $step") }
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                                if (match.source == CifraClubSource) {
-                                    Button(onClick = { onBrowse(match.url) }) {
-                                        Icon(Icons.Filled.Search, contentDescription = null)
-                                        Text("Abrir aqui no app", modifier = Modifier.padding(start = 6.dp))
-                                    }
-                                }
-                                OutlinedButton(onClick = {
-                                    val uri = runCatching { java.net.URI(match.url) }.getOrNull()
-                                    openUrl(uri?.let(match.source::browserUrl) ?: match.url)
-                                }) {
-                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null)
-                                    Text("Abrir no navegador", modifier = Modifier.padding(start = 6.dp))
-                                }
-                                OutlinedButton(onClick = { viewModel.pasteForLink(readClipboard()) }) {
-                                    Icon(Icons.Filled.ContentPaste, contentDescription = null)
-                                    Text("Colar da área de transferência", modifier = Modifier.padding(start = 6.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            ImportMode.LINK -> LinkInput(state, viewModel, readClipboard)
         }
     }
 }
@@ -423,24 +390,4 @@ private fun readClipboard(context: Context): String? {
     val clip = clipboard.primaryClip ?: return null
     if (clip.itemCount == 0) return null
     return clip.getItemAt(0).coerceToText(context)?.toString()
-}
-
-/**
- * Abre o endereço no navegador padrão, e não no app do próprio site (por exemplo, o app do
- * Cifra Club), onde não dá para copiar a cifra.
- */
-private fun openInBrowser(context: Context, url: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val browser = context.packageManager
-        .resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://")), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
-        ?.activityInfo?.packageName
-        ?.takeIf { it != "android" } // "android" é o seletor de apps, não um navegador
-    if (browser != null) intent.setPackage(browser)
-    runCatching { context.startActivity(intent) }
-        .recoverCatching { context.startActivity(intent.setPackage(null)) }
-        .onFailure { toast(context, "Não foi possível abrir o navegador.") }
-}
-
-private fun toast(context: Context, message: String) {
-    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
