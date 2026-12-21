@@ -45,6 +45,8 @@ class AppContainer(private val context: Context) {
 
     val scoreRepository: ScoreRepository by lazy { ScoreRepository(context, database.scoreDao()) }
     val folderRepository: FolderRepository by lazy { FolderRepository(database.folderDao()) }
+    /** Ensaios do calendário. */
+    val rehearsals by lazy { database.rehearsalDao() }
     val groupRepository by lazy { com.augusto.cifras.data.repository.LibraryGroupRepository(database.groupDao()) }
 
     val backupRepository: BackupRepository by lazy {

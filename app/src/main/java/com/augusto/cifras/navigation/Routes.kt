@@ -48,3 +48,7 @@ data class WebImportRoute(val url: String, val folderId: String? = null)
 /** Segue o palco de outro aparelho pela rede Wi-Fi. */
 @Serializable
 data object FollowStageRoute
+
+/** Calendário com as tocadas e os ensaios. */
+@Serializable
+data object CalendarRoute

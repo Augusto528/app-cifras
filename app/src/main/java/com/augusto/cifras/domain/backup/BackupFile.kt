@@ -21,6 +21,8 @@ data class BackupFile(
     val folders: List<BackupFolder> = emptyList(),
     /** Separadores da tela inicial. */
     val groups: List<BackupGroup> = emptyList(),
+    /** Ensaios avulsos (os de repertório vão em [BackupSetlist.rehearsals]). */
+    val rehearsals: List<BackupRehearsal> = emptyList(),
 ) {
     companion object {
         const val FORMAT = "cifras-backup"
@@ -93,6 +95,16 @@ data class BackupSetlist(
     val itemKeys: List<BackupItemKey?> = emptyList(),
     /** Dia do evento (dias desde 1970-01-01); nulo = sem data. */
     val eventDate: Long? = null,
+    /** Ensaios deste repertório. */
+    val rehearsals: List<BackupRehearsal> = emptyList(),
+)
+
+@Serializable
+data class BackupRehearsal(
+    val id: String,
+    /** Dia do ensaio (dias desde 1970-01-01). */
+    val day: Long,
+    val title: String = "",
 )
 
 @Serializable

@@ -89,6 +89,10 @@ data class AppSettings(
     val scoreAccentColor: Long = PaletteColor.ORANGE.argb,
     /** Cor de destaque dos repertórios (ARGB). */
     val setlistAccentColor: Long = PaletteColor.ORANGE.argb,
+    /** Cor das tocadas (datas dos repertórios) no calendário. */
+    val eventColor: Long = PaletteColor.BLUE.argb,
+    /** Cor dos ensaios no calendário. */
+    val rehearsalColor: Long = PaletteColor.GREEN.argb,
     /** Cor do resto do app: configurações, acordes e o que não é cifra, partitura ou repertório. */
     val systemAccentColor: Long = PaletteColor.ORANGE.argb,
     /** Últimas cores escolhidas em qualquer lugar do app, a mais recente primeiro. */
@@ -143,6 +147,8 @@ class SettingsRepository(private val context: Context) {
         val SCORE_ACCENT_ARGB = longPreferencesKey("score_accent_argb")
         val SETLIST_ACCENT_ARGB = longPreferencesKey("setlist_accent_argb")
         val SYSTEM_ACCENT_ARGB = longPreferencesKey("system_accent_argb")
+        val EVENT_ARGB = longPreferencesKey("calendar_event_argb")
+        val REHEARSAL_ARGB = longPreferencesKey("calendar_rehearsal_argb")
         val CHORD_ARGB = longPreferencesKey("chord_argb")
         val RECENT_COLORS = stringPreferencesKey("recent_colors")
         val CHORD_STYLE = stringPreferencesKey("chord_style")
@@ -207,6 +213,8 @@ class SettingsRepository(private val context: Context) {
             // Quem ainda não escolheu fica com a cor das cifras, como era antes.
             setlistAccentColor = prefs[Keys.SETLIST_ACCENT_ARGB] ?: prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
             systemAccentColor = prefs[Keys.SYSTEM_ACCENT_ARGB] ?: prefs[Keys.ACCENT_ARGB] ?: (enumOrNull<PaletteColor>(prefs[Keys.ACCENT]) ?: PaletteColor.ORANGE).argb,
+            eventColor = prefs[Keys.EVENT_ARGB] ?: PaletteColor.BLUE.argb,
+            rehearsalColor = prefs[Keys.REHEARSAL_ARGB] ?: PaletteColor.GREEN.argb,
             chordColor = prefs[Keys.CHORD_ARGB] ?: enumOrNull<PaletteColor>(prefs[Keys.CHORD_COLOR])?.argb,
             recentColors = decodeColors(prefs[Keys.RECENT_COLORS]),
             chordStyle = enumOrNull<ChordStyle>(prefs[Keys.CHORD_STYLE]) ?: ChordStyle.COLOR,
@@ -303,6 +311,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSetlistAccentColor(value: Long) {
         context.dataStore.edit { it[Keys.SETLIST_ACCENT_ARGB] = value; pushRecent(it, value) }
+    }
+
+    suspend fun setEventColor(value: Long) {
+        context.dataStore.edit { it[Keys.EVENT_ARGB] = value; pushRecent(it, value) }
+    }
+
+    suspend fun setRehearsalColor(value: Long) {
+        context.dataStore.edit { it[Keys.REHEARSAL_ARGB] = value; pushRecent(it, value) }
     }
 
     suspend fun setSystemAccentColor(value: Long) {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.FileOpen
@@ -80,6 +81,7 @@ fun SetlistsScreen(
     onBack: () -> Unit,
     onOpenSetlist: (String) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: SetlistsViewModel = viewModel(
@@ -109,6 +111,7 @@ fun SetlistsScreen(
                 // É uma aba da barra de baixo: sem seta de voltar, como Cifras e Partituras.
                 title = { Text("Repertórios", fontWeight = FontWeight.SemiBold) },
                 actions = {
+                    IconButton(onClick = onOpenCalendar) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Calendário") }
                     IconButton(onClick = importFile) { Icon(Icons.Filled.FileOpen, contentDescription = "Importar repertório recebido") }
                 },
             )

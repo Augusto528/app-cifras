@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -95,6 +96,9 @@ fun SetlistDetailScreen(
         },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val rehearsals by remember(setlistId) { container.rehearsals.observeOf(setlistId) }.collectAsStateWithLifecycle(emptyList())
+    var editingRehearsal by remember { mutableStateOf<com.augusto.cifras.data.entity.RehearsalEntity?>(null) }
+    val rehearsalScope = androidx.compose.runtime.rememberCoroutineScope()
     DuplicateAddDialog(viewModel.adder)
     var picking by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -157,7 +161,14 @@ fun SetlistDetailScreen(
                         Text("Separador", modifier = Modifier.padding(start = 6.dp))
                     }
                 }
-                SetlistOverview(state, onDate = { dating = true })
+                SetlistOverview(state, onDate = { dating = true }, rehearsals = rehearsals, onRehearsal = { editingRehearsal = it }, onNewRehearsal = {
+                    editingRehearsal = com.augusto.cifras.data.entity.RehearsalEntity(
+                        java.util.UUID.randomUUID().toString(),
+                        // Sugere a véspera da tocada, ou hoje.
+                        state.eventDate?.let { maxOf(it - 1, todayEpochDay()) } ?: todayEpochDay(),
+                        setlistId = setlistId,
+                    )
+                })
                 if (state.entries.isEmpty()) {
                     Text(
                         "Este repertório está vazio. Toque em \"Adicionar\" para escolher cifras e partituras da biblioteca.",
@@ -323,6 +334,18 @@ fun SetlistDetailScreen(
         )
     }
 
+    editingRehearsal?.let { r ->
+        com.augusto.cifras.presentation.calendar.RehearsalDialog(
+            initial = r,
+            isNew = rehearsals.none { it.id == r.id },
+            setlists = emptyList(),
+            fixedSetlist = true,
+            onDismiss = { editingRehearsal = null },
+            onSave = { e -> rehearsalScope.launch { container.rehearsals.upsert(e) }; editingRehearsal = null },
+            onDelete = { rehearsalScope.launch { container.deletions.deleteRehearsal(r.id) }; editingRehearsal = null },
+        )
+    }
+
     if (dating) {
         EventDateDialog(
             initial = state.eventDate,
@@ -445,7 +468,13 @@ private fun SeparatorDialog(
  * música na ordem (para o tecladista ou a banda conferirem de uma vez).
  */
 @Composable
-private fun SetlistOverview(state: SetlistDetailUiState, onDate: () -> Unit) {
+private fun SetlistOverview(
+    state: SetlistDetailUiState,
+    onDate: () -> Unit,
+    rehearsals: List<com.augusto.cifras.data.entity.RehearsalEntity>,
+    onRehearsal: (com.augusto.cifras.data.entity.RehearsalEntity) -> Unit,
+    onNewRehearsal: () -> Unit,
+) {
     val items = state.entries.filter { !it.isSeparator }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -461,6 +490,26 @@ private fun SetlistOverview(state: SetlistDetailUiState, onDate: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        // Ensaios deste repertório (os já passados somem daqui, mas ficam no calendário).
+        val today = todayEpochDay()
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            rehearsals.filter { it.day >= today }.forEach { r ->
+                AssistChip(
+                    onClick = { onRehearsal(r) },
+                    label = { Text("Ensaio · " + eventDateText(r.day, today) + (r.title.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) },
+                    leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+            }
+            AssistChip(
+                onClick = onNewRehearsal,
+                label = { Text("Marcar ensaio") },
+                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            )
         }
         val keys = items.mapIndexedNotNull { i, e ->
             val key = e.originalKey?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null

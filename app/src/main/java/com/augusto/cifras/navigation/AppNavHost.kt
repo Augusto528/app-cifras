@@ -115,6 +115,7 @@ fun AppNavHost(
                 onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
                 onPlaySetlist = { id -> navController.navigate(SongViewerRoute(setlistId = id)) },
                 onFollowStage = { navController.navigate(FollowStageRoute) },
+                onOpenCalendar = { navController.navigate(CalendarRoute) },
             )
         }
         composable<SongViewerRoute> { entry ->
@@ -159,6 +160,15 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
+                onOpenCalendar = { navController.navigate(CalendarRoute) },
+            )
+            }
+        }
+        composable<CalendarRoute> {
+            AccentTheme(setlistColor) {
+            com.augusto.cifras.presentation.calendar.CalendarScreen(
+                onBack = { navController.popBackStack() },
+                onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
             )
             }
         }

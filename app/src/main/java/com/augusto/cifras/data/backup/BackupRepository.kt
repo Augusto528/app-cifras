@@ -28,6 +28,8 @@ import com.augusto.cifras.data.repository.toEntity
 import com.augusto.cifras.domain.backup.BackupFile
 import com.augusto.cifras.domain.backup.BackupPlanner
 import com.augusto.cifras.domain.backup.BackupSetlist
+import com.augusto.cifras.domain.backup.BackupRehearsal
+import com.augusto.cifras.data.entity.RehearsalEntity
 import com.augusto.cifras.domain.backup.BackupSong
 import com.augusto.cifras.domain.backup.ConflictStrategy
 import com.augusto.cifras.domain.backup.ExistingSong
@@ -156,6 +158,8 @@ class BackupRepository(
         val songs = db.songDao().getAll().filter { songIds == null || it.id in songIds }
         val setlists = db.setlistDao().getAll().filter { onlySetlist == null || it.id == onlySetlist }
         val entries = db.setlistDao().getAllEntries().groupBy { it.setlistId }
+        val rehearsals = db.rehearsalDao().getAll()
+        val rehearsalsOf = rehearsals.groupBy { it.setlistId }
         val songFolders = if (onlySetlist == null) db.folderDao().getSongLinks().groupBy({ it.songId }, { it.folderId }) else emptyMap()
         val scoreFolders = if (onlySetlist == null) db.folderDao().getScoreLinks().groupBy({ it.scoreId }, { it.folderId }) else emptyMap()
         val file = BackupFile(
@@ -181,8 +185,11 @@ class BackupRepository(
                             else BackupItemKey(e.transposeSteps, e.playCapo, e.note, e.color, com.augusto.cifras.domain.model.SectionFolding.decode(e.collapsed).sorted())
                         },
                     eventDate = s.eventDate,
+                    rehearsals = rehearsalsOf[s.id].orEmpty().map { BackupRehearsal(it.id, it.day, it.title) },
                 )
             },
+            rehearsals = if (onlySetlist != null) emptyList()
+            else rehearsals.filter { it.setlistId == null }.map { BackupRehearsal(it.id, it.day, it.title) },
             scores = scores.getAll().filter { scoreIds == null || it.id in scoreIds }.map {
                 BackupScore(
                     it.id, it.title, it.artist, it.pageCount, it.createdAt, it.updatedAt, it.ink,
@@ -300,8 +307,16 @@ class BackupRepository(
                 setlistDao.upsertSetlist(SetlistEntity(targetId, name, s.createdAt.takeIf { it > 0 } ?: clock(), clock(), s.eventDate))
                 setlistDao.deleteEntriesOf(targetId)
                 setlistDao.insertEntries(items.mapIndexed { i, e -> e.copy(setlistId = targetId, position = i) })
+                db.rehearsalDao().deleteOf(targetId)
+                // Na cópia ("manter os dois") os ensaios ganham ids novos, para não tirar os do original.
+                db.rehearsalDao().upsertAll(s.rehearsals.map {
+                    RehearsalEntity(if (targetId == s.id) it.id else UUID.randomUUID().toString(), it.day, it.title, targetId)
+                })
                 setlistCount++
             }
+        }
+        lastRead?.rehearsals.orEmpty().forEach { r ->
+            db.rehearsalDao().upsert(RehearsalEntity(r.id, r.day, r.title, null))
         }
         restoreMemos(actions.idMap)
         val skipped = plan.identical.size + if (strategy == ConflictStrategy.SKIP) plan.conflicts.size else 0
