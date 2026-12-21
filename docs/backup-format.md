@@ -99,6 +99,11 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `items` | lista de texto | Todos os itens na ordem: `song:<id>` (cifra), `score:<id>` (partitura) ou `sep:<título>` (separador, como "Louvor"). Quando vazio, vale `songIds`. |
 | `itemKeys` | lista | Na mesma ordem de `items`: `null` ou `{ "transposeSteps", "playCapo", "note", "color", "collapsed" }` com o tom, o capo e a nota só deste repertório, a cor do separador e as partes da música recolhidas (números das seções, a partir de 0). |
 | `eventDate` | número ou nulo | Dia do evento, em dias desde 1970-01-01 (nulo = sem data). |
+| `rehearsals` | lista | Ensaios deste repertório: `{ "id", "day", "title" }` (`day` em dias desde 1970-01-01; `title` é a observação). |
+
+### Ensaio avulso (`rehearsals[]`)
+
+Ensaios do calendário que não são de nenhum repertório: `{ "id", "day", "title" }`, como acima.
 
 ### Partitura (`scores[]`)
 

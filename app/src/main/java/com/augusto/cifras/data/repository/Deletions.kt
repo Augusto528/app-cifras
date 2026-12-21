@@ -91,13 +91,22 @@ class Deletions(
         val dao = db.setlistDao()
         val setlist = dao.getSetlist(id) ?: return
         val entries = dao.getEntriesOf(id)
+        val rehearsals = db.rehearsalDao().getOf(id)
         dao.deleteSetlist(id)
         offer("Repertório \"${setlist.name}\" excluído") {
             db.withTransaction {
                 dao.upsertSetlist(setlist)
                 if (entries.isNotEmpty()) dao.insertEntries(entries)
+                if (rehearsals.isNotEmpty()) db.rehearsalDao().upsertAll(rehearsals)
             }
         }
+    }
+
+    suspend fun deleteRehearsal(id: String) {
+        val dao = db.rehearsalDao()
+        val rehearsal = dao.get(id) ?: return
+        dao.delete(id)
+        offer("Ensaio excluído") { dao.upsert(rehearsal) }
     }
 
     suspend fun removeEntry(entryId: Long, title: String) {

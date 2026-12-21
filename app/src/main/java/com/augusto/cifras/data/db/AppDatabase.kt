@@ -25,8 +25,9 @@ import com.augusto.cifras.data.entity.SongEntity
 @Database(
     entities = [SongEntity::class, SetlistEntity::class, SetlistSongEntity::class, ScoreEntity::class, FolderEntity::class,
         FolderSongEntity::class, FolderScoreEntity::class,
-        com.augusto.cifras.data.entity.SongHistoryEntity::class, com.augusto.cifras.data.entity.LibraryGroupEntity::class],
-    version = 12,
+        com.augusto.cifras.data.entity.SongHistoryEntity::class, com.augusto.cifras.data.entity.LibraryGroupEntity::class,
+        com.augusto.cifras.data.entity.RehearsalEntity::class],
+    version = 13,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -36,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun folderDao(): FolderDao
     abstract fun historyDao(): com.augusto.cifras.data.dao.HistoryDao
     abstract fun groupDao(): com.augusto.cifras.data.dao.LibraryGroupDao
+    abstract fun rehearsalDao(): com.augusto.cifras.data.dao.RehearsalDao
 
     companion object {
         private const val NAME = "cifras.db"
@@ -225,9 +227,21 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Versão 13: ensaios no calendário (de um repertório ou avulsos). */
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `rehearsals` (`id` TEXT NOT NULL, `day` INTEGER NOT NULL, " +
+                        "`title` TEXT NOT NULL, `setlist_id` TEXT, PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`setlist_id`) REFERENCES `setlists`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_rehearsals_setlist_id` ON `rehearsals` (`setlist_id`)")
+            }
+        }
+
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
                 .build()
     }
 }

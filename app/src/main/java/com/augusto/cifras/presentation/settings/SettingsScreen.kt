@@ -154,6 +154,16 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         scope.launch { repo.setSetlistAccentColor(c) }
                                     }
                                 }
+                                Option("Cor das tocadas no calendário") {
+                                    ColorPalette(selected = settings.eventColor, dark = dark) { c ->
+                                        scope.launch { repo.setEventColor(c) }
+                                    }
+                                }
+                                Option("Cor dos ensaios no calendário") {
+                                    ColorPalette(selected = settings.rehearsalColor, dark = dark) { c ->
+                                        scope.launch { repo.setRehearsalColor(c) }
+                                    }
+                                }
                                 Option("Cor do sistema (configurações, acordes e o resto do app)") {
                                     ColorPalette(selected = settings.systemAccentColor, dark = dark) { c ->
                                         scope.launch { repo.setSystemAccentColor(c) }

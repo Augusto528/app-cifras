@@ -2,6 +2,7 @@ package com.augusto.cifras.presentation.library
 
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.LocalContentColor
@@ -118,6 +119,7 @@ fun LibraryScreen(
     onOpenSetlist: (String) -> Unit = {},
     onPlaySetlist: (String) -> Unit = {},
     onFollowStage: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
 ) {
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
@@ -229,6 +231,7 @@ fun LibraryScreen(
                 TopAppBar(
                     title = { Text(if (showScores) "Partituras" else "Cifras", fontWeight = FontWeight.SemiBold) },
                     actions = {
+                        IconButton(onClick = onOpenCalendar) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Calendário") }
                         val syncing by container.stageSync.role.collectAsStateWithLifecycle()
                         IconButton(onClick = { syncDialog = true }) {
                             Icon(
