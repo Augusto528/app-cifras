@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.augusto.cifras.domain.model.Score
 import com.augusto.cifras.domain.model.Setlist
+import com.augusto.cifras.domain.model.SetlistGroups
 import com.augusto.cifras.domain.music.capitalizeFirst
 import com.augusto.cifras.domain.model.SongSummary
 import com.augusto.cifras.presentation.library.LibraryFilters
@@ -264,20 +265,28 @@ fun AddToSetlistDialog(
         )
         return
     }
+    // Só os ativos: com data de hoje em diante (por data) e os sem data; os de data passada ficam de fora.
+    val today = remember { todayEpochDay() }
+    val active = remember(setlists, today) { SetlistGroups.of(setlists, today).let { it.upcoming + it.undated } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Adicionar ao repertório") },
         text = {
             LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(setlists, key = { it.id }) { setlist ->
-                    Text(
-                        "${setlist.name}  (${setlist.songCount})",
-                        modifier = Modifier
+                items(active, key = { it.id }) { setlist ->
+                    Column(
+                        Modifier
                             .fillMaxWidth()
                             .clickable { onPick(setlist.id) }
-                            .padding(vertical = 12.dp),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                            .padding(vertical = 10.dp),
+                    ) {
+                        Text("${setlist.name}  (${setlist.songCount})", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            setlist.eventDate?.let { eventDateText(it, today) } ?: "Sem data",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (setlist.eventDate != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 item {
                     TextButton(onClick = { creating = true }) { Text("+ Novo repertório") }
