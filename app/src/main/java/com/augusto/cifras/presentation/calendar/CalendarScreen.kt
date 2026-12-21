@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -448,13 +450,13 @@ fun RehearsalDialog(
                 androidx.compose.material3.AssistChip(
                     onClick = { picking = true },
                     label = { Text(eventDateText(day, today)) },
-                    leadingIcon = { Icon(androidx.compose.material.icons.Icons.Filled.Event, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 )
                 if (!fixedSetlist) {
                     androidx.compose.material3.AssistChip(
                         onClick = { choosingSetlist = true },
                         label = { Text(setlistId?.let { id -> setlists.find { it.id == id }?.name } ?: "Avulso (sem repertório)") },
-                        leadingIcon = { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp)) },
                     )
                 }
                 androidx.compose.material3.OutlinedTextField(
