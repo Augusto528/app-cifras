@@ -25,12 +25,15 @@ import java.io.OutputStream
 
 /** Item de um PDF exportado: uma cifra (já no tom de tocar) ou uma partitura. */
 sealed interface PdfItem {
-    data class SongItem(val song: ExportSong) : PdfItem
+    /** [score] é a partitura ligada à cifra; sai logo depois dela. */
+    data class SongItem(val song: ExportSong, val score: ScoreItem? = null) : PdfItem
     data class ScoreItem(val title: String, val file: File) : PdfItem
 }
 
 /** O que exportar: título do arquivo, um cabeçalho opcional (repertório) e os itens. */
-data class ExportJob(val title: String, val heading: String?, val items: List<PdfItem>)
+data class ExportJob(val title: String, val heading: String?, val items: List<PdfItem>) {
+    val hasScores: Boolean get() = items.any { it is PdfItem.ScoreItem || it is PdfItem.SongItem && it.score != null }
+}
 
 /** Monta a música no tom e no capo em que é tocada, como aparece na tela. */
 object ExportBuilder {
@@ -64,7 +67,7 @@ object PdfExporter {
     private val CHORD_COLOR = Color.rgb(21, 101, 192)
     private val MUTED = Color.rgb(100, 100, 100)
 
-    suspend fun write(job: ExportJob, mode: ExportMode, out: OutputStream) = withContext(Dispatchers.IO) {
+    suspend fun write(job: ExportJob, mode: ExportMode, includeScores: Boolean, out: OutputStream) = withContext(Dispatchers.IO) {
         val doc = PdfDocument()
         val w = Writer(doc)
         try {
@@ -82,9 +85,12 @@ object PdfExporter {
             }
             for (item in job.items) {
                 when (item) {
-                    is PdfItem.SongItem -> song(w, item.song, mode, continuous = mode == ExportMode.LYRICS && job.heading != null)
-                    // Só letra: partituras ficam de fora (estão listadas no índice).
-                    is PdfItem.ScoreItem -> if (mode == ExportMode.CHORDS) score(w, item)
+                    is PdfItem.SongItem -> {
+                        song(w, item.song, mode, continuous = mode == ExportMode.LYRICS && job.heading != null)
+                        if (includeScores) item.score?.let { score(w, it) }
+                    }
+                    // Sem partituras, elas continuam listadas no índice.
+                    is PdfItem.ScoreItem -> if (includeScores) score(w, item)
                 }
             }
             if (w.pages == 0) { w.newPage(); w.text("Nada para exportar.", paint(12f), 18f) }

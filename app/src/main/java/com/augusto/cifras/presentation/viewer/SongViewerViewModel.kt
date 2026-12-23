@@ -469,14 +469,16 @@ class SongViewerViewModel(
         viewModelScope.launch { settingsRepository.setShowDegrees(show) }
     }
 
-    /** A música aberta, no tom e capo de agora, para o PDF. */
-    fun exportSong(mode: com.augusto.cifras.domain.export.ExportMode): com.augusto.cifras.data.export.ExportJob? {
+    /** A música aberta, no tom e capo de agora, com a partitura ligada, para o PDF. */
+    suspend fun exportSong(mode: com.augusto.cifras.domain.export.ExportMode): com.augusto.cifras.data.export.ExportJob? {
         val state = uiState.value
         val song = state.song ?: return null
         val item = com.augusto.cifras.data.export.ExportBuilder.song(
             song, state.transposeSteps, state.playCapo, state.settings.accidentalPreference,
         )
-        return com.augusto.cifras.data.export.ExportJob(song.title, null, listOf(com.augusto.cifras.data.export.PdfItem.SongItem(item)))
+        val score = song.scoreId?.let { scores.get(it) }
+            ?.let { com.augusto.cifras.data.export.PdfItem.ScoreItem(it.title, scores.fileOf(it)) }
+        return com.augusto.cifras.data.export.ExportJob(song.title, null, listOf(com.augusto.cifras.data.export.PdfItem.SongItem(item, score)))
     }
 
     private val _collapsed = MutableStateFlow<Map<String, Set<Int>>>(emptyMap())

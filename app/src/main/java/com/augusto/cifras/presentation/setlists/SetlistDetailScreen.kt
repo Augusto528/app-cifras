@@ -330,7 +330,6 @@ fun SetlistDetailScreen(
             title = state.name,
             onDismiss = { exporting = false },
             build = { mode -> viewModel.exportJob(mode) },
-            hasScores = state.entries.any { it.isScore },
         )
     }
 
