@@ -49,6 +49,10 @@ data class WebImportRoute(val url: String, val folderId: String? = null)
 @Serializable
 data object FollowStageRoute
 
+/** Versão nova do app: baixar e instalar. */
+@Serializable
+data object UpdateRoute
+
 /** Calendário com as tocadas e os ensaios. */
 @Serializable
 data object CalendarRoute

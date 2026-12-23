@@ -39,6 +39,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        appContainer.updater.checkOnOpen()
+    }
+
     override fun onStop() {
         super.onStop()
         // Ao sair do app, grava o backup automático se já for a hora.

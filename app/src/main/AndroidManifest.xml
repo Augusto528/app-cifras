@@ -2,12 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        Internet só para o navegador de "Buscar no Cifra Club", aberto pelo usuário, e para o
-        palco sincronizado entre aparelhos da mesma rede Wi-Fi (sem passar pela internet).
+        Internet só para o navegador de "Buscar no Cifra Club", aberto pelo usuário, para buscar
+        versões novas do app no GitHub ao abrir (sem internet, nada acontece) e para o palco sincronizado
+        entre aparelhos da mesma rede Wi-Fi (sem passar pela internet).
         Biblioteca, cifras, repertórios e backup funcionam 100% offline.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Abrir o instalador do Android com a versão nova baixada (tela "Atualização do app"). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Gravar trechos cantados ou tocados no ensaio (pedido só ao tocar em "Gravar"). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

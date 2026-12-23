@@ -77,6 +77,15 @@ fun AppNavHost(
             onSharedTextConsumed()
         }
     }
+    // Versão nova encontrada ao abrir: espera a tela inicial, para não interromper uma música.
+    val updater = LocalContext.current.appContainer.updater
+    val updateState by updater.state.collectAsStateWithLifecycle()
+    val onLibrary = destination?.hasRoute<LibraryRoute>() == true
+    LaunchedEffect(updateState.prompt, onLibrary) {
+        if (updateState.prompt && onLibrary && sharedText.isNullOrBlank()) {
+            navController.navigate(UpdateRoute) { launchSingleTop = true }
+        }
+    }
     Scaffold(
         bottomBar = {
             if (tab != null) AccentTheme(
@@ -220,6 +229,9 @@ fun AppNavHost(
         }
         composable<SettingsRoute> {
             SettingsScreen(onBack = { navController.popBackStack() })
+        }
+        composable<UpdateRoute> {
+            com.augusto.cifras.presentation.update.UpdateScreen(onBack = { navController.popBackStack() })
         }
         composable<FollowStageRoute> {
             com.augusto.cifras.presentation.sync.FollowStageScreen(onBack = { navController.popBackStack() })

@@ -12,6 +12,9 @@ Feito para o Galaxy Tab S10+ (funciona em qualquer Android 8 ou mais novo).
 Com a chave de assinatura configurada (ver [docs/assinatura.md](docs/assinatura.md)), toda versão
 nova instala por cima da anterior sem apagar suas músicas.
 
+Depois da primeira instalação, o próprio app avisa quando há versão nova (ver "Atualização" em
+[Como usar](#como-usar)).
+
 ## Tecnologias
 
 Kotlin, Jetpack Compose (Material 3), Room/SQLite, MVVM, Navigation Compose, DataStore,
@@ -52,7 +55,7 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Do Cifra Club:** Importar → Buscar no Cifra Club abre o site dentro do app; na música, toque em
   "Importar esta cifra". O texto só é lido quando você toca no botão, como copiar e colar; o app não
   baixa nada sozinho (o Cifra Club não oferece API oficial). Copiar e colar continua disponível.
-  A internet é usada só nesse navegador; o resto do app funciona offline.
+  Fora esse navegador, a internet só é usada para buscar versões novas do app; o resto funciona offline.
 - **Tocar:** na cifra, ajuste tom, fonte e rolagem na barra de baixo; "Modo palco" deixa só a cifra
   em tela cheia, com a tela sempre ligada.
 - **Recolher partes:** na tela da música e no palco, tocar numa etiqueta (Refrão, Parte 1...) recolhe
@@ -98,6 +101,9 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
   página anda e o segurar para trocar de música.
 - **Desfazer:** depois de excluir uma música, partitura, pasta ou repertório, o aviso embaixo tem
   "Desfazer".
+- **Atualização:** ao abrir, o app procura uma versão nova nas releases do GitHub. Se houver, mostra uma
+  tela que baixa o APK (sozinha no Wi-Fi; nos dados móveis, só ao tocar em "Baixar") e abre o
+  instalador do Android. Também fica em Configurações → Atualização. Sem internet, nada aparece.
 - **Backup:** Configurações → Backup e restauração. O arquivo é um .zip com as músicas, os
   repertórios e os PDFs das partituras. O backup automático grava sempre o mesmo arquivo, que pode
   ficar no Google Drive (escolhido pelo seletor de arquivos do Android, sem login no app).
