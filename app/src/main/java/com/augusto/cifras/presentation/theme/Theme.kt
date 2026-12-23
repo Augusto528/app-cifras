@@ -86,7 +86,7 @@ private fun buildScheme(accentArgb: Long, dark: Boolean) = if (dark) {
     darkColorScheme(
         primary = primary,
         onPrimary = lerp(Color(accent.argb), Color.Black, 0.6f),
-        primaryContainer = lerp(Color(accent.argb), Color.Black, 0.45f),
+        primaryContainer = lerp(Color(accent.argb), Color.Black, 0.35f),
         onPrimaryContainer = lerp(Color(accent.argb), Color.White, 0.8f),
         secondaryContainer = lerp(Color(accent.argb), Color(0xFF2A2828), 0.75f),
         secondary = lerp(primary, Color.White, 0.3f),

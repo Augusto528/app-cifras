@@ -83,6 +83,9 @@ object PageTextExtractor {
     private val json = Json { ignoreUnknownKeys = true }
     private val KEY = Regex("(?i)\\btom\\s*:?\\s*([A-G][#b♯♭]?m?)\\b")
 
+    /** Propaganda do site no lugar do artista ("Mais praticidade no app do Cifra Club"); o artista vem então do link. */
+    private val PROMO = Regex("(?i)\\bapp\\b.*\\bcifra club\\b")
+
     /** Converte o resultado do script em texto para o importador, ou nulo se não houver cifra. */
     fun toImportText(rawResult: String?): String? {
         if (rawResult.isNullOrBlank() || rawResult == "null") return null
@@ -101,7 +104,7 @@ object PageTextExtractor {
         val pre = if (pres.isNullOrEmpty()) field("pre") else pres.joinToString("\n\n") { it.trimEnd() }
         return build(
             title = field("title"),
-            artist = field("artist"),
+            artist = field("artist").takeUnless { PROMO.containsMatchIn(it) }.orEmpty(),
             keyText = field("key"),
             pre = pre.trim('\n'),
             body = field("body"),

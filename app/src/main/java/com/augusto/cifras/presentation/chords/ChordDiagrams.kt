@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.chords
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +25,7 @@ import com.augusto.cifras.domain.chords.KeyboardVoicing
 
 /** Diagrama de violão: cordas na vertical (6ª à esquerda), casas na horizontal. */
 @Composable
-fun GuitarChordDiagram(voicing: GuitarVoicing, modifier: Modifier = Modifier) {
+fun GuitarChordDiagram(voicing: GuitarVoicing, modifier: Modifier = Modifier, maxWidth: Dp = 260.dp) {
     val line = MaterialTheme.colorScheme.onSurface
     val dot = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -35,7 +36,7 @@ fun GuitarChordDiagram(voicing: GuitarVoicing, modifier: Modifier = Modifier) {
     val first = if (maxFret <= 4) 1 else voicing.baseFret
     val rows = 4
 
-    Canvas(modifier.widthIn(max = 260.dp).fillMaxWidth().aspectRatio(0.85f)) {
+    Canvas(modifier.widthIn(max = maxWidth).fillMaxWidth().aspectRatio(0.85f)) {
         val left = size.width * 0.18f
         val right = size.width * 0.92f
         val top = size.height * 0.16f
@@ -89,7 +90,7 @@ fun GuitarChordDiagram(voicing: GuitarVoicing, modifier: Modifier = Modifier) {
 
 /** Teclado com as notas do acorde destacadas; o baixo, quando diferente, em outra cor. */
 @Composable
-fun KeyboardChordDiagram(voicing: KeyboardVoicing, modifier: Modifier = Modifier) {
+fun KeyboardChordDiagram(voicing: KeyboardVoicing, modifier: Modifier = Modifier, tall: Boolean = false) {
     val pressed = MaterialTheme.colorScheme.primary
     val bassColor = MaterialTheme.colorScheme.tertiary
     val outline = MaterialTheme.colorScheme.outline
@@ -100,7 +101,7 @@ fun KeyboardChordDiagram(voicing: KeyboardVoicing, modifier: Modifier = Modifier
     val high = KeyboardVoicer.RANGE.last
     val whites = (low..high).filter { !isBlack(it) }
 
-    Canvas(modifier.fillMaxWidth().aspectRatio(whites.size / 4.2f)) {
+    Canvas(modifier.fillMaxWidth().aspectRatio(whites.size / (if (tall) 6.5f else 4.2f))) {
         val keyW = size.width / whites.size
         val keyH = size.height
         val stroke = 1.dp.toPx()

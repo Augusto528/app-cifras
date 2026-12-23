@@ -1,5 +1,11 @@
 package com.augusto.cifras.presentation.settings
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material3.Surface
+import com.augusto.cifras.presentation.components.CardShape
 import com.augusto.cifras.presentation.theme.accentShade
 import com.augusto.cifras.presentation.components.ColorOption
 import com.augusto.cifras.presentation.components.ColorChooser
@@ -103,7 +109,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Configurações") },
+                title = { Text("Configurações", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
@@ -141,35 +147,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         }
                                     }
                                 }
-                                Option("Cor das cifras") {
-                                    ColorPalette(selected = settings.accentColor, dark = dark) { c ->
-                                        scope.launch { repo.setAccentColor(c) }
+                                Option("Cores") {
+                                    // Uma linha por área; a paleta só abre na que foi tocada.
+                                    var openColor by rememberSaveable { mutableStateOf<String?>(null) }
+                                    val row: @Composable (String, Long, suspend (Long) -> Unit) -> Unit = { label, color, save ->
+                                        ColorRow(
+                                            label = label,
+                                            color = color,
+                                            dark = dark,
+                                            open = openColor == label,
+                                            onToggle = { openColor = label.takeIf { it != openColor } },
+                                            onSelect = { c -> scope.launch { save(c) } },
+                                        )
                                     }
-                                }
-                                Option("Cor das partituras") {
-                                    ColorPalette(selected = settings.scoreAccentColor, dark = dark) { c ->
-                                        scope.launch { repo.setScoreAccentColor(c) }
-                                    }
-                                }
-                                Option("Cor dos repertórios") {
-                                    ColorPalette(selected = settings.setlistAccentColor, dark = dark) { c ->
-                                        scope.launch { repo.setSetlistAccentColor(c) }
-                                    }
-                                }
-                                Option("Cor das tocadas no calendário") {
-                                    ColorPalette(selected = settings.eventColor, dark = dark) { c ->
-                                        scope.launch { repo.setEventColor(c) }
-                                    }
-                                }
-                                Option("Cor dos ensaios no calendário") {
-                                    ColorPalette(selected = settings.rehearsalColor, dark = dark) { c ->
-                                        scope.launch { repo.setRehearsalColor(c) }
-                                    }
-                                }
-                                Option("Cor do sistema (configurações, acordes e o resto do app)") {
-                                    ColorPalette(selected = settings.systemAccentColor, dark = dark) { c ->
-                                        scope.launch { repo.setSystemAccentColor(c) }
-                                    }
+                                    row("Cifras", settings.accentColor) { repo.setAccentColor(it) }
+                                    row("Partituras", settings.scoreAccentColor) { repo.setScoreAccentColor(it) }
+                                    row("Repertórios", settings.setlistAccentColor) { repo.setSetlistAccentColor(it) }
+                                    row("Tocadas no calendário", settings.eventColor) { repo.setEventColor(it) }
+                                    row("Ensaios no calendário", settings.rehearsalColor) { repo.setRehearsalColor(it) }
+                                    row("Sistema (configurações, acordes e o resto)", settings.systemAccentColor) { repo.setSystemAccentColor(it) }
                                 }
                                 Option("Prévia na biblioteca") {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -428,6 +424,30 @@ private fun Option(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         content()
+    }
+}
+
+/** Uma área do app e a cor dela; tocar abre ou fecha a paleta. */
+@Composable
+private fun ColorRow(label: String, color: Long, dark: Boolean, open: Boolean, onToggle: () -> Unit, onSelect: (Long) -> Unit) {
+    Surface(shape = CardShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = if (open) "Fechar as cores" else "Mudar a cor", onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(Modifier.size(32.dp).background(accentShade(color, dark), CircleShape))
+                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null)
+            }
+            if (open) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                ColorPalette(selected = color, dark = dark, onSelect = onSelect)
+            }
+        }
     }
 }
 

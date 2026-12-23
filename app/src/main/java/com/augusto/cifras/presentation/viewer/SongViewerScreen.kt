@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.material3.Button
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Link
@@ -1417,7 +1418,7 @@ private fun SectionLabelDialog(initial: String, onDismiss: () -> Unit, onSave: (
                 supportingText = { Text("Aparece na etiqueta. Toque nela para recolher a parte.") },
             )
         },
-        confirmButton = { TextButton(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text("Salvar") } },
+        confirmButton = { Button(onClick = { onSave(text) }, enabled = text.isNotBlank()) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }

@@ -1,5 +1,11 @@
 package com.augusto.cifras.presentation.chords
 
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import com.augusto.cifras.presentation.components.SettingsAction
+import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -79,9 +85,9 @@ fun ChordDictionaryScreen(onBack: () -> Unit, onOpenSettings: () -> Unit = {}) {
             TopAppBar(
                 // É uma aba da barra de baixo: sem seta de voltar.
                 title = { Text("Acordes", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
+                actions = { SettingsAction(onOpenSettings) },
             )
         },
-        floatingActionButton = { com.augusto.cifras.presentation.library.SettingsFab(onOpenSettings) },
     ) { padding ->
         BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
             val wide = maxWidth >= 840.dp
@@ -98,6 +104,7 @@ fun ChordDictionaryScreen(onBack: () -> Unit, onOpenSettings: () -> Unit = {}) {
                         label = { Text("Ou digite um acorde") },
                         placeholder = { Text("Ex.: D7(9), G7M, F#m7(b5), D/F#") },
                         singleLine = true,
+                        shape = CardShape,
                         isError = typed != null && parsed == null,
                         supportingText = {
                             if (typed != null && parsed == null) Text("Não reconheci este acorde.")
@@ -115,11 +122,11 @@ fun ChordDictionaryScreen(onBack: () -> Unit, onOpenSettings: () -> Unit = {}) {
                 ) {
                     Text(
                         parsed?.toString() ?: symbol,
-                        style = MaterialTheme.typography.displaySmall,
+                        style = MaterialTheme.typography.displayLarge,
                         fontWeight = FontWeight.Bold,
                     )
                     if (parsed != null) {
-                        ChordDiagram(parsed.toString(), settings.chordInstrument, Modifier.widthIn(max = 560.dp).fillMaxWidth())
+                        ChordDiagram(parsed.toString(), settings.chordInstrument, Modifier.widthIn(max = 640.dp).fillMaxWidth(), large = true)
                     }
                 }
             }
@@ -139,56 +146,70 @@ fun ChordDictionaryScreen(onBack: () -> Unit, onOpenSettings: () -> Unit = {}) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Builder(b: ChordBuilder, onChange: (ChordBuilder) -> Unit) {
-    Group("Nota") {
-        ROOTS.forEach { r ->
-            FilterChip(
-                selected = r == b.root,
-                onClick = { onChange(b.copy(root = r, bass = b.bass?.takeIf { it != r })) },
-                label = { Text(r, fontWeight = FontWeight.Bold) },
-            )
-        }
-    }
-    Group("Terça") {
-        Toggle("Maior", b.quality == Quality.MAIOR) { onChange(b.withQuality(Quality.MAIOR)) }
-        Toggle("Menor", b.quality == Quality.MENOR) { onChange(b.withQuality(Quality.MENOR)) }
-    }
-    Group("Intervalos (toque de novo para tirar)") {
-        Toggle("6", b.sixth) { onChange(b.toggleSixth()) }
-        Toggle("7", b.seventh == Seventh.MENOR) { onChange(b.toggleSeventh(Seventh.MENOR)) }
-        Toggle("7M", b.seventh == Seventh.MAIOR) { onChange(b.toggleSeventh(Seventh.MAIOR)) }
-        Toggle("9", b.ninth == Alteration.JUSTA) { onChange(b.toggleNinth(Alteration.JUSTA)) }
-        Toggle("9-", b.ninth == Alteration.BEMOL) { onChange(b.toggleNinth(Alteration.BEMOL)) }
-        Toggle("9+", b.ninth == Alteration.SUSTENIDO) { onChange(b.toggleNinth(Alteration.SUSTENIDO)) }
-        Toggle("11", b.eleventh == Alteration.JUSTA) { onChange(b.toggleEleventh(Alteration.JUSTA)) }
-        Toggle("11+", b.eleventh == Alteration.SUSTENIDO) { onChange(b.toggleEleventh(Alteration.SUSTENIDO)) }
-        Toggle("13", b.thirteenth == Alteration.JUSTA) { onChange(b.toggleThirteenth(Alteration.JUSTA)) }
-        Toggle("13-", b.thirteenth == Alteration.BEMOL) { onChange(b.toggleThirteenth(Alteration.BEMOL)) }
-    }
-    Group("Outros") {
-        Toggle("º  diminuto", b.quality == Quality.DIMINUTO) { onChange(b.withQuality(Quality.DIMINUTO)) }
-        Toggle("ø  meio-diminuto", b.quality == Quality.MEIO_DIMINUTO) { onChange(b.withQuality(Quality.MEIO_DIMINUTO)) }
-        Toggle("5+  aumentado", b.quality == Quality.AUMENTADO) { onChange(b.withQuality(Quality.AUMENTADO)) }
-        Toggle("4  suspenso", b.quality == Quality.SUS4) { onChange(b.withQuality(Quality.SUS4)) }
-        Toggle("sus2", b.quality == Quality.SUS2) { onChange(b.withQuality(Quality.SUS2)) }
-    }
+    ChoiceGrid(
+        "Nota", 7,
+        ROOTS.map { r -> Choice(r, r == b.root) { onChange(b.copy(root = r, bass = b.bass?.takeIf { it != r })) } },
+    )
+    fun quality(label: String, q: Quality) = Choice(label, b.quality == q) { onChange(b.withQuality(q)) }
+    ChoiceGrid("Terça", 2, listOf(quality("Maior", Quality.MAIOR), quality("Menor", Quality.MENOR)))
+    ChoiceGrid(
+        "Intervalos (toque de novo para tirar)", 5,
+        listOf(
+            Choice("6", b.sixth) { onChange(b.toggleSixth()) },
+            Choice("7", b.seventh == Seventh.MENOR) { onChange(b.toggleSeventh(Seventh.MENOR)) },
+            Choice("7M", b.seventh == Seventh.MAIOR) { onChange(b.toggleSeventh(Seventh.MAIOR)) },
+            Choice("9", b.ninth == Alteration.JUSTA) { onChange(b.toggleNinth(Alteration.JUSTA)) },
+            Choice("9-", b.ninth == Alteration.BEMOL) { onChange(b.toggleNinth(Alteration.BEMOL)) },
+            Choice("9+", b.ninth == Alteration.SUSTENIDO) { onChange(b.toggleNinth(Alteration.SUSTENIDO)) },
+            Choice("11", b.eleventh == Alteration.JUSTA) { onChange(b.toggleEleventh(Alteration.JUSTA)) },
+            Choice("11+", b.eleventh == Alteration.SUSTENIDO) { onChange(b.toggleEleventh(Alteration.SUSTENIDO)) },
+            Choice("13", b.thirteenth == Alteration.JUSTA) { onChange(b.toggleThirteenth(Alteration.JUSTA)) },
+            Choice("13-", b.thirteenth == Alteration.BEMOL) { onChange(b.toggleThirteenth(Alteration.BEMOL)) },
+        ),
+    )
+    ChoiceGrid(
+        "Outros", 2,
+        listOf(
+            quality("º  diminuto", Quality.DIMINUTO),
+            quality("ø  meio-diminuto", Quality.MEIO_DIMINUTO),
+            quality("5+  aumentado", Quality.AUMENTADO),
+            quality("4  suspenso", Quality.SUS4),
+            quality("sus2", Quality.SUS2),
+        ),
+    )
     BassPicker(b.bass, b.root) { onChange(b.withBass(it)) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-    }
-}
+private class Choice(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
+/** Botões do mesmo tamanho, alinhados em [columns] colunas. */
 @Composable
-private fun Toggle(label: String, selected: Boolean, onClick: () -> Unit) {
-    FilterChip(selected = selected, onClick = onClick, label = { Text(label) })
+private fun ChoiceGrid(title: String, columns: Int, choices: List<Choice>) {
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+        choices.chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { c ->
+                    Surface(
+                        selected = c.selected,
+                        onClick = c.onClick,
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (c.selected) scheme.primary else scheme.surfaceContainerHigh,
+                        contentColor = if (c.selected) scheme.onPrimary else scheme.onSurface,
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(c.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
 }
 
 @Composable

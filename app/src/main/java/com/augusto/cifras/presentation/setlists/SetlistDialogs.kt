@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.setlists
 
+import com.augusto.cifras.presentation.components.SearchField
+import androidx.compose.material3.Button
 import com.augusto.cifras.domain.model.FolderTree
 import com.augusto.cifras.domain.model.FolderLinks
 import com.augusto.cifras.appContainer
@@ -74,7 +76,7 @@ fun SetlistNameDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(confirmLabel) }
+            Button(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(confirmLabel) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
@@ -126,14 +128,7 @@ fun SongPickerDialog(
                         )
                     }
                 }
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text("Pesquisar") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                SearchField(query, { query = it }, "Pesquisar")
                 if (folders.isNotEmpty()) {
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
@@ -209,7 +204,7 @@ fun SongPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(selected.toList(), selectedScores.toList()) }, enabled = total > 0) {
+            Button(onClick = { onConfirm(selected.toList(), selectedScores.toList()) }, enabled = total > 0) {
                 Text(if (total == 0) "Adicionar" else "Adicionar ($total)")
             }
         },

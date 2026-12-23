@@ -1,5 +1,11 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material3.Button
+import com.augusto.cifras.presentation.components.favoriteColor
+import com.augusto.cifras.presentation.components.SettingsAction
+import com.augusto.cifras.presentation.components.SearchField
+import com.augusto.cifras.presentation.components.KeyBadge
+import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -199,6 +205,12 @@ fun LibraryScreen(
     val folderHeader: @Composable () -> Unit = {
         if (!searching) {
             FolderBreadcrumb(state.path, viewModel::openFolder)
+            ScrollingFolderRow(
+                state.subfolders,
+                folderActions,
+                Modifier.padding(horizontal = 16.dp),
+                enabled = !selection.active,
+            )
         }
     }
 
@@ -241,6 +253,7 @@ fun LibraryScreen(
                                 else MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        SettingsAction(onOpenSettings)
                     },
                 )
                 // Pílula dos eventos dos próximos dias, no centro da barra.
@@ -256,8 +269,6 @@ fun LibraryScreen(
             },
             floatingActionButton = {
                 val openFolder = state.path.lastOrNull()
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (!selection.active) SettingsFab(onOpenSettings)
                 if (openFolder != null && !selection.active) FolderFabs(
                     folder = openFolder,
                     onToSetlist = { folderToSetlist = true },
@@ -279,7 +290,6 @@ fun LibraryScreen(
                     onNewFolder = { creatingFolder = true },
                     onGroups = { managingGroups = true },
                 )
-                }
             },
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
@@ -287,25 +297,7 @@ fun LibraryScreen(
             androidx.compose.animation.Crossfade(showScores, animationSpec = androidx.compose.animation.core.tween(TAB_FADE_MS), label = "aba") { scoresTab ->
             Column(Modifier.fillMaxSize()) {
                 if (scoresTab) {
-                    OutlinedTextField(
-                        value = scoreQuery,
-                        onValueChange = { scoreQuery = it },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        shape = CircleShape,
-                        colors = pillFieldColors(),
-                        placeholder = { Text("Pesquisar partituras") },
-                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (scoreQuery.isNotEmpty()) {
-                                IconButton(onClick = { scoreQuery = "" }) {
-                                    Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                    )
+                    SearchField(scoreQuery, { scoreQuery = it }, "Pesquisar partituras", Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     val scoreFilters by scoreViewModel.filters.collectAsStateWithLifecycle()
                     val atRoot = state.folderId == null && scoreQuery.isBlank()
                     QuickRow(
@@ -331,6 +323,7 @@ fun LibraryScreen(
                                 scoreViewModel,
                                 scoreQuery,
                                 members = state.scoresInFolder,
+                                openId = preview?.removePrefix("score:"),
                                 onOpen = openScore,
                                 onImport = importPdf,
                                 selection = selection,
@@ -346,24 +339,11 @@ fun LibraryScreen(
                     }
                     return@Column
                 }
-                OutlinedTextField(
-                    value = state.filters.query,
-                    onValueChange = viewModel::onQueryChange,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    shape = CircleShape,
-                    colors = pillFieldColors(),
-                    placeholder = { Text("Pesquisar por título, artista ou trecho da letra") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (state.filters.query.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.onQueryChange("") }) {
-                                Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa")
-                            }
-                        }
-                    },
-                    singleLine = true,
+                SearchField(
+                    state.filters.query,
+                    viewModel::onQueryChange,
+                    "Pesquisar por título, artista ou trecho da letra",
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
                 if (state.totalCount > 0) {
                     val atRoot = state.folderId == null && state.filters.query.isBlank()
@@ -421,12 +401,13 @@ fun LibraryScreen(
                                     { viewModel.removeFromFolder(listOf(song.id), emptyList()) }
                                 } else null,
                                 selection = selection,
+                                open = preview == songPreview(song.id),
                                 onMoveToGroup = { groupTarget = Targets(listOf(song.id), emptyList()) },
                             )
                     }
                     val grid: @Composable (Modifier) -> Unit = { gridModifier -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 320.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (state.folderId == null) 104.dp else 296.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = gridModifier,
@@ -456,12 +437,6 @@ fun LibraryScreen(
                 }
             }
             }
-            // Pastas flutuando embaixo, na linha do botão +, sem chegar até ele.
-            if (!searching && !selection.active) FloatingFolderRow(
-                state.subfolders,
-                folderActions,
-                Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 88.dp, bottom = 24.dp),
-            )
             }
         }
     }
@@ -615,7 +590,7 @@ fun LibraryScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         viewModel.createSetlistWith(folderName, songs.map { it.id }, scores.map { it.id })
                         android.widget.Toast.makeText(context, "Repertório \"$folderName\" criado", android.widget.Toast.LENGTH_SHORT).show()
@@ -663,21 +638,28 @@ private fun SongCard(
     onAddToFolder: () -> Unit,
     onRemoveFromFolder: (() -> Unit)?,
     selection: Selection,
+    /** Se é a cifra aberta na prévia ao lado. */
+    open: Boolean = false,
     onMoveToGroup: () -> Unit = {},
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val selected = song.id in selection.songs
     Card(
-        colors = selectedCardColors(selected),
+        shape = CardShape,
+        colors = selectedCardColors(selected, open),
+        border = openCardBorder(open),
         modifier = Modifier
             .fillMaxWidth()
             .selectableCard(selection.active, onClick) { selection.toggleSong(song.id) },
     ) {
         Row(
-            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp).heightIn(min = 48.dp),
+            Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp).heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selection.active) SelectionMark(selected)
+            // Tom na frente, para bater o olho; sem tom, um traço mantém o alinhamento.
+            val key = song.originalKey?.takeIf { it.isNotBlank() }
+            KeyBadge(key ?: "–", Modifier.padding(end = 12.dp), muted = key == null)
             Column(Modifier.weight(1f)) {
                 Text(
                     song.title,
@@ -686,7 +668,9 @@ private fun SongCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val hasDetails = song.artist.isNotBlank() || folderColors.isNotEmpty() || versions > 1 ||
+                    (song.versionName != null && song.versionGroup != null)
+                if (hasDetails) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Bolinhas com a cor das pastas onde a música está.
                     if (folderColors.isNotEmpty()) {
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -696,8 +680,8 @@ private fun SongCard(
                             }
                         }
                     }
-                    Text(
-                        song.artist.ifBlank { "Artista não informado" },
+                    if (song.artist.isNotBlank()) Text(
+                        song.artist,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -723,14 +707,11 @@ private fun SongCard(
                     }
                 }
             }
-            if (!selection.active) IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = if (song.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
-                    tint = if (song.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                )
+            // Estrela só nas favoritas; as outras se marcam pelo menu.
+            if (song.isFavorite && !selection.active) IconButton(onClick = onToggleFavorite) {
+                Icon(Icons.Filled.Star, contentDescription = "Remover dos favoritos", tint = favoriteColor())
             }
-            // Andamento ao lado do tom, para escolher músicas de ritmo parecido.
+            // Andamento, para escolher músicas de ritmo parecido.
             song.bpm?.let { bpm ->
                 Text(
                     "♩ $bpm",
@@ -739,25 +720,15 @@ private fun SongCard(
                     modifier = Modifier.padding(end = 8.dp),
                 )
             }
-            song.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    shape = MaterialTheme.shapes.small,
-                ) {
-                    Text(
-                        key,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-            }
             if (!selection.active) Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Editar") }, onClick = { menuOpen = false; onEdit() })
+                    if (!song.isFavorite) {
+                        DropdownMenuItem(text = { Text("Adicionar aos favoritos") }, onClick = { menuOpen = false; onToggleFavorite() })
+                    }
                     DropdownMenuItem(text = { Text("Adicionar à pasta") }, onClick = { menuOpen = false; onAddToFolder() })
                     DropdownMenuItem(text = { Text("Separador na tela inicial") }, onClick = { menuOpen = false; onMoveToGroup() })
                     onRemoveFromFolder?.let { remove ->
@@ -857,24 +828,6 @@ private fun LibraryActions(
 
 /** Duração do efeito ao trocar de aba (igual entre todas as abas). */
 const val TAB_FADE_MS = 250
-
-/** Botão pequeno de configurações, acima do +, presente em todas as abas. */
-@Composable
-fun SettingsFab(onClick: () -> Unit) {
-    androidx.compose.material3.SmallFloatingActionButton(
-        onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) { Icon(Icons.Filled.Settings, contentDescription = "Configurações") }
-}
-
-/** Campo de busca em forma de pílula, preenchido e sem contorno. */
-@Composable
-private fun pillFieldColors() = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-    unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-)
 
 /**
  * Eventos dos próximos 3 dias numa pílula no topo: nome, data, número de músicas e o botão de

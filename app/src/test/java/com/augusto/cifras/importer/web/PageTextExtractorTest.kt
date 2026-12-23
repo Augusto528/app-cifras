@@ -32,6 +32,12 @@ class PageTextExtractorTest {
     }
 
     @Test
+    fun siteAdIsNotTheArtist() {
+        val raw = scriptResult("Maria e o Anjo", "Mais praticidade no app do Cifra Club", "tom: A", "A        E\nMaria e o anjo", "")
+        assertEquals("", TextImporter.import(PageTextExtractor.toImportText(raw)!!).artist)
+    }
+
+    @Test
     fun pageWithoutChordsGivesNull() {
         assertNull(PageTextExtractor.toImportText(scriptResult("Cifra Club", "", "", "", "Busque músicas e artistas")))
         assertNull(PageTextExtractor.toImportText("null"))

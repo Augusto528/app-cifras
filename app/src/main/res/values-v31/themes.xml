@@ -4,7 +4,7 @@
         <item name="android:windowBackground">@android:color/white</item>
     </style>
 
-    <!-- Abertura do Android 12+: fundo laranja e a palheta no lugar do ícone. -->
+    <!-- Abertura do Android 12+: fundo escuro e a palheta no lugar do ícone. -->
     <style name="Theme.Cifras.Splash">
         <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>

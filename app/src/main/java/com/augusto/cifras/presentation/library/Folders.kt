@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.semantics.contentDescription
@@ -146,11 +147,17 @@ fun FolderRow(
 }
 
 /**
- * Pastas flutuando embaixo da tela, numa fileira que rola para o lado. As bordas esmaecem quando
- * há mais pastas para aquele lado, deixando um pedaço da próxima à vista.
+ * Pastas numa fileira que rola para o lado, acima da lista. As bordas esmaecem quando há mais
+ * pastas para aquele lado, deixando um pedaço da próxima à vista.
  */
 @Composable
-fun FloatingFolderRow(folders: List<FolderItem>, actions: FolderActions, modifier: Modifier = Modifier) {
+fun ScrollingFolderRow(
+    folders: List<FolderItem>,
+    actions: FolderActions,
+    modifier: Modifier = Modifier,
+    /** Falso durante a seleção de itens: as pastas ficam no lugar, mas não abrem. */
+    enabled: Boolean = true,
+) {
     if (folders.isEmpty()) return
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     val fade = 40.dp
@@ -178,25 +185,24 @@ fun FloatingFolderRow(folders: List<FolderItem>, actions: FolderActions, modifie
             },
     ) {
         items(folders, key = { it.folder.id }) { item ->
-            FolderCard(item, actions, Modifier.widthIn(min = 120.dp, max = 220.dp), floating = true)
+            FolderCard(item, actions, Modifier.widthIn(min = 120.dp, max = 200.dp), highlighted = true, enabled = enabled)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modifier = Modifier, floating: Boolean = false) {
+private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modifier = Modifier, highlighted: Boolean = false, enabled: Boolean = true) {
     var menu by remember { mutableStateOf(false) }
     // Pílula de uma linha: ícone, nome e o número de itens.
     Surface(
         shape = CircleShape,
-        color = if (floating) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = if (floating) 6.dp else 0.dp,
-        modifier = modifier.height(40.dp),
+        color = if (highlighted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = modifier.height(if (highlighted) 48.dp else 40.dp),
     ) {
         Row(
             Modifier
-                .combinedClickable(onClick = { actions.open(item.folder.id) }, onLongClick = { menu = true })
+                .combinedClickable(enabled = enabled, onClick = { actions.open(item.folder.id) }, onLongClick = { menu = true })
                 .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -216,7 +222,7 @@ private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modif
                 modifier = Modifier.semantics { contentDescription = if (item.count == 1) "1 item" else "${item.count} itens" },
             )
             Box {
-                IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = { menu = true }, enabled = enabled, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Opções da pasta", modifier = Modifier.size(18.dp))
                 }
                 FolderMenu(menu, { menu = false }, item.folder, actions)
@@ -383,7 +389,7 @@ fun ReorderFoldersDialog(folders: List<Folder>, onDismiss: () -> Unit, onSave: (
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(order.map { it.id }) }) { Text("Salvar") } },
+        confirmButton = { Button(onClick = { onSave(order.map { it.id }) }) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
@@ -405,7 +411,7 @@ fun FolderNameDialog(title: String, initial: String, confirmLabel: String, onDis
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { TextButton(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(confirmLabel) } },
+        confirmButton = { Button(onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
@@ -487,7 +493,7 @@ fun FolderPickerDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onPick(current) }, enabled = allowRoot || current != null) {
+            Button(onClick = { onPick(current) }, enabled = allowRoot || current != null) {
                 Text(if (!allowRoot && current == null) "Escolha uma pasta" else confirmLabel)
             }
         },

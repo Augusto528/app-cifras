@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.setlists
 
+import androidx.compose.material3.Button
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -48,7 +49,7 @@ fun EventDateDialog(initial: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Un
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { onPick(state.selectedDateMillis?.let { Math.floorDiv(it, DAY_MS) }) }) { Text("OK") }
+            Button(onClick = { onPick(state.selectedDateMillis?.let { Math.floorDiv(it, DAY_MS) }) }) { Text("OK") }
         },
         dismissButton = {
             Row {

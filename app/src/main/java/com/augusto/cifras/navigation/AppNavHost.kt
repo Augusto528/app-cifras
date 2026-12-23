@@ -168,6 +168,7 @@ fun AppNavHost(
                 startCreating = entry.toRoute<SetlistsRoute>().create,
                 onBack = { navController.popBackStack() },
                 onOpenSetlist = { id -> navController.navigate(SetlistDetailRoute(id)) },
+                onPlaySetlist = { id -> navController.navigate(SongViewerRoute(setlistId = id)) },
                 onOpenSettings = { navController.navigate(SettingsRoute) },
                 onOpenCalendar = { navController.navigate(CalendarRoute) },
             )

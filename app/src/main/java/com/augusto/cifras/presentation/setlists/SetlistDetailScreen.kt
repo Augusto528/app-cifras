@@ -1,5 +1,20 @@
 package com.augusto.cifras.presentation.setlists
 
+import com.augusto.cifras.domain.model.SetlistGroups
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.lazy.rememberLazyListState
+import com.augusto.cifras.presentation.components.highlightBrush
+import com.augusto.cifras.presentation.components.KeyBadge
+import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -109,6 +124,7 @@ fun SetlistDetailScreen(
     var choosingVersion by remember { mutableStateOf<Pair<SetlistEntry, List<com.augusto.cifras.domain.model.SongSummary>>?>(null) }
     var exporting by remember { mutableStateOf(false) }
     var dating by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -117,19 +133,33 @@ fun SetlistDetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(state.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(state.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
                 actions = {
+                    IconButton(onClick = { picking = true }) { Icon(Icons.Filled.Add, contentDescription = "Adicionar músicas") }
                     IconButton(onClick = { scope.launch { shareSetlist(context, container.backupRepository, setlistId, state.name) } }, enabled = state.entries.any { !it.isSeparator }) {
                         Icon(Icons.Filled.Share, contentDescription = "Compartilhar repertório")
                     }
                     IconButton(onClick = { exporting = true }, enabled = state.entries.any { !it.isSeparator }) {
                         Icon(Icons.Filled.PictureAsPdf, contentDescription = "Exportar PDF")
                     }
-                    IconButton(onClick = { renaming = true }) { Icon(Icons.Filled.Edit, contentDescription = "Renomear") }
-                    IconButton(onClick = { deleting = true }) { Icon(Icons.Filled.Delete, contentDescription = "Excluir repertório") }
+                    Box {
+                        IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
+                        DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Renomear") },
+                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
+                                onClick = { moreMenu = false; renaming = true },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Excluir repertório") },
+                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                                onClick = { moreMenu = false; deleting = true },
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -140,28 +170,7 @@ fun SetlistDetailScreen(
                 return@Box
             }
             Column(Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Button(
-                        onClick = { state.entries.firstOrNull { !it.isSeparator }?.let { onPlay(it, 0) } },
-                        enabled = state.entries.any { !it.isSeparator },
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = null)
-                        Text("Tocar em sequência", modifier = Modifier.padding(start = 6.dp))
-                    }
-                    OutlinedButton(onClick = { picking = true }) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
-                        Text("Adicionar", modifier = Modifier.padding(start = 6.dp))
-                    }
-                    OutlinedButton(onClick = { newSeparatorAt = -1 }) {
-                        Icon(Icons.Filled.HorizontalRule, contentDescription = null)
-                        Text("Separador", modifier = Modifier.padding(start = 6.dp))
-                    }
-                }
-                SetlistOverview(state, onDate = { dating = true }, rehearsals = rehearsals, onRehearsal = { editingRehearsal = it }, onNewRehearsal = {
+                SetlistOverview(state, onPlay = { state.entries.firstOrNull { !it.isSeparator }?.let { onPlay(it, 0) } }, onDate = { dating = true }, rehearsals = rehearsals, onRehearsal = { editingRehearsal = it }, onNewRehearsal = {
                     editingRehearsal = com.augusto.cifras.data.entity.RehearsalEntity(
                         java.util.UUID.randomUUID().toString(),
                         // Sugere a véspera da tocada, ou hoje.
@@ -171,67 +180,88 @@ fun SetlistDetailScreen(
                 })
                 if (state.entries.isEmpty()) {
                     Text(
-                        "Este repertório está vazio. Toque em \"Adicionar\" para escolher cifras e partituras da biblioteca.",
+                        "Este repertório está vazio. Toque em \"Adicionar música\" para escolher cifras e partituras da biblioteca.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
-                LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-                    itemsIndexed(state.entries, key = { _, e -> e.entryId }) { index, entry ->
-                        val moveButtons: @Composable () -> Unit = {
-                            IconButton(onClick = { viewModel.move(index, index - 1) }, enabled = index > 0) {
-                                Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Subir")
-                            }
-                            IconButton(onClick = { viewModel.move(index, index + 1) }, enabled = index < state.entries.lastIndex) {
-                                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Descer")
-                            }
+                val listState = rememberLazyListState()
+                val reorder = remember(listState, viewModel) { ReorderState(listState, viewModel::move) }
+                LaunchedEffect(state.entries) { reorder.sync(state.entries) }
+                val density = LocalDensity.current
+                LaunchedEffect(reorder.dragging) {
+                    with(density) { reorder.autoScroll(edgePx = 24.dp.toPx(), stepPx = 8.dp.toPx()) }
+                }
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 32.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(reorder.order, key = { _, e -> e.entryId }) { index, entry ->
+                        val isDragging = reorder.dragging == entry.entryId
+                        val itemModifier = if (isDragging) {
+                            Modifier.zIndex(1f).graphicsLayer { translationY = reorder.offsetOf(entry.entryId) }
+                        } else Modifier.animateItem()
+                        val handle: @Composable () -> Unit = {
+                            DragHandle(
+                                entry.entryId,
+                                reorder,
+                                onUp = if (index > 0) ({ viewModel.move(index, index - 1) }) else null,
+                                onDown = if (index < reorder.order.lastIndex) ({ viewModel.move(index, index + 1) }) else null,
+                            )
                         }
                         if (entry.isSeparator) {
                             SeparatorRow(
                                 entry = entry,
                                 onEdit = { editingSeparator = entry },
                                 onRemove = { viewModel.remove(entry) },
-                                moveButtons = moveButtons,
+                                handle = handle,
+                                modifier = itemModifier,
                             )
                             return@itemsIndexed
                         }
                         // Número e posição ao tocar contam só músicas e partituras.
-                        val playIndex = state.entries.take(index).count { !it.isSeparator }
+                        val playIndex = reorder.order.take(index).count { !it.isSeparator }
                         var menu by remember { mutableStateOf(false) }
                         val versions = entry.songId?.let { id ->
                             val root = state.library.firstOrNull { it.id == id }?.versionRoot
                             state.library.filter { root != null && it.versionRoot == root }
                         }.orEmpty()
+                        val shownKey = entry.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
+                            com.augusto.cifras.domain.music.Transposer.transposeKey(key, entry.playedSteps, com.augusto.cifras.domain.music.AccidentalPreference.AUTO) ?: key
+                        }
+                        Surface(
+                            onClick = { onPlay(entry, playIndex) },
+                            shape = CardShape,
+                            color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            shadowElevation = if (isDragging) 8.dp else 0.dp,
+                            modifier = itemModifier.fillMaxWidth(),
+                        ) {
                         Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable { onPlay(entry, playIndex) }
-                                .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                            Modifier.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
                                 "${playIndex + 1}",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.width(36.dp),
                             )
                             Column(Modifier.weight(1f)) {
-                                Text(entry.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val version = state.library.firstOrNull { it.id == entry.songId }
                                     ?.takeIf { versions.size > 1 }
                                     ?.let { it.versionName ?: if (it.versionGroup == null) "Original" else "Versão" }
                                 val sub = listOfNotNull(
-                                    "Partitura (PDF)".takeIf { entry.isScore },
+                                    "Partitura".takeIf { entry.isScore },
                                     entry.artist.takeIf { it.isNotBlank() },
                                     version?.let { "versão: $it" },
-                                    entry.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
-                                        val shown = com.augusto.cifras.domain.music.Transposer.transposeKey(key, entry.playedSteps, com.augusto.cifras.domain.music.AccidentalPreference.AUTO) ?: key
-                                        if (entry.transposeSteps != null) "Tom $shown (neste repertório)" else "Tom $shown"
-                                    },
+                                    "tom só deste repertório".takeIf { shownKey != null && entry.transposeSteps != null },
                                     entry.playCapo?.takeIf { it > 0 }?.let { "capo ${it}ª" },
                                 ).joinToString(" · ")
                                 if (sub.isNotEmpty()) {
-                                    Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 entry.note?.let { note ->
                                     Text(
@@ -244,7 +274,9 @@ fun SetlistDetailScreen(
                                     )
                                 }
                             }
-                            moveButtons()
+                            if (entry.isScore) KeyBadge("PDF", Modifier.padding(horizontal = 8.dp), muted = true)
+                            else shownKey?.let { KeyBadge(it, Modifier.padding(horizontal = 8.dp)) }
+                            handle()
                             Box {
                                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções do item") }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -271,7 +303,19 @@ fun SetlistDetailScreen(
                                 }
                             }
                         }
-                        HorizontalDivider(Modifier.padding(start = 52.dp))
+                        }
+                    }
+                    item(key = "adicionar") {
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onClick = { picking = true }, shape = CardShape, modifier = Modifier.weight(1f).height(56.dp)) {
+                                Icon(Icons.Filled.Add, contentDescription = null)
+                                Text("Adicionar música", modifier = Modifier.padding(start = 6.dp))
+                            }
+                            OutlinedButton(onClick = { newSeparatorAt = -1 }, shape = CardShape, modifier = Modifier.weight(1f).height(56.dp)) {
+                                Icon(Icons.Filled.HorizontalRule, contentDescription = null)
+                                Text("Separador", modifier = Modifier.padding(start = 6.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -383,20 +427,51 @@ fun SetlistDetailScreen(
     }
 }
 
+/**
+ * Alça de arrastar um item do repertório. Para leitores de tela, que não arrastam, ela oferece as
+ * ações de subir e descer.
+ */
+@Composable
+private fun DragHandle(id: Long, reorder: ReorderState, onUp: (() -> Unit)?, onDown: (() -> Unit)?) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .semantics {
+                contentDescription = "Arrastar para mudar a ordem"
+                customActions = listOfNotNull(
+                    onUp?.let { CustomAccessibilityAction("Subir") { it(); true } },
+                    onDown?.let { CustomAccessibilityAction("Descer") { it(); true } },
+                )
+            }
+            .pointerInput(id, reorder) {
+                detectDragGestures(
+                    onDragStart = { reorder.start(id) },
+                    onDragEnd = { reorder.end() },
+                    onDragCancel = { reorder.cancel() },
+                    onDrag = { change, amount -> change.consume(); reorder.dragBy(amount.y) },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Filled.DragHandle, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
+    }
+}
+
 /** Separador do repertório: uma faixa colorida com o título ("Louvor", "Intervalo"). */
 @Composable
 private fun SeparatorRow(
     entry: SetlistEntry,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
-    moveButtons: @Composable () -> Unit,
+    handle: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val color = entry.color?.let { androidx.compose.ui.graphics.Color(it) } ?: MaterialTheme.colorScheme.secondary
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .clickable(onClick = onEdit)
-            .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 4.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -414,7 +489,7 @@ private fun SeparatorRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 12.dp).weight(1f),
         )
-        moveButtons()
+        handle()
         IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, contentDescription = "Tirar o separador") }
     }
 }
@@ -457,85 +532,77 @@ private fun SeparatorDialog(
                 )
             }
         },
-        confirmButton = { TextButton(enabled = label.isNotBlank(), onClick = { onSave(label.trim(), color) }) { Text("Salvar") } },
+        confirmButton = { Button(enabled = label.isNotBlank(), onClick = { onSave(label.trim(), color) }) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
 
 /**
- * Resumo no topo do repertório: data do evento, quantidade e duração, e a linha com o tom de cada
- * música na ordem (para o tecladista ou a banda conferirem de uma vez).
+ * Topo do repertório num bloco só: data do evento, quanto falta, número de músicas, ensaios e o
+ * botão de tocar em sequência.
  */
 @Composable
 private fun SetlistOverview(
     state: SetlistDetailUiState,
+    onPlay: () -> Unit,
     onDate: () -> Unit,
     rehearsals: List<com.augusto.cifras.data.entity.RehearsalEntity>,
     onRehearsal: (com.augusto.cifras.data.entity.RehearsalEntity) -> Unit,
     onNewRehearsal: () -> Unit,
 ) {
-    val items = state.entries.filter { !it.isSeparator }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            AssistChip(
-                onClick = onDate,
-                label = { Text(state.eventDate?.let { eventDateText(it) } ?: "Definir data") },
-                leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            )
-            if (items.isNotEmpty()) {
+    val count = state.entries.count { !it.isSeparator }
+    val today = todayEpochDay()
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .background(highlightBrush(), RoundedCornerShape(24.dp))
+            .padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        val onCard = MaterialTheme.colorScheme.onPrimaryContainer
+        Column(Modifier.weight(1f)) {
+            TextButton(onClick = onDate, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                Icon(Icons.Filled.Event, contentDescription = null, tint = onCard, modifier = Modifier.size(22.dp))
                 Text(
-                    if (items.size == 1) "1 música" else "${items.size} músicas",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    state.eventDate?.let { eventDateText(it, today) } ?: "Definir data",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = onCard,
+                    modifier = Modifier.padding(start = 8.dp),
                 )
             }
-        }
-        // Ensaios deste repertório (os já passados somem daqui, mas ficam no calendário).
-        val today = todayEpochDay()
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            rehearsals.filter { it.day >= today }.forEach { r ->
-                AssistChip(
-                    onClick = { onRehearsal(r) },
-                    label = { Text("Ensaio · " + eventDateText(r.day, today) + (r.title.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) },
-                    leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                )
+            val details = listOfNotNull(
+                state.eventDate?.let { SetlistGroups.countdown(it, today) },
+                when (count) { 0 -> null; 1 -> "1 música"; else -> "$count músicas" },
+            ).joinToString(" · ")
+            if (details.isNotEmpty()) {
+                Text(details, style = MaterialTheme.typography.bodyLarge, color = onCard, modifier = Modifier.padding(horizontal = 8.dp))
             }
-            AssistChip(
-                onClick = onNewRehearsal,
-                label = { Text("Marcar ensaio") },
-                leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            )
-        }
-        val keys = items.mapIndexedNotNull { i, e ->
-            val key = e.originalKey?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
-            val shown = com.augusto.cifras.domain.music.Transposer.transposeKey(key, e.playedSteps, com.augusto.cifras.domain.music.AccidentalPreference.AUTO) ?: key
-            Triple(i + 1, shown, e.playCapo?.takeIf { it > 0 })
-        }
-        if (keys.isNotEmpty()) {
+            // Ensaios deste repertório (os já passados somem daqui, mas ficam no calendário).
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Tons", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                keys.forEach { (n, key, capo) ->
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
-                        Text(
-                            buildString {
-                                append("$n · $key")
-                                if (capo != null) append(" (capo $capo)")
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
+                rehearsals.filter { it.day >= today }.forEach { r ->
+                    AssistChip(
+                        onClick = { onRehearsal(r) },
+                        label = { Text("Ensaio · " + eventDateText(r.day, today) + (r.title.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), color = onCard) },
+                        leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null, tint = onCard, modifier = Modifier.size(18.dp)) },
+                    )
                 }
+                AssistChip(
+                    onClick = onNewRehearsal,
+                    label = { Text("Marcar ensaio", color = onCard) },
+                    leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, tint = onCard, modifier = Modifier.size(18.dp)) },
+                )
             }
+        }
+        Button(onClick = onPlay, enabled = count > 0, contentPadding = PaddingValues(horizontal = 24.dp), modifier = Modifier.height(60.dp)) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(28.dp))
+            Text("Tocar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }

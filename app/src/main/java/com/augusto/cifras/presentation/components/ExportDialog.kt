@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.components
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -129,8 +131,8 @@ fun ExportDialog(
         },
         confirmButton = {
             Row {
-                TextButton(enabled = !busy, onClick = { share() }) { Text("Compartilhar") }
                 TextButton(enabled = !busy, onClick = { save.launch(ExportLayout.fileName(title, mode)) }) { Text("Salvar") }
+                Button(enabled = !busy, onClick = { share() }, modifier = Modifier.padding(start = 8.dp)) { Text("Compartilhar") }
             }
         },
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancelar") } },
