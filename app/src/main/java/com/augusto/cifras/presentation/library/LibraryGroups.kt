@@ -1,8 +1,11 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.material3.Button
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +21,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -28,7 +30,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,13 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.augusto.cifras.domain.model.LibraryGroup
 
-/** Escolha do separador da tela inicial (ao importar): nenhum, um existente ou um novo. */
+/** Escolha da categoria (ao importar): nenhuma, uma existente ou uma nova. */
 @Composable
 fun GroupPicker(
     groups: List<LibraryGroup>,
@@ -63,12 +63,12 @@ fun GroupPicker(
         FilterChip(
             selected = name != null,
             onClick = { menu = true },
-            label = { Text(name?.let { "Separador: $it" } ?: "Separador na tela inicial: nenhum") },
+            label = { Text(name?.let { "Categoria: $it" } ?: "Categoria: nenhuma") },
             leadingIcon = { Icon(Icons.Filled.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text("Nenhum") }, onClick = { onSelect(null); menu = false })
+            DropdownMenuItem(text = { Text("Nenhuma") }, onClick = { onSelect(null); menu = false })
             groups.forEach { g ->
                 DropdownMenuItem(
                     text = { Text(g.name) },
@@ -77,52 +77,79 @@ fun GroupPicker(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Novo separador…") },
+                text = { Text("Nova categoria…") },
                 leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 onClick = { menu = false; creating = true },
             )
         }
     }
     if (creating) {
-        GroupNameDialog("Novo separador", "", onDismiss = { creating = false }) { onCreate(it); creating = false }
+        GroupNameDialog("Nova categoria", "", onDismiss = { creating = false }) { onCreate(it); creating = false }
     }
 }
 
-/** Título de um separador na tela inicial. Tocar recolhe ou mostra as músicas dele. */
+/**
+ * Abas de categoria em cima da lista: Todas, cada categoria e "Sem categoria", com quantos itens
+ * há em cada uma. O lápis no fim abre a tela de editar as categorias.
+ */
 @Composable
-fun GroupHeader(group: LibraryGroup, count: Int, collapsed: Boolean, onToggle: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = if (collapsed) "Mostrar" else "Recolher", onClick = onToggle)
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Filled.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.rotate(if (collapsed) -90f else 0f),
-            )
-            Text(
-                group.name,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 4.dp).weight(1f, fill = false),
-            )
-            Text(
-                "  $count",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+fun <T> GroupTabs(
+    items: List<T>,
+    groups: List<LibraryGroup>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    onManage: () -> Unit,
+    groupOf: (T) -> String?,
+) {
+    val sections = LibrarySearch.grouped(items, groups, groupOf)
+    if (sections.none { it.first != null }) return
+    val tabs = listOf(Triple<String?, String, Int>(null, "Todas", items.size)) +
+        sections.map { (g, list) -> Triple(g?.id ?: NO_GROUP, g?.name ?: "Sem categoria", list.size) }
+    // Uma categoria que ficou sem itens volta para "Todas", como a lista.
+    val current = selected.takeIf { id -> tabs.any { it.first == id } }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items(tabs, key = { it.first ?: "todas" }) { (id, name, count) ->
+            val on = id == current
+            FilterChip(
+                selected = on,
+                onClick = { onSelect(id) },
+                shape = CircleShape,
+                border = null,
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                label = {
+                    Text(
+                        name,
+                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                },
+                trailingIcon = { Text(count.toString(), style = MaterialTheme.typography.labelMedium) },
             )
         }
-        HorizontalDivider()
+        item(key = "editar") {
+            IconButton(onClick = onManage) {
+                Icon(
+                    Icons.Filled.Edit,
+                    contentDescription = "Editar categorias",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
-/** Tela dos separadores (aberta pelo botão +): criar, renomear, mudar a ordem e excluir. */
+/** Tela das categorias (aberta pelo botão +): criar, renomear, mudar a ordem e excluir. */
 @Composable
 fun ManageGroupsDialog(
     groups: List<LibraryGroup>,
@@ -135,12 +162,12 @@ fun ManageGroupsDialog(
     var creating by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Separadores") },
+        title = { Text("Categorias") },
         text = {
             if (groups.isEmpty()) {
                 Text(
-                    "Separadores dividem a tela inicial em blocos com nome, que abrem e fecham. Crie um e depois " +
-                        "escolha o separador de cada música no menu dela, ao selecionar várias ou ao importar.",
+                    "As categorias viram abas em cima da lista de cifras e de partituras. Crie uma e depois " +
+                        "escolha a categoria de cada música no menu dela, ao selecionar várias ou ao importar.",
                 )
             } else LazyColumn(Modifier.heightIn(max = 420.dp)) {
                 items(groups, key = { it.id }) { g ->
@@ -164,15 +191,15 @@ fun ManageGroupsDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { creating = true }) { Text("Novo separador") } },
+        confirmButton = { TextButton(onClick = { creating = true }) { Text("Nova categoria") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
     )
     if (creating) {
-        GroupNameDialog("Novo separador", "", onDismiss = { creating = false }) { onCreate(it); creating = false }
+        GroupNameDialog("Nova categoria", "", onDismiss = { creating = false }) { onCreate(it); creating = false }
     }
 }
 
-/** Pôr uma ou várias cifras num separador (ou tirar de todos). */
+/** Pôr uma ou várias cifras numa categoria (ou tirar de todas). */
 @Composable
 fun MoveToGroupDialog(
     groups: List<LibraryGroup>,
@@ -185,20 +212,20 @@ fun MoveToGroupDialog(
     var creating by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (count == 1) "Separador da música" else "Separador de $count músicas") },
+        title = { Text(if (count == 1) "Categoria da música" else "Categoria de $count músicas") },
         text = {
             LazyColumn(Modifier.heightIn(max = 400.dp)) {
                 item {
-                    GroupRow("Nenhum (fica no fim, sem separador)", current == null && count == 1) { onPick(null) }
+                    GroupRow("Sem categoria", current == null && count == 1) { onPick(null) }
                 }
                 items(groups, key = { it.id }) { g -> GroupRow(g.name, g.id == current && count == 1) { onPick(g.id) } }
             }
         },
-        confirmButton = { TextButton(onClick = { creating = true }) { Text("Novo separador") } },
+        confirmButton = { TextButton(onClick = { creating = true }) { Text("Nova categoria") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
     if (creating) {
-        GroupNameDialog("Novo separador", "", onDismiss = { creating = false }) { onCreate(it); creating = false }
+        GroupNameDialog("Nova categoria", "", onDismiss = { creating = false }) { onCreate(it); creating = false }
     }
 }
 
@@ -236,16 +263,4 @@ fun GroupNameDialog(title: String, initial: String, onDismiss: () -> Unit, onSav
         confirmButton = { Button(onClick = { onSave(text.trim()) }, enabled = text.isNotBlank()) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
-}
-
-/** Traço curto que separa o último separador das músicas sem separador, no fim da lista. */
-@Composable
-fun UngroupedDivider() {
-    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(width = 96.dp, height = 3.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant, androidx.compose.foundation.shape.CircleShape)
-        )
-    }
 }

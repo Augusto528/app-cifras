@@ -20,9 +20,6 @@ interface LibraryGroupDao {
     @Query("UPDATE library_groups SET name = :name WHERE id = :id")
     suspend fun rename(id: String, name: String)
 
-    @Query("UPDATE library_groups SET collapsed = :collapsed WHERE id = :id")
-    suspend fun setCollapsed(id: String, collapsed: Boolean)
-
     @Query("UPDATE library_groups SET position = :position WHERE id = :id")
     suspend fun setPosition(id: String, position: Int)
 

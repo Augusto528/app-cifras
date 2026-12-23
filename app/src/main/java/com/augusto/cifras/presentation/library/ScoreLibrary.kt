@@ -1,5 +1,11 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.runtime.key
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material3.Button
 import com.augusto.cifras.presentation.components.favoriteColor
 import com.augusto.cifras.presentation.components.CardShape
@@ -130,6 +136,16 @@ class ScoreLibraryViewModel(
     /** Favoritas, artista e ordem da aba de partituras. */
     val filters: StateFlow<LibraryFilters> = _filters
 
+    /** Com pesquisa, procura em todas as pastas; sem pesquisa, mostra a pasta aberta ([members]). */
+    fun visible(all: List<Score>, query: String, members: Set<String>?, filters: LibraryFilters): List<Score> {
+        val inPlace = when {
+            query.isNotBlank() -> all.filter { matches(it, query) }
+            members == null -> all
+            else -> all.filter { it.id in members }
+        }
+        return LibrarySearch.filterScores(inPlace, filters)
+    }
+
     fun toggleFavoritesOnly() = _filters.update { it.copy(favoritesOnly = !it.favoritesOnly) }
     fun setArtist(artist: String?) = _filters.update { it.copy(artist = artist) }
     fun setSort(sort: LibrarySort) = _filters.update { it.copy(sort = sort) }
@@ -181,9 +197,11 @@ fun ScoreLibrary(
     selection: Selection,
     onAddToFolder: (Score) -> Unit,
     onRemoveFromFolder: ((Score) -> Unit)?,
-    /** Separadores da tela inicial; vazio = lista simples (dentro de pastas ou pesquisando). */
+    /** Categorias; vazio = lista simples (dentro de pastas ou pesquisando). */
     groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
-    onToggleGroup: (com.augusto.cifras.domain.model.LibraryGroup) -> Unit = {},
+    groupTab: String? = null,
+    onGroupTab: (String?) -> Unit = {},
+    onManageGroups: () -> Unit = {},
     onMoveToGroup: (Score) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -192,13 +210,7 @@ fun ScoreLibrary(
     var renaming by remember { mutableStateOf<Score?>(null) }
     var deleting by remember { mutableStateOf<Score?>(null) }
     var adding by remember { mutableStateOf<Score?>(null) }
-    // Com pesquisa, procura em todas as pastas; sem pesquisa, mostra a pasta aberta.
-    val inPlace = if (query.isBlank()) {
-        if (members == null) state.scores else state.scores.filter { it.id in members }
-    } else {
-        state.scores.filter { matches(it, query) }
-    }
-    val visible = LibrarySearch.filterScores(inPlace, filters)
+    val visible = viewModel.visible(state.scores, query, members, filters)
 
     when {
         state.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -233,42 +245,32 @@ fun ScoreLibrary(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(24.dp),
         )
-        else -> LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 320.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (members == null) 104.dp else 296.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            val card: @Composable (Score) -> Unit = { score ->
-                ScoreCard(
-                    score,
-                    onClick = { onOpen(score.id) },
-                    onToggleFavorite = { viewModel.toggleFavorite(score) },
-                    onRename = { renaming = score },
-                    onAddToSetlist = { adding = score },
-                    onDelete = { deleting = score },
-                    onAddToFolder = { onAddToFolder(score) },
-                    onRemoveFromFolder = onRemoveFromFolder?.let { remove -> { remove(score) } },
-                    selection = selection,
-                    open = score.id == openId,
-                    onMoveToGroup = { onMoveToGroup(score) },
-                )
-            }
-            if (groups.isEmpty()) {
-                items(visible, key = { it.id }) { card(it) }
-            } else {
-                LibrarySearch.grouped(visible, groups) { it.groupId }.forEachIndexed { i, (group, list) ->
-                    val collapsed = group?.collapsed ?: false
-                    if (group != null) item(key = "sep-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
-                        GroupHeader(
-                            group = group,
-                            count = list.size,
-                            collapsed = collapsed,
-                            onToggle = { onToggleGroup(group) },
+        else -> Column(Modifier.fillMaxSize()) {
+            GroupTabs(visible, groups, groupTab, onGroupTab, onManageGroups) { it.groupId }
+            // Cada categoria começa do topo da lista.
+            key(groupTab) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 160.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (members == null) 104.dp else 296.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    items(LibrarySearch.inGroup(visible, groups, groupTab) { it.groupId }, key = { it.id }) { score ->
+                        ScoreCard(
+                            score,
+                            onClick = { onOpen(score.id) },
+                            onToggleFavorite = { viewModel.toggleFavorite(score) },
+                            onRename = { renaming = score },
+                            onAddToSetlist = { adding = score },
+                            onDelete = { deleting = score },
+                            onAddToFolder = { onAddToFolder(score) },
+                            onRemoveFromFolder = onRemoveFromFolder?.let { remove -> { remove(score) } },
+                            selection = selection,
+                            open = score.id == openId,
+                            onMoveToGroup = { onMoveToGroup(score) },
                         )
-                    } else if (i > 0) item(key = "fim-separadores", span = { GridItemSpan(maxLineSpan) }) { UngroupedDivider() }
-                    if (!collapsed) items(list, key = { it.id }) { card(it) }
+                    }
                 }
             }
         }
@@ -300,6 +302,7 @@ fun ScoreLibrary(
     }
 }
 
+/** Partitura como capa: a primeira página em cima, título e detalhes embaixo. */
 @Composable
 private fun ScoreCard(
     score: Score,
@@ -324,44 +327,64 @@ private fun ScoreCard(
             .fillMaxWidth()
             .selectableCard(selection.active, onClick) { selection.toggleScore(score.id) },
     ) {
+        // Enquanto a miniatura não fica pronta (ou o PDF não abre), o ícone de PDF.
+        val repo = LocalContext.current.appContainer.scoreRepository
+        val thumb by produceState<ImageBitmap?>(null, score.id, score.updatedAt) {
+            value = repo.thumbnail(score)?.asImageBitmap()
+        }
+        Box(Modifier.fillMaxWidth().aspectRatio(0.85f), contentAlignment = Alignment.Center) {
+            val image = thumb
+            if (image != null) {
+                Image(
+                    image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Icon(
+                    Icons.Filled.PictureAsPdf,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(48.dp),
+                )
+            }
+            if (selection.active) Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+            ) {
+                Icon(
+                    if (selected) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                    contentDescription = if (selected) "Selecionada" else "Não selecionada",
+                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(4.dp).size(24.dp),
+                )
+            }
+            // Estrela só nas favoritas; as outras se marcam pelo menu.
+            if (score.isFavorite && !selection.active) Surface(
+                onClick = onToggleFavorite,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Star,
+                    contentDescription = "Remover dos favoritos",
+                    tint = favoriteColor(),
+                    modifier = Modifier.padding(6.dp).size(20.dp),
+                )
+            }
+        }
         Row(
-            Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp).heightIn(min = 48.dp),
+            Modifier.padding(start = 12.dp, top = 6.dp, bottom = 6.dp).heightIn(min = 56.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (selection.active) {
-                SelectionMark(selected)
-            } else {
-                // Miniatura da primeira página; enquanto não fica pronta, o ícone de PDF.
-                val repo = LocalContext.current.appContainer.scoreRepository
-                val thumb by produceState<ImageBitmap?>(null, score.id, score.updatedAt) {
-                    value = repo.thumbnail(score)?.asImageBitmap()
-                }
-                val image = thumb
-                if (image != null) {
-                    Image(
-                        image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        alignment = Alignment.TopCenter,
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .size(width = 44.dp, height = 58.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraSmall),
-                    )
-                } else {
-                    Icon(
-                        Icons.Filled.PictureAsPdf,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 12.dp),
-                    )
-                }
-            }
             Column(Modifier.weight(1f)) {
                 Text(
                     score.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -372,24 +395,18 @@ private fun ScoreCard(
                         if (score.pageCount == 1) "1 página" else "${score.pageCount} páginas",
                         "com anotações".takeIf { !score.ink.isEmpty },
                     ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-            }
-            // Estrela só nas favoritas; as outras se marcam pelo menu.
-            if (score.isFavorite && !selection.active) IconButton(onClick = onToggleFavorite) {
-                Icon(Icons.Filled.Star, contentDescription = "Remover dos favoritos", tint = favoriteColor())
-            }
-            if (!selection.active) IconButton(onClick = onAddToSetlist) {
-                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
             }
             if (!selection.active) Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções")
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(text = { Text("Adicionar a um repertório") }, onClick = { menuOpen = false; onAddToSetlist() })
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menuOpen = false; onRename() })
                     if (!score.isFavorite) {
                         DropdownMenuItem(text = { Text("Adicionar aos favoritos") }, onClick = { menuOpen = false; onToggleFavorite() })
@@ -398,7 +415,7 @@ private fun ScoreCard(
                     onRemoveFromFolder?.let { remove ->
                         DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
                     }
-                    DropdownMenuItem(text = { Text("Separador na tela inicial") }, onClick = { menuOpen = false; onMoveToGroup() })
+                    DropdownMenuItem(text = { Text("Categoria") }, onClick = { menuOpen = false; onMoveToGroup() })
                     DropdownMenuItem(text = { Text("Excluir") }, onClick = { menuOpen = false; onDelete() })
                 }
             }

@@ -29,7 +29,7 @@ class ScoreRepository(
     fun fileOf(score: Score): File = File(folder, score.fileName)
 
     /** Miniatura da primeira página (guardada em cache; refeita se o PDF mudar). */
-    suspend fun thumbnail(score: Score, widthPx: Int = 160): Bitmap? = withContext(Dispatchers.IO) {
+    suspend fun thumbnail(score: Score, widthPx: Int = 480): Bitmap? = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }
         val cached = File(dir, "${score.id}-${score.updatedAt}-$widthPx.png")
         if (cached.exists()) return@withContext BitmapFactory.decodeFile(cached.path)

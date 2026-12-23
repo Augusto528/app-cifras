@@ -15,18 +15,24 @@ class LibraryGroupsTest {
     private val natal = LibraryGroup("g2", "Natal", 1, true)
 
     @Test
-    fun songsGoUnderTheirSeparatorAndTheRestAtTheEnd() {
+    fun songsAreGroupedByCategoryAndTheRestAtTheEnd() {
         val songs = listOf(song("a", group = "g2"), song("b", group = "g1"), song("c"), song("d", group = "sumiu"))
-        val sections = LibrarySearch.sections(songs, listOf(louvor, natal))
-        assertEquals(listOf("g1", "g2", null), sections.map { it.group?.id })
-        assertEquals(listOf("b"), sections[0].songs.map { it.id })
-        assertEquals(listOf("c", "d"), sections[2].songs.map { it.id })
+        val sections = LibrarySearch.grouped(songs, listOf(louvor, natal)) { it.groupId }
+        assertEquals(listOf("g1", "g2", null), sections.map { it.first?.id })
+        assertEquals(listOf("c", "d"), sections[2].second.map { it.id })
     }
 
     @Test
-    fun emptySeparatorsHiddenWhenFiltering() {
-        val sections = LibrarySearch.sections(listOf(song("a", group = "g1")), listOf(louvor, natal))
-        assertEquals(listOf("g1"), sections.map { it.group?.id })
+    fun categoryTabShowsOnlyItsSongs() {
+        val songs = listOf(song("a", group = "g1"), song("b"))
+        fun shown(tab: String?) = LibrarySearch.inGroup(songs, listOf(louvor, natal), tab) { it.groupId }.map { it.id }
+        assertEquals(listOf("a", "b"), shown(null))
+        assertEquals(listOf("a"), shown("g1"))
+        assertEquals(listOf("b"), shown(NO_GROUP))
+        // Categoria vazia (ou excluída) mostra todas, e a aba volta para "Todas".
+        assertEquals(listOf("a", "b"), shown("g2"))
+        // Dentro de pastas e na pesquisa não há categorias: a aba não esconde nada.
+        assertEquals(listOf("a", "b"), LibrarySearch.inGroup(songs, emptyList(), "g1") { it.groupId }.map { it.id })
     }
 
     @Test

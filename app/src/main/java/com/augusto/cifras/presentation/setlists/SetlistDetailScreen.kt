@@ -402,6 +402,7 @@ fun SetlistDetailScreen(
         SongPickerDialog(
             library = state.library,
             scores = state.scores,
+            already = remember(state.entries) { state.entries.mapNotNullTo(HashSet()) { it.songId ?: it.scoreId } },
             onDismiss = { picking = false },
             onConfirm = { songIds, scoreIds ->
                 viewModel.add(songIds, scoreIds)

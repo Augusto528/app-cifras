@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.runtime.key
 import androidx.compose.material3.Button
 import com.augusto.cifras.presentation.components.favoriteColor
 import com.augusto.cifras.presentation.components.SettingsAction
@@ -141,7 +142,8 @@ fun LibraryScreen(
     var renamingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var deletingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var syncDialog by remember { mutableStateOf(false) }
-    // "Outras músicas" recolhida (os separadores de verdade guardam isso no banco).
+    // Aba de categoria escolhida (vale para cifras e partituras); só no início e sem pesquisa.
+    var groupTab by rememberSaveable { mutableStateOf<String?>(null) }
     var scoreQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val pickPdf = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -166,6 +168,7 @@ fun LibraryScreen(
     val selection = remember { Selection() }
     val allSetlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     val scoreState by scoreViewModel.uiState.collectAsStateWithLifecycle()
+    val scoreFilters by scoreViewModel.filters.collectAsStateWithLifecycle()
     DuplicateAddDialog(viewModel.adder)
     DuplicateAddDialog(scoreViewModel.adder)
     BackHandler(enabled = selection.active) { selection.clear() }
@@ -214,6 +217,10 @@ fun LibraryScreen(
         }
     }
 
+    val songGroups = if (state.folderId == null && state.filters.query.isBlank()) state.groups else emptyList()
+    val scoreGroups = if (state.folderId == null && scoreQuery.isBlank()) state.groups else emptyList()
+    val tabSongs = LibrarySearch.inGroup(state.songs, songGroups, groupTab) { it.groupId }
+
     AccentTheme(if (showScores) splitSetting?.scoreAccentColor else splitSetting?.accentColor) {
         Scaffold(
             topBar = {
@@ -223,10 +230,10 @@ fun LibraryScreen(
                         onClose = selection::clear,
                         onSelectAll = {
                             if (showScores) {
-                                val members = state.scoresInFolder
-                                selection.selectScores(scoreState.scores.filter { members == null || it.id in members }.map { it.id })
+                                val shown = scoreViewModel.visible(scoreState.scores, scoreQuery, state.scoresInFolder, scoreFilters)
+                                selection.selectScores(LibrarySearch.inGroup(shown, scoreGroups, groupTab) { it.groupId }.map { it.id })
                             } else {
-                                selection.selectSongs(state.songs.map { it.id })
+                                selection.selectSongs(tabSongs.map { it.id })
                             }
                         },
                         onAddToFolder = { folderTarget = selectionTargets() },
@@ -298,7 +305,6 @@ fun LibraryScreen(
             Column(Modifier.fillMaxSize()) {
                 if (scoresTab) {
                     SearchField(scoreQuery, { scoreQuery = it }, "Pesquisar partituras", Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    val scoreFilters by scoreViewModel.filters.collectAsStateWithLifecycle()
                     val atRoot = state.folderId == null && scoreQuery.isBlank()
                     QuickRow(
                         if (atRoot) LibrarySearch.recentScores(state.allScores).map { RecentItem(it.id, it.title, null, it.playCount) } else emptyList(),
@@ -331,8 +337,10 @@ fun LibraryScreen(
                                 onRemoveFromFolder = if (state.folderId != null) {
                                     { score -> viewModel.removeFromFolder(emptyList(), listOf(score.id)) }
                                 } else null,
-                                groups = if (state.folderId == null && scoreQuery.isBlank()) state.groups else emptyList(),
-                                onToggleGroup = viewModel::toggleGroup,
+                                groups = scoreGroups,
+                                groupTab = groupTab,
+                                onGroupTab = { groupTab = it },
+                                onManageGroups = { managingGroups = true },
                                 onMoveToGroup = { groupTarget = Targets(emptyList(), listOf(it.id)) },
                             )
                         }
@@ -405,33 +413,23 @@ fun LibraryScreen(
                                 onMoveToGroup = { groupTarget = Targets(listOf(song.id), emptyList()) },
                             )
                     }
-                    val grid: @Composable (Modifier) -> Unit = { gridModifier -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 320.dp),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (state.folderId == null) 104.dp else 296.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = gridModifier,
-                    ) {
-                        val sections = state.sections
-                        if (sections == null) {
-                            items(state.songs, key = { it.id }) { song -> songCard(song) }
-                        } else {
-                            // Separadores: título recolhível e as músicas dele embaixo.
-                            sections.forEachIndexed { i, section ->
-                                val group = section.group
-                                val collapsed = group?.collapsed ?: false
-                                if (group != null) item(key = "sep-" + group.id, span = { GridItemSpan(maxLineSpan) }) {
-                                    GroupHeader(
-                                        group = group,
-                                        count = section.songs.size,
-                                        collapsed = collapsed,
-                                        onToggle = { viewModel.toggleGroup(group) },
-                                    )
-                                } else if (i > 0) item(key = "fim-separadores", span = { GridItemSpan(maxLineSpan) }) { UngroupedDivider() }
-                                if (!collapsed) items(section.songs, key = { it.id }) { song -> songCard(song) }
+                    val grid: @Composable (Modifier) -> Unit = { gridModifier ->
+                        Column(gridModifier) {
+                            GroupTabs(state.songs, songGroups, groupTab, { groupTab = it }, { managingGroups = true }) { it.groupId }
+                            // Cada categoria começa do topo da lista.
+                            key(groupTab) {
+                                LazyVerticalGrid(
+                                    columns = GridCells.Adaptive(minSize = 320.dp),
+                                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (state.folderId == null) 104.dp else 296.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    items(tabSongs, key = { it.id }) { song -> songCard(song) }
+                                }
                             }
                         }
-                    } }
+                    }
                     LibrarySplit(preview, onOpenSong = onOpenSong, onOpenScore = onOpenScore, onClose = { preview = null }, list = grid)
                     }
                 }
@@ -463,13 +461,13 @@ fun LibraryScreen(
         )
     }
     renamingGroup?.let { g ->
-        GroupNameDialog("Renomear separador", g.name, onDismiss = { renamingGroup = null }) { viewModel.renameGroup(g.id, it); renamingGroup = null }
+        GroupNameDialog("Renomear categoria", g.name, onDismiss = { renamingGroup = null }) { viewModel.renameGroup(g.id, it); renamingGroup = null }
     }
     deletingGroup?.let { g ->
         AlertDialog(
             onDismissRequest = { deletingGroup = null },
-            title = { Text("Excluir o separador \"${g.name}\"?") },
-            text = { Text("As músicas e partituras dele continuam na biblioteca, no fim da lista.") },
+            title = { Text("Excluir a categoria \"${g.name}\"?") },
+            text = { Text("As músicas e partituras dela continuam na biblioteca, sem categoria.") },
             confirmButton = { TextButton(onClick = { viewModel.deleteGroup(g.id); deletingGroup = null }) { Text("Excluir") } },
             dismissButton = { TextButton(onClick = { deletingGroup = null }) { Text("Cancelar") } },
         )
@@ -730,7 +728,7 @@ private fun SongCard(
                         DropdownMenuItem(text = { Text("Adicionar aos favoritos") }, onClick = { menuOpen = false; onToggleFavorite() })
                     }
                     DropdownMenuItem(text = { Text("Adicionar à pasta") }, onClick = { menuOpen = false; onAddToFolder() })
-                    DropdownMenuItem(text = { Text("Separador na tela inicial") }, onClick = { menuOpen = false; onMoveToGroup() })
+                    DropdownMenuItem(text = { Text("Categoria") }, onClick = { menuOpen = false; onMoveToGroup() })
                     onRemoveFromFolder?.let { remove ->
                         DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
                     }
@@ -812,7 +810,7 @@ private fun LibraryActions(
                     onClick = { menu = false; onNewFolder() },
                 )
                 DropdownMenuItem(
-                    text = { Text("Separadores") },
+                    text = { Text("Categorias") },
                     leadingIcon = { Icon(Icons.Filled.Bookmark, contentDescription = null) },
                     onClick = { menu = false; onGroups() },
                 )

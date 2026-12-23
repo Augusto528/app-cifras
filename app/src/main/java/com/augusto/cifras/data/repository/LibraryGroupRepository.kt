@@ -25,7 +25,6 @@ class LibraryGroupRepository(private val dao: LibraryGroupDao) {
         name.trim().takeIf { it.isNotEmpty() }?.let { dao.rename(id, it) }
     }
 
-    suspend fun setCollapsed(id: String, collapsed: Boolean) = dao.setCollapsed(id, collapsed)
 
     /** Nova ordem dos separadores. */
     suspend fun reorder(ids: List<String>) = ids.forEachIndexed { i, id -> dao.setPosition(id, i) }

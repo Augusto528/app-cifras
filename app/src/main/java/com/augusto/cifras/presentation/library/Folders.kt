@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.ui.graphics.compositeOver
+import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.material3.Button
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawWithContent
@@ -105,47 +107,6 @@ class FolderActions(
     val arrange: () -> Unit = {},
 )
 
-/** Quantas pastas cabem lado a lado, no mínimo. */
-private const val VISIBLE_FOLDERS = 5
-
-/**
- * Linha de pastas no topo da biblioteca, como no Drive: uma fileira só, com pelo menos cinco
- * pastas do mesmo tamanho à vista. Se houver mais, a fileira rola para o lado e o botão
- * "Ver mais", no fim da linha, mostra todas.
- */
-@Composable
-fun FolderRow(
-    folders: List<FolderItem>,
-    actions: FolderActions,
-    onSeeAll: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (folders.isEmpty()) return
-    BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        val gap = 8.dp
-        val showMore = folders.size > VISIBLE_FOLDERS
-        val moreWidth = if (showMore) 104.dp else 0.dp
-        val rowWidth = maxWidth - moreWidth - (if (showMore) gap else 0.dp)
-        val cardWidth = ((rowWidth - gap * (VISIBLE_FOLDERS - 1)) / VISIBLE_FOLDERS).coerceAtLeast(132.dp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(
-                modifier = Modifier.width(rowWidth),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-            ) {
-                items(folders, key = { it.folder.id }) { item ->
-                    FolderCard(item, actions, Modifier.width(cardWidth))
-                }
-            }
-            if (showMore) {
-                TextButton(
-                    onClick = onSeeAll,
-                    modifier = Modifier.padding(start = gap).width(moreWidth),
-                ) { Text("Ver mais", maxLines = 1) }
-            }
-        }
-    }
-}
-
 /**
  * Pastas numa fileira que rola para o lado, acima da lista. As bordas esmaecem quando há mais
  * pastas para aquele lado, deixando um pedaço da próxima à vista.
@@ -185,20 +146,22 @@ fun ScrollingFolderRow(
             },
     ) {
         items(folders, key = { it.folder.id }) { item ->
-            FolderCard(item, actions, Modifier.widthIn(min = 120.dp, max = 200.dp), highlighted = true, enabled = enabled)
+            FolderCard(item, actions, Modifier.width(188.dp), enabled = enabled)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modifier = Modifier, highlighted: Boolean = false, enabled: Boolean = true) {
+private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modifier = Modifier, enabled: Boolean = true) {
     var menu by remember { mutableStateOf(false) }
-    // Pílula de uma linha: ícone, nome e o número de itens.
+    val tint = folderTint(item.folder)
+    // Bloco tingido com a cor da pasta: ícone, nome e o número de itens.
     Surface(
-        shape = CircleShape,
-        color = if (highlighted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.height(if (highlighted) 48.dp else 40.dp),
+        shape = CardShape,
+        color = tint.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.surface),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = modifier.height(64.dp),
     ) {
         Row(
             Modifier
@@ -206,21 +169,21 @@ private fun FolderCard(item: FolderItem, actions: FolderActions, modifier: Modif
                 .padding(start = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Filled.Folder, contentDescription = null, tint = folderTint(item.folder), modifier = Modifier.size(20.dp))
-            Text(
-                item.folder.name,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(start = 8.dp),
-            )
-            Text(
-                item.count.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.semantics { contentDescription = if (item.count == 1) "1 item" else "${item.count} itens" },
-            )
+            Icon(Icons.Filled.Folder, contentDescription = null, tint = tint, modifier = Modifier.size(32.dp))
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(
+                    item.folder.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (item.count == 1) "1 item" else "${item.count} itens",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Box {
                 IconButton(onClick = { menu = true }, enabled = enabled, modifier = Modifier.size(32.dp)) {
                     Icon(Icons.Filled.MoreVert, contentDescription = "Opções da pasta", modifier = Modifier.size(18.dp))
@@ -275,38 +238,6 @@ fun FolderBreadcrumb(path: List<Folder>, onOpen: (String?) -> Unit, trailing: @C
     }
     trailing()
     }
-}
-
-/** Todas as subpastas da pasta aberta, em grade ("Ver mais"). */
-@Composable
-fun AllFoldersDialog(folders: List<FolderItem>, actions: FolderActions, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Pastas (${folders.size})") },
-        text = {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 180.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.heightIn(max = 520.dp),
-            ) {
-                items(folders, key = { it.folder.id }) { item ->
-                    FolderCard(
-                        item,
-                        FolderActions(
-                            open = { onDismiss(); actions.open(it) },
-                            rename = actions.rename,
-                            move = actions.move,
-                            delete = actions.delete,
-                            arrange = { onDismiss(); actions.arrange() },
-                        ),
-                    )
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
-        dismissButton = { TextButton(onClick = { onDismiss(); actions.arrange() }) { Text("Mudar a ordem") } },
-    )
 }
 
 /**
