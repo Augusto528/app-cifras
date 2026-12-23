@@ -68,6 +68,9 @@ class AppContainer(private val context: Context) {
     /** Palco sincronizado pela rede Wi-Fi (um aparelho conduz, os outros seguem). */
     val stageSync by lazy { com.augusto.cifras.data.sync.StageSync(context) }
 
+    /** Busca e baixa as versões novas publicadas no GitHub. */
+    val updater by lazy { com.augusto.cifras.data.update.AppUpdater(context, applicationScope) }
+
     /** Tarefas rápidas ao abrir o app, como completar dados de versões antigas. */
     suspend fun runMaintenance() {
         runCatching { roomSongRepository.backfillSearchText() }

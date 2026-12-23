@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -72,6 +73,7 @@ import com.augusto.cifras.importer.text.ChordSheetTextParser
 import com.augusto.cifras.presentation.chords.InstrumentSelector
 import com.augusto.cifras.presentation.components.ChordSheet
 import com.augusto.cifras.presentation.theme.color
+import com.augusto.cifras.presentation.update.UpdateSection
 import com.augusto.cifras.settings.AppSettings
 import com.augusto.cifras.settings.ChordStyle
 import com.augusto.cifras.settings.PaletteColor
@@ -337,6 +339,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         }
                         SettingsArea.PEDAL -> PedalSection(settings.pedal, repo)
                         SettingsArea.BACKUP -> BackupSection()
+                        SettingsArea.ATUALIZACAO -> UpdateSection()
                     }
                     Spacer(Modifier.height(32.dp))
                 }
@@ -381,6 +384,7 @@ private enum class SettingsArea(val label: String, val icon: ImageVector) {
     ACORDES("Acordes", Icons.Filled.MusicNote),
     PEDAL("Pedal", Icons.Filled.Keyboard),
     BACKUP("Backup e restauração", Icons.Filled.Backup),
+    ATUALIZACAO("Atualização", Icons.Filled.SystemUpdate),
 }
 
 @Composable

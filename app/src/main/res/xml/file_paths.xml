@@ -4,4 +4,6 @@
     <cache-path name="exports" path="exports/" />
     <!-- Foto tirada pela câmera para ler a cifra. -->
     <cache-path name="scans" path="scans/" />
+    <!-- Versão nova baixada, entregue ao instalador do Android. -->
+    <cache-path name="updates" path="updates/" />
 </paths>
