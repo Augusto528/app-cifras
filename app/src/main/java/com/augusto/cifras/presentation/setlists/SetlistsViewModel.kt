@@ -120,19 +120,24 @@ class SetlistDetailViewModel(
     suspend fun exportJob(mode: ExportMode): ExportJob {
         val state = uiState.value
         val pref = settings?.settings?.first()?.accidentalPreference ?: AccidentalPreference.AUTO
+        // Partitura que já é item do repertório não sai de novo junto da cifra ligada a ela.
+        val ownItems = state.entries.mapNotNull { it.scoreId }.toSet()
         val items = state.entries.filter { !it.isSeparator }.mapNotNull { e ->
             when {
                 e.songId != null -> songs.getSong(e.songId)?.let { song ->
                     PdfItem.SongItem(
-                        ExportBuilder.song(song, e.transposeSteps ?: song.transposeSteps, e.playCapo ?: song.effectivePlayCapo, pref)
+                        ExportBuilder.song(song, e.transposeSteps ?: song.transposeSteps, e.playCapo ?: song.effectivePlayCapo, pref),
+                        song.scoreId?.takeIf { it !in ownItems }?.let { scoreItem(it) },
                     )
                 }
-                e.scoreId != null -> scores.get(e.scoreId)?.let { PdfItem.ScoreItem(it.title, scores.fileOf(it)) }
+                e.scoreId != null -> scoreItem(e.scoreId)
                 else -> null
             }
         }
         return ExportJob(state.name, state.name, items)
     }
+
+    private suspend fun scoreItem(id: String) = scores.get(id)?.let { PdfItem.ScoreItem(it.title, scores.fileOf(it)) }
 
     /** Adiciona cifras e partituras, nessa ordem, no fim do repertório. */
     fun add(songIds: List<String>, scoreIds: List<String>) = adder.add(setlistId, songIds, scoreIds)

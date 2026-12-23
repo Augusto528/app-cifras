@@ -93,6 +93,7 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Ouvir:** com um link salvo na música (preenchido ao importar do Cifra Club, quando a página tem o
   vídeo, ou digitado no editor) e com internet, aparece o botão "Ouvir".
 - **Exportar PDF:** na cifra (menu ⋮) ou no repertório, escolhendo entre a cifra completa e só a letra.
+  As partituras em PDF (itens do repertório ou ligadas às cifras) entram junto; dá para desmarcar.
 - **Pedal:** Configurações → Pedal escolhe o que cada botão faz, ensina botões novos, define quanto a
   página anda e o segurar para trocar de música.
 - **Desfazer:** depois de excluir uma música, partitura, pasta ou repertório, o aviso embaixo tem
