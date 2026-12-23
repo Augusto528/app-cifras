@@ -1,21 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ícone temático (Android 13+): só o desenho do acorde dentro do contorno da palheta. -->
+<!-- Ícone temático (Android 13+): contorno da palheta com a nota dentro. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.82"
-        android:scaleY="0.82">
-        <path
-            android:strokeColor="#FFFFFF"
-            android:strokeWidth="4"
-            android:pathData="M54,22 C72,22 85,28 85,42 C85,60 66,79 54,88 C42,79 23,60 23,42 C23,28 36,22 54,22 Z" />
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M38,35h32v4h-32z M38,47h32v2h-32z M38,57h32v2h-32z M38,67h32v2h-32z M38,35h2v34h-2z M48.6,35h2v34h-2z M59.3,35h2v34h-2z M68,35h2v34h-2z M49.6,53m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0 M60.3,43m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
-    </group>
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:pathData="M54,28 C70,28 80,33 80,45 C80,59 65,74 54,82 C43,74 28,59 28,45 C28,33 38,28 54,28 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42.17,61.73a5.6,4.5 -18 1,1 10.65,-3.46a5.6,4.5 -18 1,1 -10.65,3.46z M57.67,58.23a5.6,4.5 -18 1,1 10.65,-3.46a5.6,4.5 -18 1,1 -10.65,3.46z M49.8,40.5L68.4,36.3V56H65.2V44.2L53,47V59.5H49.8Z" />
 </vector>

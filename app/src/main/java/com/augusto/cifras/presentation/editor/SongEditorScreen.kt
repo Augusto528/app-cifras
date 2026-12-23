@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.editor
 
+import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,7 +87,7 @@ fun SongEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (state.isNew) "Nova música" else "Editar música") },
+                title = { Text(if (state.isNew) "Nova música" else "Editar música", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = tryClose) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")

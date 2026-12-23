@@ -1,5 +1,14 @@
 package com.augusto.cifras.presentation.setlists
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Button
+import com.augusto.cifras.presentation.components.highlightBrush
+import com.augusto.cifras.presentation.components.SettingsAction
+import com.augusto.cifras.presentation.components.SearchField
+import com.augusto.cifras.presentation.components.CardShape
 import kotlinx.coroutines.launch
 import com.augusto.cifras.presentation.settings.rememberRestorePicker
 import com.augusto.cifras.domain.model.SetlistWhen
@@ -80,6 +89,7 @@ fun SetlistsScreen(
     startCreating: Boolean = false,
     onBack: () -> Unit,
     onOpenSetlist: (String) -> Unit,
+    onPlaySetlist: (String) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
 ) {
@@ -113,19 +123,17 @@ fun SetlistsScreen(
                 actions = {
                     IconButton(onClick = onOpenCalendar) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Calendário") }
                     IconButton(onClick = importFile) { Icon(Icons.Filled.FileOpen, contentDescription = "Importar repertório recebido") }
+                    SettingsAction(onOpenSettings)
                 },
             )
         },
         floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                com.augusto.cifras.presentation.library.SettingsFab(onOpenSettings)
-                androidx.compose.material3.FloatingActionButton(
-                    onClick = { creating = true },
-                    shape = androidx.compose.foundation.shape.CircleShape,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) { Icon(Icons.Filled.Add, contentDescription = "Novo repertório") }
-            }
+            androidx.compose.material3.FloatingActionButton(
+                onClick = { creating = true },
+                shape = androidx.compose.foundation.shape.CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Icon(Icons.Filled.Add, contentDescription = "Novo repertório") }
         },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
@@ -158,17 +166,7 @@ fun SetlistsScreen(
                 ) {
                     item(key = "busca", span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                placeholder = { Text("Pesquisar repertórios") },
-                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                trailingIcon = {
-                                    if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, contentDescription = "Limpar pesquisa") }
-                                },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            SearchField(query, { query = it }, "Pesquisar repertórios")
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = show == SetlistWhen.ALL, onClick = { show = SetlistWhen.ALL }, label = { Text("Todos") })
                                 FilterChip(selected = show == SetlistWhen.UPCOMING, onClick = { show = SetlistWhen.UPCOMING }, label = { Text("Próximos") })
@@ -189,23 +187,28 @@ fun SetlistsScreen(
                             )
                         }
                     }
+                    val setlistCard: @Composable (Setlist, Boolean) -> Unit = { setlist, featured ->
+                        SetlistCard(
+                            setlist = setlist,
+                            today = today,
+                            onClick = { onOpenSetlist(setlist.id) },
+                            onPlay = if (featured) ({ onPlaySetlist(setlist.id) }) else null,
+                            onRename = { renaming = setlist },
+                            onDate = { dating = setlist },
+                            onDuplicate = { viewModel.duplicate(setlist) { id -> onOpenSetlist(id) } },
+                            onShare = { scope.launch { shareSetlist(context, container.backupRepository, setlist.id, setlist.name) } },
+                            onDelete = { deleting = setlist },
+                        )
+                    }
                     val card: LazyGridScope.(List<Setlist>) -> Unit = { list ->
-                        items(list, key = { it.id }) { setlist ->
-                            SetlistCard(
-                                setlist = setlist,
-                                today = today,
-                                onClick = { onOpenSetlist(setlist.id) },
-                                onRename = { renaming = setlist },
-                                onDate = { dating = setlist },
-                                onDuplicate = { viewModel.duplicate(setlist) { id -> onOpenSetlist(id) } },
-                                onShare = { scope.launch { shareSetlist(context, container.backupRepository, setlist.id, setlist.name) } },
-                                onDelete = { deleting = setlist },
-                            )
-                        }
+                        items(list, key = { it.id }) { setlist -> setlistCard(setlist, false) }
                     }
                     if (groups.upcoming.isNotEmpty()) {
                         if (show == SetlistWhen.ALL) item(key = "h-proximos", span = { GridItemSpan(maxLineSpan) }) { GroupHeader("Próximos") }
-                        card(groups.upcoming)
+                        // O mais próximo em destaque, na largura toda e com o botão de tocar.
+                        val next = groups.upcoming.first()
+                        item(key = next.id, span = { GridItemSpan(maxLineSpan) }) { setlistCard(next, true) }
+                        card(groups.upcoming.drop(1))
                     }
                     if (groups.undated.isNotEmpty()) {
                         if (groups.upcoming.isNotEmpty()) item(key = "h-semdata", span = { GridItemSpan(maxLineSpan) }) { GroupHeader("Sem data") }
@@ -287,11 +290,13 @@ private fun GroupHeader(text: String, expanded: Boolean = true, onToggle: (() ->
     }
 }
 
+/** Cartão de um repertório; com [onPlay], é o destaque do próximo evento. */
 @Composable
 private fun SetlistCard(
     setlist: Setlist,
     today: Long,
     onClick: () -> Unit,
+    onPlay: (() -> Unit)?,
     onRename: () -> Unit,
     onDate: () -> Unit,
     onDuplicate: () -> Unit,
@@ -299,12 +304,30 @@ private fun SetlistCard(
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val featured = onPlay != null
+    val scheme = MaterialTheme.colorScheme
+    // No destaque, os textos usam a cor feita para o fundo colorido.
+    val soft = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+    val accent = if (featured) scheme.onPrimaryContainer else scheme.primary
+    Card(
+        onClick = onClick,
+        shape = CardShape,
+        colors = CardDefaults.cardColors(
+            containerColor = scheme.surfaceContainerHigh,
+            contentColor = if (featured) scheme.onPrimaryContainer else scheme.onSurface,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier
+                .then(if (featured) Modifier.background(highlightBrush()) else Modifier)
+                .padding(start = if (featured) 24.dp else 16.dp, top = if (featured) 24.dp else 12.dp, bottom = if (featured) 24.dp else 12.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     setlist.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -315,12 +338,12 @@ private fun SetlistCard(
                             Icons.Filled.Event,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
-                            tint = if (day >= today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (day >= today) accent else soft,
                         )
                         Text(
-                            eventDateText(day, today),
+                            listOfNotNull(eventDateText(day, today), SetlistGroups.countdown(day, today).takeIf { featured }).joinToString(" · "),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (day >= today) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (day >= today) accent else soft,
                         )
                     }
                 }
@@ -335,8 +358,17 @@ private fun SetlistCard(
                 Text(
                     listOfNotNull(count, time).joinToString(" · "),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = soft,
                 )
+            }
+            if (onPlay != null) Button(
+                onClick = onPlay,
+                enabled = setlist.songCount > 0,
+                contentPadding = PaddingValues(horizontal = 24.dp),
+                modifier = Modifier.height(56.dp),
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                Text("Tocar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }

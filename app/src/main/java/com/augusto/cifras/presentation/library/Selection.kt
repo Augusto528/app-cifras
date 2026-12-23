@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.foundation.BorderStroke
+import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -72,23 +74,30 @@ class Selection {
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.selectableCard(selecting: Boolean, onOpen: () -> Unit, onToggle: () -> Unit): Modifier =
     this
-        .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+        .clip(CardShape)
         .combinedClickable(
             onClick = { if (selecting) onToggle() else onOpen() },
             onLongClick = onToggle,
         )
 
-/** Cores do cartão: destacado quando selecionado. */
+/** Cores do cartão: destacado quando selecionado ou quando está aberto na prévia ao lado. */
 @Composable
-fun selectedCardColors(selected: Boolean): CardColors =
+fun selectedCardColors(selected: Boolean, open: Boolean = false): CardColors =
     if (selected) {
         CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
     } else {
-        CardDefaults.cardColors()
+        CardDefaults.cardColors(
+            containerColor = if (open) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+        )
     }
+
+/** Contorno do cartão que está aberto na prévia ao lado. */
+@Composable
+fun openCardBorder(open: Boolean): BorderStroke? =
+    if (open) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
 
 /** Marcador redondo à esquerda do cartão, no modo de seleção. */
 @Composable

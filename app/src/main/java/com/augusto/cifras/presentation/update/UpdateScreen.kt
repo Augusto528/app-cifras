@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.update
 
+import androidx.compose.ui.text.font.FontWeight
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -54,7 +55,7 @@ fun UpdateScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Atualização do app") },
+                title = { Text("Atualização do app", fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },

@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.material3.Button
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.widget.Toast
@@ -185,7 +186,7 @@ fun BpmDialog(current: Int?, onSave: (Int?) -> Unit, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text.toIntOrNull()?.takeIf { it in 20..300 }) }) { Text("Salvar") }
+            Button(onClick = { onSave(text.toIntOrNull()?.takeIf { it in 20..300 }) }) { Text("Salvar") }
         },
         dismissButton = {
             Row {
@@ -223,7 +224,7 @@ fun DurationDialog(current: Int?, onSave: (Int?) -> Unit, onDismiss: () -> Unit)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(parsed) }, enabled = parsed != null) { Text("Salvar") }
+            Button(onClick = { onSave(parsed) }, enabled = parsed != null) { Text("Salvar") }
         },
         dismissButton = {
             Row {

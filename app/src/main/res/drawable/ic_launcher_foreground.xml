@@ -1,30 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Palheta branca com um diagrama de acorde: o app das cifras. -->
+<!-- Palheta laranja com uma nota musical branca. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:scaleX="0.82"
-        android:scaleY="0.82">
-        <!-- Palheta -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M54,20 C73,20 87,27 87,42 C87,61 67,81 54,90 C41,81 21,61 21,42 C21,27 35,20 54,20 Z" />
-        <!-- Pestana (traço grosso) e trastes -->
-        <path
-            android:fillColor="#C2410C"
-            android:pathData="M38,35h32v4h-32z M38,47h32v2h-32z M38,57h32v2h-32z M38,67h32v2h-32z" />
-        <!-- Cordas -->
-        <path
-            android:fillColor="#C2410C"
-            android:pathData="M38,35h2v34h-2z M48.6,35h2v34h-2z M59.3,35h2v34h-2z M68,35h2v34h-2z" />
-        <!-- Dedos -->
-        <path
-            android:fillColor="#C2410C"
-            android:pathData="M49.6,53m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0 M60.3,43m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
-    </group>
+    <path android:pathData="M54,28 C70,28 80,33 80,45 C80,59 65,74 54,82 C43,74 28,59 28,45 C28,33 38,28 54,28 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="28"
+                android:startY="28"
+                android:endX="80"
+                android:endY="82"
+                android:startColor="#FFA24C"
+                android:endColor="#F0503C" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42.17,61.73a5.6,4.5 -18 1,1 10.65,-3.46a5.6,4.5 -18 1,1 -10.65,3.46z M57.67,58.23a5.6,4.5 -18 1,1 10.65,-3.46a5.6,4.5 -18 1,1 -10.65,3.46z M49.8,40.5L68.4,36.3V56H65.2V44.2L53,47V59.5H49.8Z" />
 </vector>

@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.calendar
 
+import androidx.compose.material3.Button
+import com.augusto.cifras.presentation.components.CardShape
+import com.augusto.cifras.domain.model.SetlistGroups
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -185,6 +188,12 @@ fun CalendarScreen(onBack: () -> Unit, onOpenSetlist: (String) -> Unit) {
                 Legend(state, onColor = { coloring = it })
             }
         }
+        val onEdit: (CalendarEvent) -> Unit = { e ->
+            editing = RehearsalEntity(e.rehearsalId!!, e.day, if (e.setlistId == null) e.title else e.note, e.setlistId)
+        }
+        val upcoming: @Composable () -> Unit = {
+            UpcomingPanel(state, today, onOpenSetlist, onEdit)
+        }
         val dayPanel: @Composable (Modifier) -> Unit = { mod ->
             DayPanel(
                 day = selected,
@@ -192,14 +201,17 @@ fun CalendarScreen(onBack: () -> Unit, onOpenSetlist: (String) -> Unit) {
                 events = state.byDay[selected].orEmpty().sortedBy { it.isRehearsal },
                 state = state,
                 onOpenSetlist = onOpenSetlist,
-                onEdit = { e -> editing = RehearsalEntity(e.rehearsalId!!, e.day, if (e.setlistId == null) e.title else e.note, e.setlistId) },
+                onEdit = onEdit,
                 onNew = { editing = RehearsalEntity(UUID.randomUUID().toString(), selected) },
                 modifier = mod,
             )
         }
         if (wide) {
             Row(Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                grid(Modifier.weight(1.6f).verticalScroll(rememberScrollState()))
+                Column(Modifier.weight(2f).verticalScroll(rememberScrollState())) {
+                    grid(Modifier.fillMaxWidth())
+                    upcoming()
+                }
                 dayPanel(Modifier.weight(1f).verticalScroll(rememberScrollState()))
             }
         } else {
@@ -207,6 +219,7 @@ fun CalendarScreen(onBack: () -> Unit, onOpenSetlist: (String) -> Unit) {
                 grid(Modifier.fillMaxWidth())
                 Spacer(Modifier.height(16.dp))
                 dayPanel(Modifier.fillMaxWidth())
+                upcoming()
             }
         }
     }
@@ -312,7 +325,7 @@ private fun DayCell(
             .clickable(onClick = onClick)
             .semantics { contentDescription = described },
     ) {
-        val roomy = maxWidth >= 72.dp
+        val roomy = maxWidth >= 56.dp
         Column(Modifier.fillMaxSize().padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier
@@ -338,7 +351,8 @@ private fun DayCell(
                         Text(
                             e.title,
                             style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
+                            // Um evento só no dia tem espaço para duas linhas.
+                            maxLines = if (events.size == 1) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
                         )
@@ -390,34 +404,63 @@ private fun DayPanel(
         if (events.isEmpty()) {
             Text("Nada marcado neste dia.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        events.forEach { e ->
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().clickable {
-                    if (e.isRehearsal) onEdit(e) else e.setlistId?.let(onOpenSetlist)
-                },
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.width(6.dp).height(36.dp).background(state.colorOf(e), RoundedCornerShape(3.dp)))
-                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text(
-                            if (!e.isRehearsal) "Tocada" else if (e.setlistId != null) "Ensaio do repertório" else "Ensaio avulso",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (e.note.isNotBlank()) Text(e.note, style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (e.isRehearsal && e.setlistId != null) {
-                        TextButton(onClick = { onOpenSetlist(e.setlistId) }) { Text("Abrir") }
-                    }
-                }
-            }
-        }
+        events.forEach { e -> EventRow(e, state, null, onOpenSetlist, onEdit) }
         FilledTonalButton(onClick = onNew) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Text("Marcar ensaio", modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+/** Quantos próximos eventos a lista embaixo do mês mostra. */
+private const val UPCOMING_SHOWN = 8
+
+/** Próximas tocadas e ensaios, de hoje em diante, com quanto falta para cada um. */
+@Composable
+private fun UpcomingPanel(state: CalendarUiState, today: Long, onOpenSetlist: (String) -> Unit, onEdit: (CalendarEvent) -> Unit) {
+    val next = remember(state.byDay, today) {
+        state.byDay.filterKeys { it >= today }.toSortedMap().values.flatten().take(UPCOMING_SHOWN)
+    }
+    if (next.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Próximos eventos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        next.forEach { e ->
+            val date = listOfNotNull(eventDateText(e.day, today), SetlistGroups.countdown(e.day, today)).joinToString(" · ")
+            EventRow(e, state, date, onOpenSetlist, onEdit)
+        }
+    }
+}
+
+/** Uma tocada ou ensaio; tocar abre o repertório ou edita o ensaio. [date] aparece na lista de próximos. */
+@Composable
+private fun EventRow(
+    e: CalendarEvent,
+    state: CalendarUiState,
+    date: String?,
+    onOpenSetlist: (String) -> Unit,
+    onEdit: (CalendarEvent) -> Unit,
+) {
+    Surface(
+        shape = CardShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        onClick = { if (e.isRehearsal) onEdit(e) else e.setlistId?.let(onOpenSetlist) },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(6.dp).height(36.dp).background(state.colorOf(e), RoundedCornerShape(3.dp)))
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                val kind = if (!e.isRehearsal) "Tocada" else if (e.setlistId != null) "Ensaio do repertório" else "Ensaio avulso"
+                Text(
+                    listOfNotNull(kind, date).joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(e.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (e.note.isNotBlank()) Text(e.note, style = MaterialTheme.typography.bodySmall)
+            }
+            if (e.isRehearsal && e.setlistId != null) {
+                TextButton(onClick = { onOpenSetlist(e.setlistId) }) { Text("Abrir") }
+            }
         }
     }
 }
@@ -470,7 +513,7 @@ fun RehearsalDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(initial.copy(day = day, title = title.trim(), setlistId = setlistId)) }) { Text("Salvar") }
+            Button(onClick = { onSave(initial.copy(day = day, title = title.trim(), setlistId = setlistId)) }) { Text("Salvar") }
         },
         dismissButton = {
             Row {

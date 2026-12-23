@@ -33,6 +33,9 @@ data class SetlistGroups(
             }
         }
 
+        /** "Faltam 9 dias"; nulo para hoje, amanhã (a data já diz) e dias que passaram. */
+        fun countdown(day: Long, today: Long): String? = (day - today).takeIf { it >= 2 }?.let { "Faltam $it dias" }
+
         /** "1h 05min", "45 min"; nulo quando nenhuma música tem duração salva. */
         fun duration(totalSeconds: Int): String? {
             if (totalSeconds <= 0) return null

@@ -121,7 +121,13 @@ fun InstrumentSelector(selected: ChordInstrument, onSelect: (ChordInstrument) ->
  * gerados (do mais simples ao mais alto no braço).
  */
 @Composable
-fun ChordDiagram(symbol: String, instrument: ChordInstrument, modifier: Modifier = Modifier) {
+fun ChordDiagram(
+    symbol: String,
+    instrument: ChordInstrument,
+    modifier: Modifier = Modifier,
+    /** Desenho maior, para a tela de acordes. */
+    large: Boolean = false,
+) {
     val chord = remember(symbol) { ChordParser.parse(symbol.trim()) }
     val formula = remember(chord) { chord?.let { ChordFormulas.of(it) } }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -143,7 +149,7 @@ fun ChordDiagram(symbol: String, instrument: ChordInstrument, modifier: Modifier
                     Text("Não encontrei um desenho tocável para este acorde.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     val v = voicings[index.coerceIn(voicings.indices)]
-                    GuitarChordDiagram(v, Modifier.padding(horizontal = 24.dp))
+                    GuitarChordDiagram(v, Modifier.padding(horizontal = if (large) 0.dp else 24.dp), maxWidth = if (large) 460.dp else 260.dp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { index-- }, enabled = index > 0) {
                             Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Desenho anterior")
@@ -157,7 +163,7 @@ fun ChordDiagram(symbol: String, instrument: ChordInstrument, modifier: Modifier
             }
             ChordInstrument.TECLADO -> {
                 val v = remember(formula) { KeyboardVoicer.voicing(formula) }
-                KeyboardChordDiagram(v, Modifier.padding(vertical = 16.dp))
+                KeyboardChordDiagram(v, Modifier.padding(vertical = 16.dp), tall = large)
                 if (v.bassNote != null) {
                     Text(
                         "Baixo em destaque de outra cor (mão esquerda).",
@@ -169,7 +175,7 @@ fun ChordDiagram(symbol: String, instrument: ChordInstrument, modifier: Modifier
         }
         Text(
             "Notas: $names",
-            style = MaterialTheme.typography.bodyLarge,
+            style = if (large) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
             modifier = Modifier.padding(top = 8.dp),
         )
     }

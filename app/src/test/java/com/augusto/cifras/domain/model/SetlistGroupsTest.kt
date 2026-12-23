@@ -39,4 +39,11 @@ class SetlistGroupsTest {
         assertEquals("4 min", SetlistGroups.duration(230))
         assertEquals("1h 05min", SetlistGroups.duration(3900))
     }
+
+    @Test
+    fun countdownOnlyFromTwoDaysOn() {
+        assertEquals("Faltam 9 dias", SetlistGroups.countdown(109, 100))
+        assertEquals(null, SetlistGroups.countdown(101, 100))
+        assertEquals(null, SetlistGroups.countdown(90, 100))
+    }
 }

@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.material3.Button
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -129,7 +130,7 @@ fun EntryNoteDialog(current: String?, onSave: (String?) -> Unit, onDismiss: () -
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text.trim().ifEmpty { null }) }) { Text("Salvar") } },
+        confirmButton = { Button(onClick = { onSave(text.trim().ifEmpty { null }) }) { Text("Salvar") } },
         dismissButton = {
             Row {
                 if (!current.isNullOrBlank()) TextButton(onClick = { onSave(null) }) { Text("Apagar") }
@@ -259,7 +260,7 @@ private fun NameDialog(
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(text.trim().ifEmpty { null }) }) { Text("Salvar") } },
+        confirmButton = { Button(onClick = { onSave(text.trim().ifEmpty { null }) }) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }

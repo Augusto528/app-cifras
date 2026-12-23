@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material3.Button
+import com.augusto.cifras.presentation.components.favoriteColor
+import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.filled.ArrowDropDown
@@ -171,6 +174,8 @@ fun ScoreLibrary(
     query: String,
     /** Partituras da pasta aberta; nulo no início, que mostra todas. */
     members: Set<String>?,
+    /** Partitura aberta na prévia ao lado, destacada na lista. */
+    openId: String? = null,
     onOpen: (String) -> Unit,
     onImport: () -> Unit,
     selection: Selection,
@@ -230,7 +235,7 @@ fun ScoreLibrary(
         )
         else -> LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 320.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 240.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (members == null) 104.dp else 296.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
@@ -246,6 +251,7 @@ fun ScoreLibrary(
                     onAddToFolder = { onAddToFolder(score) },
                     onRemoveFromFolder = onRemoveFromFolder?.let { remove -> { remove(score) } },
                     selection = selection,
+                    open = score.id == openId,
                     onMoveToGroup = { onMoveToGroup(score) },
                 )
             }
@@ -305,12 +311,15 @@ private fun ScoreCard(
     onAddToFolder: () -> Unit,
     onRemoveFromFolder: (() -> Unit)?,
     selection: Selection,
+    open: Boolean,
     onMoveToGroup: () -> Unit,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val selected = score.id in selection.scores
     Card(
-        colors = selectedCardColors(selected),
+        shape = CardShape,
+        colors = selectedCardColors(selected, open),
+        border = openCardBorder(open),
         modifier = Modifier
             .fillMaxWidth()
             .selectableCard(selection.active, onClick) { selection.toggleScore(score.id) },
@@ -354,7 +363,7 @@ private fun ScoreCard(
                     score.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -369,12 +378,9 @@ private fun ScoreCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (!selection.active) IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    if (score.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = if (score.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
-                    tint = if (score.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                )
+            // Estrela só nas favoritas; as outras se marcam pelo menu.
+            if (score.isFavorite && !selection.active) IconButton(onClick = onToggleFavorite) {
+                Icon(Icons.Filled.Star, contentDescription = "Remover dos favoritos", tint = favoriteColor())
             }
             if (!selection.active) IconButton(onClick = onAddToSetlist) {
                 Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
@@ -385,6 +391,9 @@ private fun ScoreCard(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Renomear") }, onClick = { menuOpen = false; onRename() })
+                    if (!score.isFavorite) {
+                        DropdownMenuItem(text = { Text("Adicionar aos favoritos") }, onClick = { menuOpen = false; onToggleFavorite() })
+                    }
                     DropdownMenuItem(text = { Text("Adicionar à pasta") }, onClick = { menuOpen = false; onAddToFolder() })
                     onRemoveFromFolder?.let { remove ->
                         DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
@@ -422,7 +431,7 @@ private fun RenameScoreDialog(score: Score, onDismiss: () -> Unit, onSave: (Stri
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(title, artist) }, enabled = title.isNotBlank()) { Text("Salvar") } },
+        confirmButton = { Button(onClick = { onSave(title, artist) }, enabled = title.isNotBlank()) { Text("Salvar") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }

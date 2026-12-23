@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.components
 
+import androidx.compose.material3.Button
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,7 +75,8 @@ fun ColorChooser(
     val container = LocalContext.current.appContainer
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
-    val recent = settings?.recentColors.orEmpty()
+    // Uma recente que já é cor padrão não se repete (apareceria marcada duas vezes).
+    val recent = settings?.recentColors.orEmpty().filter { c -> presets.none { it.argb == c } }
     var wheel by remember { mutableStateOf(false) }
     val pick: (Long) -> Unit = { c ->
         onSelect(c)
@@ -208,7 +210,7 @@ fun ColorWheelDialog(initial: Long, onDismiss: () -> Unit, onPick: (Long) -> Uni
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onPick(color.toArgb().toLong() and 0xFFFFFFFFL) }) { Text("Usar esta cor") } },
+        confirmButton = { Button(onClick = { onPick(color.toArgb().toLong() and 0xFFFFFFFFL) }) { Text("Usar esta cor") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
     )
 }
