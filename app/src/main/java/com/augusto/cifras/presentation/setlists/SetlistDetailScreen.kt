@@ -186,7 +186,8 @@ fun SetlistDetailScreen(
                     )
                 }
                 val listState = rememberLazyListState()
-                val reorder = remember(listState, viewModel) { ReorderState(listState, viewModel::move) }
+                // Já começa com os itens: vazia no primeiro quadro, a lista perderia a rolagem ao voltar de uma música.
+                val reorder = remember(listState, viewModel) { ReorderState(listState, viewModel::move).apply { sync(state.entries) } }
                 LaunchedEffect(state.entries) { reorder.sync(state.entries) }
                 val density = LocalDensity.current
                 LaunchedEffect(reorder.dragging) {
