@@ -50,7 +50,6 @@ data class LibraryUiState(
     val keys: List<String> = emptyList(),
     val groups: List<com.augusto.cifras.domain.model.LibraryGroup> = emptyList(),
     /** Músicas por separador no início da biblioteca; nulo = lista simples (pasta ou pesquisa). */
-    val sections: List<GroupSection>? = null,
     /** Próximo repertório com data (hoje ou depois). */
     /** Repertórios com data de hoje até daqui a 3 dias, o mais próximo primeiro. */
     val upcomingEvents: List<Setlist> = emptyList(),
@@ -118,10 +117,6 @@ class LibraryViewModel(
                 songs = shown,
                 keys = LibrarySearch.keysOf(src.songs),
                 groups = src.groups,
-                // Separadores só no início da biblioteca e sem pesquisa digitada.
-                sections = if (folderId == null && f.query.isBlank() && src.groups.isNotEmpty()) {
-                    LibrarySearch.sections(shown, src.groups)
-                } else null,
                 upcomingEvents = src.upcomingEvents,
                 artists = src.songs.map { it.artist.trim() }.filter { it.isNotEmpty() }
                     .distinctBy { TextNormalizer.normalize(it) }
@@ -175,10 +170,6 @@ class LibraryViewModel(
 
     fun renameGroup(id: String, name: String) {
         viewModelScope.launch { groupRepo?.rename(id, name) }
-    }
-
-    fun toggleGroup(group: com.augusto.cifras.domain.model.LibraryGroup) {
-        viewModelScope.launch { groupRepo?.setCollapsed(group.id, !group.collapsed) }
     }
 
     /** Sobe (-1) ou desce (1) o separador na lista. */

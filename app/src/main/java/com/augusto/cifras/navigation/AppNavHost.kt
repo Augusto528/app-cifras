@@ -1,5 +1,15 @@
 package com.augusto.cifras.navigation
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.augusto.cifras.appContainer
 import androidx.compose.ui.platform.LocalContext
@@ -86,23 +96,31 @@ fun AppNavHost(
             navController.navigate(UpdateRoute) { launchSingleTop = true }
         }
     }
+    // Tablet deitado: o menu vai para a lateral, e a lista ganha a altura toda.
+    val screen = LocalConfiguration.current
+    val sideMenu = screen.screenWidthDp >= 840 && screen.screenWidthDp > screen.screenHeightDp
+    val tabColor = when (tab) {
+        0 -> songColor
+        1 -> appSettings?.scoreAccentColor
+        2 -> setlistColor
+        else -> null
+    }
     Scaffold(
         bottomBar = {
-            if (tab != null) AccentTheme(
-                when (tab) {
-                    0 -> songColor
-                    1 -> appSettings?.scoreAccentColor
-                    2 -> setlistColor
-                    else -> null
-                }
-            ) { MainNavigationBar(tab, goTab) }
+            if (tab != null && !sideMenu) AccentTheme(tabColor) { MainNavigationBar(tab, goTab) }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { outer ->
+    Row(Modifier.padding(outer).consumeWindowInsets(outer)) {
+    val railShown = tab != null && sideMenu
+    if (tab != null && sideMenu) AccentTheme(tabColor) { MainNavigationRail(tab, goTab) }
     NavHost(
         navController = navController,
         startDestination = LibraryRoute,
-        modifier = Modifier.padding(outer).consumeWindowInsets(outer),
+        // O menu lateral já ocupa a margem do lado dele.
+        modifier = Modifier.weight(1f).consumeWindowInsets(
+            if (railShown) NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start) else WindowInsets(0, 0, 0, 0)
+        ),
         // Mesmo esmaecer entre todas as abas (Cifras e Partituras usam o mesmo tempo).
         enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(com.augusto.cifras.presentation.library.TAB_FADE_MS)) },
         exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(com.augusto.cifras.presentation.library.TAB_FADE_MS)) },
@@ -239,18 +257,39 @@ fun AppNavHost(
         }
     }
     }
+    }
+}
+
+private val mainTabs = listOf(
+    "Cifras" to Icons.Filled.LibraryMusic,
+    "Partituras" to Icons.Filled.PictureAsPdf,
+    "Repertórios" to Icons.AutoMirrored.Filled.QueueMusic,
+    "Acordes" to Icons.Filled.MusicNote,
+)
+
+/** Os mesmos itens da barra de baixo, na lateral, para o tablet deitado. */
+@Composable
+private fun MainNavigationRail(selected: Int, onSelect: (Int) -> Unit) {
+    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Spacer(Modifier.weight(1f))
+        mainTabs.forEachIndexed { index, (label, icon) ->
+            NavigationRailItem(
+                selected = selected == index,
+                onClick = { if (selected != index) onSelect(index) },
+                icon = { Icon(icon, contentDescription = null) },
+                label = { Text(label) },
+                modifier = Modifier.padding(vertical = 6.dp),
+            )
+        }
+        Spacer(Modifier.weight(1f))
+    }
 }
 
 /** Barra fixa da parte de baixo: cifras, partituras, repertórios e acordes. */
 @Composable
 private fun MainNavigationBar(selected: Int, onSelect: (Int) -> Unit) {
     NavigationBar {
-        listOf(
-            Triple("Cifras", Icons.Filled.LibraryMusic, 0),
-            Triple("Partituras", Icons.Filled.PictureAsPdf, 1),
-            Triple("Repertórios", Icons.AutoMirrored.Filled.QueueMusic, 2),
-            Triple("Acordes", Icons.Filled.MusicNote, 3),
-        ).forEach { (label, icon, index) ->
+        mainTabs.forEachIndexed { index, (label, icon) ->
             NavigationBarItem(
                 selected = selected == index,
                 onClick = { if (selected != index) onSelect(index) },

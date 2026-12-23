@@ -143,7 +143,7 @@ fun SelectionTopBar(
             onMoveToGroup?.let { move ->
                 TextButton(onClick = move) {
                     Icon(Icons.Filled.Bookmark, contentDescription = null)
-                    Text("Separador", modifier = Modifier.padding(start = 6.dp))
+                    Text("Categoria", modifier = Modifier.padding(start = 6.dp))
                 }
             }
             onRemoveFromFolder?.let { remove ->

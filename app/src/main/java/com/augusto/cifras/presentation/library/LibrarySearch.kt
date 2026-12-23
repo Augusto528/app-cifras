@@ -21,8 +21,8 @@ data class LibraryFilters(
     val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null || key != null || chord != null || neverPlayed
 }
 
-/** Um separador da tela inicial com as músicas dele; [group] nulo = músicas sem separador. */
-data class GroupSection(val group: com.augusto.cifras.domain.model.LibraryGroup?, val songs: List<SongSummary>)
+/** Categoria escolhida nas abas da biblioteca quando é "Sem categoria". */
+const val NO_GROUP = "sem-categoria"
 
 object LibrarySearch {
     /**
@@ -132,18 +132,19 @@ object LibrarySearch {
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .map { it.key }
 
-    /**
-     * Músicas divididas pelos separadores, na ordem deles; as sem separador (ou de um separador
-     * que não existe mais) vão no fim. Com [showEmpty], separadores sem músicas também aparecem.
-     */
-    fun sections(
-        songs: List<SongSummary>,
+    /** Itens da categoria [tab] ([NO_GROUP] = os sem categoria); aba nula ou sem itens mostra todos. */
+    fun <T> inGroup(
+        items: List<T>,
         groups: List<com.augusto.cifras.domain.model.LibraryGroup>,
-    ): List<GroupSection> = grouped(songs, groups) { it.groupId }.map { (g, list) -> GroupSection(g, list) }
+        tab: String?,
+        groupOf: (T) -> String?,
+    ): List<T> =
+        if (tab == null) items
+        else grouped(items, groups, groupOf).firstOrNull { (it.first?.id ?: NO_GROUP) == tab }?.second ?: items
 
     /**
-     * Separa itens (cifras ou partituras) pelos separadores, na ordem deles. Separador sem nenhum
-     * item nesta aba não aparece; os itens sem separador vão no fim (grupo nulo, sem título).
+     * Divide itens (cifras ou partituras) pelas categorias, na ordem delas. Categoria sem nenhum
+     * item não aparece; os itens sem categoria vão no fim (grupo nulo).
      */
     fun <T> grouped(
         items: List<T>,

@@ -1,5 +1,29 @@
 package com.augusto.cifras.presentation.setlists
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import com.augusto.cifras.presentation.components.CardShape
+import com.augusto.cifras.presentation.components.KeyBadge
 import com.augusto.cifras.presentation.components.SearchField
 import androidx.compose.material3.Button
 import com.augusto.cifras.domain.model.FolderTree
@@ -27,7 +51,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +113,8 @@ fun SongPickerDialog(
     onConfirm: (songIds: List<String>, scoreIds: List<String>) -> Unit,
     scores: List<Score> = emptyList(),
     title: String = "Adicionar ao repertório",
+    /** Cifras e partituras que já estão no repertório: aparecem marcadas com "já está". */
+    already: Set<String> = emptySet(),
 ) {
     var query by remember { mutableStateOf("") }
     var showScores by remember { mutableStateOf(false) }
@@ -109,49 +134,59 @@ fun SongPickerDialog(
         .filter { folderSongs == null || it.id in folderSongs }
     val visibleScores = scores.filter { matchesScore(it, query) && (folderScores == null || it.id in folderScores) }
     val total = selected.size + selectedScores.size
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.padding(16.dp).widthIn(max = 780.dp).fillMaxWidth().fillMaxHeight(0.92f),
+        ) {
             Column {
-                if (scores.isNotEmpty()) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                        FilterChip(
-                            selected = !showScores,
-                            onClick = { showScores = false },
-                            label = { Text(if (selected.isEmpty()) "Cifras" else "Cifras (${selected.size})") },
-                        )
-                        FilterChip(
-                            selected = showScores,
-                            onClick = { showScores = true },
-                            label = { Text(if (selectedScores.isEmpty()) "Partituras" else "Partituras (${selectedScores.size})") },
-                        )
+                Row(Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Fechar") }
+                }
+                SearchField(query, { query = it }, "Pesquisar", Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                if (scores.isNotEmpty()) SingleChoiceSegmentedButtonRow(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                ) {
+                    SegmentedButton(!showScores, { showScores = false }, SegmentedButtonDefaults.itemShape(0, 2)) {
+                        Text(if (selected.isEmpty()) "Cifras" else "Cifras (${selected.size})")
+                    }
+                    SegmentedButton(showScores, { showScores = true }, SegmentedButtonDefaults.itemShape(1, 2)) {
+                        Text(if (selectedScores.isEmpty()) "Partituras" else "Partituras (${selectedScores.size})")
                     }
                 }
-                SearchField(query, { query = it }, "Pesquisar")
-                if (folders.isNotEmpty()) {
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                if (folders.isNotEmpty()) Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = folder == null,
+                        onClick = { folderId = null },
+                        shape = CircleShape,
+                        label = { Text("Todas") },
+                    )
+                    folders.forEach { f ->
+                        val tint = f.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
+                        val on = f.id == folderId
                         FilterChip(
-                            selected = folder == null,
-                            onClick = { folderId = null },
-                            label = { Text("Todas") },
+                            selected = on,
+                            onClick = { folderId = if (on) null else f.id },
+                            shape = CircleShape,
+                            label = { Text(f.name, maxLines = 1) },
+                            leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = tint.copy(alpha = 0.3f),
+                                selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                            ),
                         )
-                        folders.forEach { f ->
-                            val tint = f.color?.let { Color(it) } ?: MaterialTheme.colorScheme.primary
-                            val on = f.id == folderId
-                            FilterChip(
-                                selected = on,
-                                onClick = { folderId = if (on) null else f.id },
-                                label = { Text(f.name, maxLines = 1) },
-                                leadingIcon = { Icon(Icons.Filled.Folder, contentDescription = null, tint = if (on) MaterialTheme.colorScheme.onPrimaryContainer else tint, modifier = Modifier.size(18.dp)) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = tint.copy(alpha = 0.35f),
-                                ),
-                            )
-                        }
                     }
                 }
                 if (folder != null) {
@@ -166,6 +201,7 @@ fun SongPickerDialog(
                             )
                         },
                         enabled = count > 0,
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(
@@ -174,42 +210,66 @@ fun SongPickerDialog(
                         )
                     }
                 }
-                if (!showScores && library.isEmpty()) {
-                    Text("Sua biblioteca ainda não tem músicas.", modifier = Modifier.padding(top = 16.dp))
-                }
-                if (folder != null && (if (showScores) visibleScores.isEmpty() else visible.isEmpty())) {
-                    Text(
-                        if (query.isBlank()) "Nada desta pasta aqui." else "Nada desta pasta com essa pesquisa.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
-                }
-                LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 8.dp)) {
+                if (if (showScores) visibleScores.isEmpty() else visible.isEmpty()) Text(
+                    when {
+                        !showScores && library.isEmpty() -> "Sua biblioteca ainda não tem músicas."
+                        query.isNotBlank() -> "Nada encontrado com essa pesquisa."
+                        else -> "Nada desta pasta aqui."
+                    },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 300.dp),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
                     if (showScores) {
                         items(visibleScores, key = { "score-" + it.id }) { score ->
-                            val checked = score.id in selectedScores
-                            PickerRow(score.title, score.artist.ifBlank { "${score.pageCount} página(s)" }, checked) {
-                                if (checked) selectedScores.remove(score.id) else selectedScores.add(score.id)
+                            val pages = if (score.pageCount == 1) "1 página" else "${score.pageCount} páginas"
+                            PickerCard(
+                                score.title, score.artist.ifBlank { pages }, score.id in selectedScores, score.id in already,
+                                onToggle = { if (it) selectedScores.add(score.id) else selectedScores.remove(score.id) },
+                            ) {
+                                Icon(Icons.Filled.PictureAsPdf, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             }
                         }
                     } else {
                         items(visible, key = { it.id }) { song ->
-                            val checked = song.id in selected
-                            PickerRow(song.title, song.artist, checked) {
-                                if (checked) selected.remove(song.id) else selected.add(song.id)
+                            PickerCard(
+                                song.title, song.artist, song.id in selected, song.id in already,
+                                onToggle = { if (it) selected.add(song.id) else selected.remove(song.id) },
+                            ) {
+                                val key = song.originalKey?.takeIf { it.isNotBlank() }
+                                KeyBadge(key ?: "–", muted = key == null)
                             }
                         }
                     }
                 }
+                // Rodapé fixo: quantas foram escolhidas e o botão de adicionar.
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Row(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            when (total) {
+                                0 -> "Toque nas músicas para escolher"
+                                1 -> "1 escolhida"
+                                else -> "$total escolhidas"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Button(
+                            onClick = { onConfirm(selected.toList(), selectedScores.toList()) },
+                            enabled = total > 0,
+                            modifier = Modifier.height(48.dp),
+                        ) { Text(if (total == 0) "Adicionar" else "Adicionar ($total)") }
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(selected.toList(), selectedScores.toList()) }, enabled = total > 0) {
-                Text(if (total == 0) "Adicionar" else "Adicionar ($total)")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
-    )
+        }
+    }
 }
 
 private fun matchesScore(score: Score, query: String): Boolean {
@@ -218,26 +278,52 @@ private fun matchesScore(score: Score, query: String): Boolean {
     return score.title.contains(q, ignoreCase = true) || score.artist.contains(q, ignoreCase = true)
 }
 
+/** Cartão de uma música na janela de adicionar; o cartão inteiro marca e desmarca. */
 @Composable
-private fun PickerRow(title: String, subtitle: String, checked: Boolean, onToggle: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun PickerCard(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    already: Boolean,
+    onToggle: (Boolean) -> Unit,
+    leading: @Composable () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        checked = checked,
+        onCheckedChange = onToggle,
+        shape = CardShape,
+        color = if (checked) scheme.secondaryContainer else scheme.surfaceContainerHigh,
+        contentColor = if (checked) scheme.onSecondaryContainer else scheme.onSurface,
+        border = if (checked) BorderStroke(2.dp, scheme.primary) else null,
     ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Column(Modifier.padding(start = 8.dp)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle.isNotBlank()) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading()
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(
-                    subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val details = listOf(if (already) "Já está no repertório" else "", subtitle).filter { it.isNotBlank() }
+                if (details.isNotEmpty()) Text(
+                    details.joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (already) scheme.primary else scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Icon(
+                if (checked) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                contentDescription = null,
+                tint = if (checked) scheme.primary else scheme.outline,
+            )
         }
     }
 }
