@@ -330,7 +330,9 @@ private fun ScoreCard(
     ) {
         // Enquanto a miniatura não fica pronta (ou o PDF não abre), o ícone de PDF.
         val repo = LocalContext.current.appContainer.scoreRepository
-        val thumb by produceState<ImageBitmap?>(null, score.id, score.updatedAt) {
+        // Capas de PDFs que chegam pela sincronização com a lista aberta.
+        val arrivals by LocalContext.current.appContainer.driveSync.arrivals.collectAsStateWithLifecycle()
+        val thumb by produceState<ImageBitmap?>(null, score.id, score.updatedAt, arrivals) {
             value = repo.thumbnail(score)?.asImageBitmap()
         }
         Box(Modifier.fillMaxWidth().aspectRatio(0.85f), contentAlignment = Alignment.Center) {

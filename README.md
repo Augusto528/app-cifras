@@ -1,6 +1,7 @@
 # Cifras
 
-Aplicativo Android pessoal de cifras, 100% offline, sem anúncios, sem conta e sem servidores.
+Aplicativo Android pessoal de cifras, que funciona offline, sem anúncios e sem servidores próprios. A
+sincronização entre aparelhos, pelo Google Drive, é opcional.
 Feito para o Galaxy Tab S10+ (funciona em qualquer Android 8 ou mais novo).
 
 ## Como instalar no tablet
@@ -61,7 +62,8 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Do Cifra Club:** Importar → Buscar no Cifra Club abre o site dentro do app; na música, toque em
   "Importar esta cifra". O texto só é lido quando você toca no botão, como copiar e colar; o app não
   baixa nada sozinho (o Cifra Club não oferece API oficial). Copiar e colar continua disponível.
-  Fora esse navegador, a internet só é usada para buscar versões novas do app; o resto funciona offline.
+  Fora esse navegador, a internet só é usada para buscar versões novas do app e, se ligada, na sincronização;
+  o resto funciona offline.
 - **Tocar:** na cifra, ajuste tom, fonte e rolagem na barra de baixo; "Modo palco" deixa só a cifra
   em tela cheia, com a tela sempre ligada.
 - **Recolher partes:** na tela da música e no palco, tocar numa etiqueta (Refrão, Parte 1...) recolhe
@@ -110,6 +112,8 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 - **Atualização:** ao abrir, o app procura uma versão nova nas releases do GitHub. Se houver, mostra uma
   tela que baixa o APK (sozinha no Wi-Fi; nos dados móveis, só ao tocar em "Baixar") e abre o
   instalador do Android. Também fica em Configurações → Atualização. Sem internet, nada aparece.
+- **Sincronização:** Configurações → Sincronização deixa a biblioteca igual no tablet e no celular, pelo
+  Google Drive. Precisa de um cadastro gratuito no Google, uma vez só: [docs/sincronizacao.md](docs/sincronizacao.md).
 - **Backup:** Configurações → Backup e restauração. O arquivo é um .zip com as músicas, os
   repertórios e os PDFs das partituras. O backup automático grava sempre o mesmo arquivo, que pode
   ficar no Google Drive (escolhido pelo seletor de arquivos do Android, sem login no app).

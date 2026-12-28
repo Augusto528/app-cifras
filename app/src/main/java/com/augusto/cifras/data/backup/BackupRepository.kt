@@ -151,7 +151,11 @@ class BackupRepository(
      * Backup em texto. Com [onlySetlist], só aquele repertório e o que ele usa, para mandar a
      * outra pessoa: sem pastas e com cada música como principal (as outras versões não vão).
      */
-    suspend fun export(onlySetlist: String? = null): String {
+    suspend fun export(onlySetlist: String? = null): String =
+        json.encodeToString(BackupFile.serializer(), snapshot(onlySetlist))
+
+    /** Tudo o que está na biblioteca, no formato do backup (também usado pela sincronização). */
+    suspend fun snapshot(onlySetlist: String? = null): BackupFile {
         val sharedEntries = onlySetlist?.let { db.setlistDao().getEntriesOf(it) }
         val songIds = sharedEntries?.mapNotNull { it.songId }?.toSet()
         val scoreIds = sharedEntries?.mapNotNull { it.scoreId }?.toSet()
@@ -162,7 +166,7 @@ class BackupRepository(
         val rehearsalsOf = rehearsals.groupBy { it.setlistId }
         val songFolders = if (onlySetlist == null) db.folderDao().getSongLinks().groupBy({ it.songId }, { it.folderId }) else emptyMap()
         val scoreFolders = if (onlySetlist == null) db.folderDao().getScoreLinks().groupBy({ it.scoreId }, { it.folderId }) else emptyMap()
-        val file = BackupFile(
+        return BackupFile(
             exportedAt = clock(),
             appVersion = appVersion,
             songs = songs.map { e ->
@@ -206,7 +210,6 @@ class BackupRepository(
                 com.augusto.cifras.domain.backup.BackupGroup(it.id, it.name, it.position, it.collapsed)
             },
         )
-        return json.encodeToString(BackupFile.serializer(), file)
     }
 
     fun parse(text: String): BackupFile {
@@ -274,28 +277,7 @@ class BackupRepository(
 
             val existingSetlists = setlistDao.getAll().associateBy { it.id }
             for (s in plan.setlists) {
-                val items: List<SetlistSongEntity> = if (s.items.isNotEmpty()) {
-                    s.items.mapIndexedNotNull { index, item ->
-                        val key = s.itemKeys.getOrNull(index)
-                        when {
-                            item.startsWith("song:") -> actions.idMap[item.removePrefix("song:")]
-                                ?.let { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
-                            item.startsWith("score:") -> scoreIdMap[item.removePrefix("score:")]
-                                ?.let { SetlistSongEntity(setlistId = "", scoreId = it, position = 0) }
-                            item.startsWith("sep:") ->
-                                SetlistSongEntity(setlistId = "", position = 0, label = item.removePrefix("sep:").ifBlank { "Separador" })
-                            else -> null
-                        }?.copy(
-                            transposeSteps = key?.transposeSteps?.coerceIn(-11, 11),
-                            playCapo = key?.playCapo?.coerceIn(0, 12),
-                            note = key?.note?.takeIf { it.isNotBlank() },
-                            color = key?.color,
-                            collapsed = key?.collapsed?.let { com.augusto.cifras.domain.model.SectionFolding.encode(it.toSet()) },
-                        )
-                    }
-                } else {
-                    s.songIds.mapNotNull { actions.idMap[it] }.map { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
-                }
+                val items = entriesOf(s, { actions.idMap[it] }, { scoreIdMap[it] })
                 val current = existingSetlists[s.id]
                 val targetId = when {
                     current == null -> s.id
@@ -326,6 +308,37 @@ class BackupRepository(
             skipped = skipped,
             setlists = setlistCount,
         )
+    }
+
+    /**
+     * Itens de um repertório do backup, na ordem e sem o id do repertório. As funções dizem o id de cada
+     * cifra e partitura na biblioteca; nulo tira o item.
+     */
+    internal fun entriesOf(
+        s: BackupSetlist,
+        songId: (String) -> String?,
+        scoreId: (String) -> String?,
+    ): List<SetlistSongEntity> = if (s.items.isNotEmpty()) {
+        s.items.mapIndexedNotNull { index, item ->
+            val key = s.itemKeys.getOrNull(index)
+            when {
+                item.startsWith("song:") -> songId(item.removePrefix("song:"))
+                    ?.let { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
+                item.startsWith("score:") -> scoreId(item.removePrefix("score:"))
+                    ?.let { SetlistSongEntity(setlistId = "", scoreId = it, position = 0) }
+                item.startsWith("sep:") ->
+                    SetlistSongEntity(setlistId = "", position = 0, label = item.removePrefix("sep:").ifBlank { "Separador" })
+                else -> null
+            }?.copy(
+                transposeSteps = key?.transposeSteps?.coerceIn(-11, 11),
+                playCapo = key?.playCapo?.coerceIn(0, 12),
+                note = key?.note?.takeIf { it.isNotBlank() },
+                color = key?.color,
+                collapsed = key?.collapsed?.let { com.augusto.cifras.domain.model.SectionFolding.encode(it.toSet()) },
+            )
+        }
+    } else {
+        s.songIds.mapNotNull(songId).map { SetlistSongEntity(setlistId = "", songId = it, position = 0) }
     }
 
     private fun Song.toBackup(folderIds: List<String>) = BackupSong(
@@ -370,7 +383,7 @@ class BackupRepository(
         return repo.getAll().map { it.id }.toSet()
     }
 
-    private fun BackupSong.toEntity(): SongEntity {
+    internal fun BackupSong.toEntity(): SongEntity {
         val now = clock()
         return Song(
             id = id, title = title.ifBlank { "Sem título" }, artist = artist, originalKey = originalKey,

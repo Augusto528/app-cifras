@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SwapVert
@@ -354,6 +355,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 }
                         }
                         SettingsArea.PEDAL -> PedalSection(settings.pedal, repo)
+                        SettingsArea.SINCRONIZACAO -> SyncSection()
                         SettingsArea.BACKUP -> BackupSection()
                         SettingsArea.ATUALIZACAO -> UpdateSection()
                     }
@@ -399,6 +401,7 @@ private enum class SettingsArea(val label: String, val icon: ImageVector, val st
     ROLAGEM("Rolagem e palco", Icons.Filled.SwapVert, stageOnly = true),
     ACORDES("Acordes", Icons.Filled.MusicNote),
     PEDAL("Pedal", Icons.Filled.Keyboard, stageOnly = true),
+    SINCRONIZACAO("Sincronização", Icons.Filled.CloudSync),
     BACKUP("Backup e restauração", Icons.Filled.Backup),
     ATUALIZACAO("Atualização", Icons.Filled.SystemUpdate),
 }

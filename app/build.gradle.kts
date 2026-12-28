@@ -77,6 +77,9 @@ dependencies {
     // Leitura de texto em fotos e PDFs de cifra, com o modelo dentro do app (funciona sem internet).
     implementation(libs.mlkit.text.recognition)
 
+    // Autorização do Google Drive para a sincronização entre aparelhos.
+    implementation(libs.play.services.auth)
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
@@ -85,4 +88,5 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 }
