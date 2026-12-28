@@ -51,6 +51,12 @@ Isso permite transpor acordes sem tocar na letra. Tablaturas são preservadas co
 
 ## Como usar
 
+- **Modos:** o celular abre no modo **Editor** (cifras, partituras, repertórios, calendário e busca no
+  Cifra Club, sem as funções de palco) e o tablet no modo **Apresentador** (tudo, com palco, rolagem,
+  metrônomo, ensaio, S Pen, pedal e dicionário de acordes). Dá para trocar em Configurações →
+  Aparência; a escolha vale só para aquele aparelho.
+- **No celular:** linhas compridas da cifra continuam embaixo, com os acordes junto da letra. As
+  anotações da S Pen continuam guardadas, mas não aparecem no modo Editor com a tela em pé.
 - **Adicionar música:** "Nova música" para digitar, ou "Importar" para colar uma cifra copiada.
 - **Do Cifra Club:** Importar → Buscar no Cifra Club abre o site dentro do app; na música, toque em
   "Importar esta cifra". O texto só é lido quando você toca no botão, como copiar e colar; o app não

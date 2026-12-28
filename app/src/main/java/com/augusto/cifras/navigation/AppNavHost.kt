@@ -1,5 +1,9 @@
 package com.augusto.cifras.navigation
 
+import com.augusto.cifras.presentation.components.isShort
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.augusto.cifras.presentation.importflow.CIFRA_CLUB_HOME
+import com.augusto.cifras.presentation.components.isPresenter
 import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRailDefaults
@@ -96,9 +100,11 @@ fun AppNavHost(
             navController.navigate(UpdateRoute) { launchSingleTop = true }
         }
     }
-    // Tablet deitado: o menu vai para a lateral, e a lista ganha a altura toda.
+    // Tablet ou celular deitado: o menu vai para a lateral, e a lista ganha a altura toda.
     val screen = LocalConfiguration.current
-    val sideMenu = screen.screenWidthDp >= 840 && screen.screenWidthDp > screen.screenHeightDp
+    val sideMenu = (screen.screenWidthDp >= 840 || isShort()) && screen.screenWidthDp > screen.screenHeightDp
+    // O dicionário de acordes fica só no apresentador; nas cifras, tocar num acorde continua mostrando o desenho.
+    val tabs = if (isPresenter()) mainTabs else mainTabs.dropLast(1)
     val tabColor = when (tab) {
         0 -> songColor
         1 -> appSettings?.scoreAccentColor
@@ -107,13 +113,13 @@ fun AppNavHost(
     }
     Scaffold(
         bottomBar = {
-            if (tab != null && !sideMenu) AccentTheme(tabColor) { MainNavigationBar(tab, goTab) }
+            if (tab != null && !sideMenu) AccentTheme(tabColor) { MainNavigationBar(tabs, tab, goTab) }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { outer ->
     Row(Modifier.padding(outer).consumeWindowInsets(outer)) {
     val railShown = tab != null && sideMenu
-    if (tab != null && sideMenu) AccentTheme(tabColor) { MainNavigationRail(tab, goTab) }
+    if (tab != null && sideMenu) AccentTheme(tabColor) { MainNavigationRail(tabs, tab, goTab) }
     NavHost(
         navController = navController,
         startDestination = LibraryRoute,
@@ -143,6 +149,7 @@ fun AppNavHost(
                 onPlaySetlist = { id -> navController.navigate(SongViewerRoute(setlistId = id)) },
                 onFollowStage = { navController.navigate(FollowStageRoute) },
                 onOpenCalendar = { navController.navigate(CalendarRoute) },
+                onSearchWeb = { folder -> navController.navigate(WebImportRoute(CIFRA_CLUB_HOME, folder)) },
             )
         }
         composable<SongViewerRoute> { entry ->
@@ -269,10 +276,10 @@ private val mainTabs = listOf(
 
 /** Os mesmos itens da barra de baixo, na lateral, para o tablet deitado. */
 @Composable
-private fun MainNavigationRail(selected: Int, onSelect: (Int) -> Unit) {
+private fun MainNavigationRail(tabs: List<Pair<String, ImageVector>>, selected: Int, onSelect: (Int) -> Unit) {
     NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Spacer(Modifier.weight(1f))
-        mainTabs.forEachIndexed { index, (label, icon) ->
+        tabs.forEachIndexed { index, (label, icon) ->
             NavigationRailItem(
                 selected = selected == index,
                 onClick = { if (selected != index) onSelect(index) },
@@ -287,9 +294,9 @@ private fun MainNavigationRail(selected: Int, onSelect: (Int) -> Unit) {
 
 /** Barra fixa da parte de baixo: cifras, partituras, repertórios e acordes. */
 @Composable
-private fun MainNavigationBar(selected: Int, onSelect: (Int) -> Unit) {
+private fun MainNavigationBar(tabs: List<Pair<String, ImageVector>>, selected: Int, onSelect: (Int) -> Unit) {
     NavigationBar {
-        mainTabs.forEachIndexed { index, (label, icon) ->
+        tabs.forEachIndexed { index, (label, icon) ->
             NavigationBarItem(
                 selected = selected == index,
                 onClick = { if (selected != index) onSelect(index) },

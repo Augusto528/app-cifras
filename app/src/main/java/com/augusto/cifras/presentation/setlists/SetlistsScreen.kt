@@ -1,5 +1,9 @@
 package com.augusto.cifras.presentation.setlists
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.FilledIconButton
+import com.augusto.cifras.presentation.components.isPresenter
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.PlayArrow
@@ -112,6 +116,7 @@ fun SetlistsScreen(
     LaunchedEffect(importMessage) {
         importMessage?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
+    val presenter = isPresenter()
     val today = remember { todayEpochDay() }
     val groups = remember(state.setlists, query, show, today) { SetlistGroups.of(state.setlists, today, query, show) }
 
@@ -167,7 +172,7 @@ fun SetlistsScreen(
                     item(key = "busca", span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             SearchField(query, { query = it }, "Pesquisar repertórios")
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FilterChip(selected = show == SetlistWhen.ALL, onClick = { show = SetlistWhen.ALL }, label = { Text("Todos") })
                                 FilterChip(selected = show == SetlistWhen.UPCOMING, onClick = { show = SetlistWhen.UPCOMING }, label = { Text("Próximos") })
                                 FilterChip(selected = show == SetlistWhen.ARCHIVED, onClick = { show = SetlistWhen.ARCHIVED }, label = { Text("Arquivados") })
@@ -192,7 +197,8 @@ fun SetlistsScreen(
                             setlist = setlist,
                             today = today,
                             onClick = { onOpenSetlist(setlist.id) },
-                            onPlay = if (featured) ({ onPlaySetlist(setlist.id) }) else null,
+                            featured = featured,
+                            onPlay = if (featured && presenter) ({ onPlaySetlist(setlist.id) }) else null,
                             onRename = { renaming = setlist },
                             onDate = { dating = setlist },
                             onDuplicate = { viewModel.duplicate(setlist) { id -> onOpenSetlist(id) } },
@@ -290,12 +296,13 @@ private fun GroupHeader(text: String, expanded: Boolean = true, onToggle: (() ->
     }
 }
 
-/** Cartão de um repertório; com [onPlay], é o destaque do próximo evento. */
+/** Cartão de um repertório; [featured] é o destaque do próximo evento, com o botão de tocar em [onPlay]. */
 @Composable
 private fun SetlistCard(
     setlist: Setlist,
     today: Long,
     onClick: () -> Unit,
+    featured: Boolean,
     onPlay: (() -> Unit)?,
     onRename: () -> Unit,
     onDate: () -> Unit,
@@ -304,7 +311,6 @@ private fun SetlistCard(
     onDelete: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    val featured = onPlay != null
     val scheme = MaterialTheme.colorScheme
     // No destaque, os textos usam a cor feita para o fundo colorido.
     val soft = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant
@@ -361,7 +367,9 @@ private fun SetlistCard(
                     color = soft,
                 )
             }
-            if (onPlay != null) Button(
+            if (onPlay != null && isNarrow()) FilledIconButton(onClick = onPlay, enabled = setlist.songCount > 0) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = "Tocar")
+            } else if (onPlay != null) Button(
                 onClick = onPlay,
                 enabled = setlist.songCount > 0,
                 contentPadding = PaddingValues(horizontal = 24.dp),

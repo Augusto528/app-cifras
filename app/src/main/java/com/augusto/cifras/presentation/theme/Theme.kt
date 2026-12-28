@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.augusto.cifras.settings.AppMode
 import com.augusto.cifras.settings.AppSettings
 import com.augusto.cifras.settings.ChordStyle
 import com.augusto.cifras.settings.PaletteColor
@@ -40,6 +41,9 @@ fun accentShade(argb: Long, dark: Boolean): Color {
 
 /** Se o app está no tema escuro (para quem precisa refazer as cores, como a seção de partituras). */
 val LocalDarkTheme = staticCompositionLocalOf { false }
+
+/** Modo do app neste aparelho; no editor, as telas escondem as funções de palco. */
+val LocalAppMode = staticCompositionLocalOf { AppMode.PRESENTER }
 
 /**
  * Troca a cor de destaque só de um pedaço da tela, como a aba e o leitor de partituras, que
@@ -75,7 +79,7 @@ fun CifrasTheme(
             tab = if (dark) Color(0xFFDDDDDD) else Color(0xFF3B3B3B),
         )
     }
-    CompositionLocalProvider(LocalSheetColors provides sheetColors, LocalSheetFont provides settings.sheetFont, LocalDarkTheme provides dark) {
+    CompositionLocalProvider(LocalSheetColors provides sheetColors, LocalSheetFont provides settings.sheetFont, LocalDarkTheme provides dark, LocalAppMode provides settings.mode) {
         MaterialTheme(colorScheme = colorScheme, content = content)
     }
 }

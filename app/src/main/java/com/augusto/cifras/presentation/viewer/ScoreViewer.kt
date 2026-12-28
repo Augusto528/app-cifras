@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.presentation.components.isPresenter
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ColorFilter
@@ -457,8 +459,11 @@ private fun ScoreViewerContent(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
                 actions = {
+                    val presenter = isPresenter()
+                    val narrow = isNarrow()
                     onSwitchLinked?.let { switch ->
-                        TextButton(onClick = switch) {
+                        if (narrow) BarButton("Ver a cifra", switch) { Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null) }
+                        else TextButton(onClick = switch) {
                             Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = null)
                             Text("Cifra", modifier = Modifier.padding(start = 4.dp))
                         }
@@ -472,17 +477,20 @@ private fun ScoreViewerContent(
                         { onCropChange(!score.cropMargins) },
                         highlighted = score.cropMargins,
                     ) { Icon(Icons.Filled.Crop, contentDescription = null) }
-                    BarButton(
+                    // No celular em modo apresentador, o noturno fica nos controles do palco, para o título caber.
+                    if (presenter && !narrow) BarButton(
                         if (night) "Partitura clara" else "Modo noturno (fundo escuro)",
                         { onNightChange(!night) },
                         highlighted = night,
                     ) { Icon(Icons.Filled.DarkMode, contentDescription = null) }
-                    BarButton(
+                    if (presenter) BarButton(
                         "Anotar com a S Pen",
                         { inkTool = if (inkTool == null) InkTool.PEN else null },
                         highlighted = inkTool != null,
                     ) { Icon(Icons.Filled.Draw, contentDescription = null) }
-                    TextButton(onClick = { onStageChange(true) }) {
+                    if (presenter && narrow) {
+                        BarButton("Modo palco", { onStageChange(true) }) { Icon(Icons.Filled.Fullscreen, contentDescription = null) }
+                    } else if (presenter) TextButton(onClick = { onStageChange(true) }) {
                         Icon(Icons.Filled.Fullscreen, contentDescription = null)
                         Text("Palco", modifier = Modifier.padding(start = 4.dp))
                     }

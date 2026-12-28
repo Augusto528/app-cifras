@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.graphics.compositeOver
 import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.material3.Button
@@ -491,7 +492,8 @@ fun FolderColorDialog(folder: Folder, onDismiss: () -> Unit, onPick: (Long?) -> 
 fun FolderFabs(
     folder: Folder,
     onToSetlist: () -> Unit,
-    onPlay: () -> Unit,
+    /** Nulo no modo editor. */
+    onPlay: (() -> Unit)?,
     onRename: () -> Unit,
     onColor: () -> Unit,
     onNewSubfolder: () -> Unit,
@@ -501,11 +503,13 @@ fun FolderFabs(
     onNewSong: () -> Unit,
     onImportSong: () -> Unit,
     onImportPdf: () -> Unit,
+    /** Só no editor: atalho para a busca no site. */
+    onSearchWeb: (() -> Unit)?,
 ) {
     var editMenu by remember { mutableStateOf(false) }
     var addMenu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        FloatingActionButton(
+        if (onPlay != null) FloatingActionButton(
             onClick = onPlay,
             shape = CircleShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -560,6 +564,13 @@ fun FolderFabs(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ) { Icon(Icons.Filled.Add, contentDescription = "Adicionar à pasta") }
             DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                onSearchWeb?.let { search ->
+                    DropdownMenuItem(
+                        text = { Text("Buscar no Cifra Club") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        onClick = { addMenu = false; search() },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Adicionar da biblioteca") },
                     leadingIcon = { Icon(Icons.Filled.LibraryAdd, contentDescription = null) },

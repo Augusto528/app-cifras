@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.presentation.components.isPresenter
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material3.Button
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material.icons.filled.Lyrics
@@ -183,6 +185,8 @@ fun SongViewerScreen(
         },
     )
     DuplicateAddDialog(viewModel.adder)
+    val presenter = isPresenter()
+    val narrow = isNarrow()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val allSetlists by viewModel.allSetlists.collectAsStateWithLifecycle()
     val song = state.song
@@ -436,6 +440,7 @@ fun SongViewerScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -445,37 +450,41 @@ fun SongViewerScreen(
                 },
                 actions = {
                     if (song != null) {
-                        // "Ouvir" só aparece com link salvo e com internet.
                         val listenUrl = song.listenUrl
-                        if (listenUrl != null && online) {
-                            TextButton(onClick = { scrolling = false; openListenUrl(context, listenUrl) }) {
+                        val listen = { scrolling = false; listenUrl?.let { openListenUrl(context, it) }; Unit }
+                        // No celular, só palco e editar ficam na barra; o resto vai para o menu.
+                        // "Ouvir" só aparece com link salvo e com internet.
+                        if (listenUrl != null && online && !narrow) {
+                            TextButton(onClick = listen) {
                                 Icon(Icons.Filled.Headphones, contentDescription = null)
                                 Text("Ouvir", modifier = Modifier.padding(start = 4.dp))
                             }
                         }
-                        if (state.hasLinked) {
+                        if (state.hasLinked && !narrow) {
                             TextButton(onClick = viewModel::toggleLinked) {
                                 Icon(Icons.Filled.PictureAsPdf, contentDescription = null)
                                 Text("Partitura", modifier = Modifier.padding(start = 4.dp))
                             }
                         }
-                        if (syncRole == com.augusto.cifras.data.sync.SyncRole.LEADING) {
+                        if (presenter && syncRole == com.augusto.cifras.data.sync.SyncRole.LEADING) {
                             IconButton(onClick = { syncDialog = true }) {
                                 Icon(Icons.Filled.Wifi, contentDescription = "Conduzindo o palco sincronizado", tint = MaterialTheme.colorScheme.primary)
                             }
                         }
-                        TextButton(onClick = { stageMode = true }) {
+                        if (presenter && narrow) {
+                            IconButton(onClick = { stageMode = true }) { Icon(Icons.Filled.Fullscreen, contentDescription = "Modo palco") }
+                        } else if (presenter) TextButton(onClick = { stageMode = true }) {
                             Icon(Icons.Filled.Fullscreen, contentDescription = null)
                             Text("Modo palco", modifier = Modifier.padding(start = 4.dp))
                         }
-                        IconButton(onClick = viewModel::toggleFavorite) {
+                        if (!narrow) IconButton(onClick = viewModel::toggleFavorite) {
                             Icon(
                                 if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
                                 contentDescription = if (song.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos",
                                 tint = if (song.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             )
                         }
-                        IconButton(onClick = { addingToSetlist = true }) {
+                        if (!narrow) IconButton(onClick = { addingToSetlist = true }) {
                             Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = "Adicionar a um repertório")
                         }
                         IconButton(onClick = { scrolling = false; onEdit(song.id) }) {
@@ -484,6 +493,28 @@ fun SongViewerScreen(
                         Box {
                             IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                                if (narrow) {
+                                    DropdownMenuItem(
+                                        text = { Text("Adicionar a um repertório") },
+                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                                        onClick = { moreMenu = false; addingToSetlist = true },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (song.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos") },
+                                        leadingIcon = { Icon(if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null) },
+                                        onClick = { moreMenu = false; viewModel.toggleFavorite() },
+                                    )
+                                    if (state.hasLinked) DropdownMenuItem(
+                                        text = { Text("Ver a partitura") },
+                                        leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
+                                        onClick = { moreMenu = false; viewModel.toggleLinked() },
+                                    )
+                                    if (listenUrl != null && online) DropdownMenuItem(
+                                        text = { Text("Ouvir") },
+                                        leadingIcon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
+                                        onClick = { moreMenu = false; listen() },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(if (state.versions.size > 1) "Versões (${state.versions.size})" else "Versões") },
                                     leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
@@ -519,7 +550,7 @@ fun SongViewerScreen(
                                     leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null) },
                                     onClick = { moreMenu = false; showingEvents = true },
                                 )
-                                DropdownMenuItem(
+                                if (presenter) DropdownMenuItem(
                                     text = { Text("Palco sincronizado (Wi-Fi)") },
                                     leadingIcon = { Icon(Icons.Filled.Wifi, contentDescription = null) },
                                     onClick = { moreMenu = false; syncDialog = true },
@@ -609,7 +640,7 @@ fun SongViewerScreen(
                         SongTurnAnimation(state, turnDirection) { s -> SheetArea(
                             s,
                             scrollFor(s),
-                            Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                            Modifier.padding(horizontal = if (narrow) 16.dp else 24.dp, vertical = 16.dp),
                             onChordClick = { openChord = it },
                             folding = foldingFor,
                             inkTool = inkTool,
@@ -617,7 +648,7 @@ fun SongViewerScreen(
                             onInkChange = { strokes -> viewModel.setInk(song.ink.with(state.settings.sheetColumns, strokes)) },
                         ) }
                         ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
-                        if (scrollFor(state).maxValue > 0) TurnMarker(state.settings.pedal.turnPercent / 100f)
+                        if (presenter && scrollFor(state).maxValue > 0) TurnMarker(state.settings.pedal.turnPercent / 100f)
                     }
                 }
             }
@@ -726,8 +757,12 @@ private fun SheetArea(
     val collapsed = fold?.collapsed.orEmpty()
     // Com partes recolhidas o texto muda de lugar; as anotações à mão voltam ao abrir tudo.
     val lyricsOnly = state.settings.lyricsOnly
+    // No celular a linha comprida continua embaixo. As anotações à mão dependem do lugar das linhas:
+    // no apresentador, uma música anotada fica como no tablet; no editor, elas só não aparecem.
+    val strokes = song.ink.strokes(columns)
+    val wrap = isNarrow() && columns == 1 && inkTool == null && (!isPresenter() || strokes.isEmpty())
     // Só letra: as anotações à mão ficariam fora do lugar, então somem enquanto isso.
-    val ink = if (collapsed.isEmpty() && !lyricsOnly) Modifier.inkLayer(song.ink.strokes(columns), emPx, inkTool, inkColor, onInkChange) else Modifier
+    val ink = if (collapsed.isEmpty() && !lyricsOnly && !wrap) Modifier.inkLayer(strokes, emPx, inkTool, inkColor, onInkChange) else Modifier
     val sheet = remember(state.content, collapsed, lyricsOnly) {
         val keyed = SectionFolding.keyed(state.content)
         SectionFolding.fold(if (lyricsOnly) com.augusto.cifras.domain.export.ExportLayout.lyricsContent(keyed) else keyed, collapsed)
@@ -740,7 +775,7 @@ private fun SheetArea(
             .then(if (inkTool != null) Modifier.holdScrollForPen { penDown = it } else Modifier)
             .verticalScroll(scrollState, enabled = !penDown)
             // Em uma coluna, a cifra inteira rola para o lado; em várias, cada coluna rola sozinha.
-            .then(if (columns == 1) Modifier.horizontalScroll(rememberScrollState(), enabled = !penDown) else Modifier)
+            .then(if (columns == 1 && !wrap) Modifier.horizontalScroll(rememberScrollState(), enabled = !penDown) else Modifier)
             .then(contentPadding)
     ) {
         if (showInfo) SongInfo(state)
@@ -757,6 +792,7 @@ private fun SheetArea(
                 fontSize = state.settings.sheetFontSize,
                 onChordClick = onChordClick,
                 folding = fold,
+                wrap = wrap,
                 // Espaço no fim para a última linha poder subir até o meio da tela.
                 modifier = Modifier.padding(top = 16.dp, bottom = if (state.nextTitle != null) 48.dp else 320.dp).then(ink),
             )
@@ -816,6 +852,8 @@ private fun StageMode(
     onSwitchLinked: (() -> Unit)? = null,
 ) {
     val song = state.song ?: return
+    val narrow = isNarrow()
+    val side = if (narrow) 16.dp else 40.dp
     val stageStartedAt = remember { System.currentTimeMillis() }
     var controlsVisible by remember { mutableStateOf(true) }
     var lastInteraction by remember { mutableStateOf(0L) }
@@ -858,10 +896,10 @@ private fun StageMode(
         )
         Column(Modifier.fillMaxSize()) {
             // Cabeçalho fixo: nome centralizado e tom no canto direito, sempre visíveis.
-            Box(Modifier.fillMaxWidth().padding(start = 40.dp, end = 24.dp, top = 16.dp)) {
+            Box(Modifier.fillMaxWidth().padding(start = side, end = if (narrow) 16.dp else 24.dp, top = 16.dp)) {
                 Column(
-                    Modifier.align(Alignment.Center).padding(horizontal = 140.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    if (narrow) Modifier.fillMaxWidth().padding(start = 36.dp, end = 100.dp) else Modifier.align(Alignment.Center).padding(horizontal = 140.dp),
+                    horizontalAlignment = if (narrow) Alignment.Start else Alignment.CenterHorizontally,
                 ) {
                     Text(
                         song.title,
@@ -958,12 +996,12 @@ private fun StageMode(
                 onToggle = onToggleChords,
                 onChordClick = onChordClick,
                 modifier = Modifier.padding(top = 8.dp),
-                startPadding = 40.dp,
+                startPadding = side,
                 showToggle = false,
             )
             Box(Modifier.fillMaxSize()) {
                 SongTurnAnimation(state, turnDirection) { s ->
-                    SheetArea(s, scrollFor(s), Modifier.padding(horizontal = 40.dp, vertical = 12.dp), showInfo = false, folding = folding)
+                    SheetArea(s, scrollFor(s), Modifier.padding(horizontal = side, vertical = 12.dp), showInfo = false, folding = folding)
                 }
                 ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
                 if (scrollFor(state).maxValue > 0) TurnMarker(state.settings.pedal.turnPercent / 100f)
@@ -983,7 +1021,7 @@ private fun StageMode(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     IconButton(onClick = onExit) { Icon(Icons.Filled.FullscreenExit, contentDescription = "Sair do modo palco") }
@@ -1168,6 +1206,7 @@ private fun ViewerControls(
     rehearsing: Boolean = false,
 ) {
     val song = state.song ?: return
+    val presenter = isPresenter()
     Column {
         HorizontalDivider()
         Row(
@@ -1179,6 +1218,7 @@ private fun ViewerControls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
+            if (presenter) {
             // Rolagem
             BarButton(if (scrolling) "Pausar rolagem" else "Iniciar rolagem", actions.toggleScroll, highlighted = true) {
                 Icon(if (scrolling) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = null)
@@ -1197,6 +1237,7 @@ private fun ViewerControls(
             }
 
             ControlDivider(6.dp)
+            }
 
             // Tom
             BarButton("Meio tom abaixo", { actions.transpose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = null) }
@@ -1211,6 +1252,7 @@ private fun ViewerControls(
 
             ControlDivider(6.dp)
 
+            if (presenter) {
             BarButton(
                 if (metronomeOn) "Parar metrônomo" else "Ligar metrônomo",
                 actions.toggleMetronome,
@@ -1232,6 +1274,7 @@ private fun ViewerControls(
             }
 
             ControlDivider(6.dp)
+            }
 
             BarButton("Ajustes: capo, fonte, colunas, andamento, só letra", actions.openAdjustments) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

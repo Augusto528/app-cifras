@@ -1,5 +1,10 @@
 package com.augusto.cifras.presentation.components
 
+import com.augusto.cifras.settings.AppMode
+import com.augusto.cifras.presentation.theme.LocalAppMode
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +32,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.augusto.cifras.presentation.theme.LocalDarkTheme
 
+/** Tela de celular (ou janela estreita): menos coisas lado a lado. */
+@Composable
+@ReadOnlyComposable
+fun isNarrow(): Boolean = LocalConfiguration.current.screenWidthDp < 600
+
+/** Celular deitado: quase não há altura, então o que puder fica lado a lado. */
+@Composable
+@ReadOnlyComposable
+fun isShort(): Boolean = LocalConfiguration.current.screenHeightDp < 480
+
+/** Se o app está no modo apresentador, com as funções de palco. */
+@Composable
+@ReadOnlyComposable
+fun isPresenter(): Boolean = LocalAppMode.current == AppMode.PRESENTER
+
 /** Canto arredondado dos cartões do app inteiro. */
 val CardShape = RoundedCornerShape(16.dp)
 
@@ -43,7 +63,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             unfocusedBorderColor = Color.Transparent,
         ),
-        placeholder = { Text(placeholder) },
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
         trailingIcon = {
             if (value.isNotEmpty()) IconButton(onClick = { onValueChange("") }) {
