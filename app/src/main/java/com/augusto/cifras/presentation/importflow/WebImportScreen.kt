@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.importflow
 
+import com.augusto.cifras.presentation.components.isNarrow
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.webkit.WebResourceRequest
@@ -76,13 +77,15 @@ fun WebImportScreen(
         }
     }
 
+    val narrow = isNarrow()
     BackHandler(enabled = canGoBack) { webView?.goBack() }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(title.ifBlank { "Cifra Club" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // No celular, o botão de importar ocupa o lugar do título.
+                    if (!narrow) Text(title.ifBlank { "Cifra Club" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 navigationIcon = {
                     IconButton(onClick = { if (canGoBack) webView?.goBack() else onClose() }) {

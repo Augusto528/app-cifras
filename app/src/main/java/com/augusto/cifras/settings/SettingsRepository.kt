@@ -1,6 +1,7 @@
 package com.augusto.cifras.settings
 
 import android.content.Context
+import android.content.res.Resources
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -13,6 +14,18 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.augusto.cifras.domain.music.AccidentalPreference
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+
+/** Para que este aparelho é usado. A escolha fica só nele, fora do backup. */
+enum class AppMode(val label: String, val summary: String) {
+    EDITOR("Editor", "Para o celular: cuidar das cifras, partituras e repertórios, sem as funções de palco."),
+    PRESENTER("Apresentador", "Para o tablet: tudo do editor, mais palco, rolagem, metrônomo, ensaio, S Pen e pedal."),
+    ;
+
+    companion object {
+        /** Modo de quem ainda não escolheu: celular edita, tablet apresenta. */
+        fun defaultFor(smallestWidthDp: Int): AppMode = if (smallestWidthDp < 600) EDITOR else PRESENTER
+    }
+}
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -80,6 +93,7 @@ data class AutoBackupConfig(
 }
 
 data class AppSettings(
+    val mode: AppMode = AppMode.PRESENTER,
     val sheetFontSize: Float = DEFAULT_FONT_SIZE,
     val accidentalPreference: AccidentalPreference = AccidentalPreference.AUTO,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -138,6 +152,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class SettingsRepository(private val context: Context) {
 
     private object Keys {
+        val MODE = stringPreferencesKey("app_mode")
         val FONT_SIZE = floatPreferencesKey("sheet_font_size")
         val ACCIDENTALS = stringPreferencesKey("accidental_preference")
         val THEME = stringPreferencesKey("theme_mode")
@@ -203,6 +218,9 @@ class SettingsRepository(private val context: Context) {
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
+            // A tela inteira do aparelho, e não a janela: o tablet com a tela dividida continua apresentador.
+            mode = enumOrNull<AppMode>(prefs[Keys.MODE])
+                ?: AppMode.defaultFor(Resources.getSystem().configuration.smallestScreenWidthDp),
             sheetFontSize = prefs[Keys.FONT_SIZE] ?: AppSettings.DEFAULT_FONT_SIZE,
             accidentalPreference = enumOrNull<AccidentalPreference>(prefs[Keys.ACCIDENTALS]) ?: AccidentalPreference.AUTO,
             themeMode = enumOrNull<ThemeMode>(prefs[Keys.THEME]) ?: ThemeMode.SYSTEM,
@@ -300,6 +318,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setShowChordStrip(value: Boolean) {
         context.dataStore.edit { it[Keys.SHOW_CHORD_STRIP] = value }
     }
+    suspend fun setMode(value: AppMode) = put(Keys.MODE, value.name)
     suspend fun setThemeMode(value: ThemeMode) = put(Keys.THEME, value.name)
     suspend fun setAccentColor(value: Long) {
         context.dataStore.edit { it[Keys.ACCENT_ARGB] = value; pushRecent(it, value) }

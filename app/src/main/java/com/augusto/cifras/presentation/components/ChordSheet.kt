@@ -1,5 +1,11 @@
 package com.augusto.cifras.presentation.components
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -56,7 +62,8 @@ import com.augusto.cifras.settings.SheetFont
  * - Fontes proporcionais: cada segmento (acorde + trecho da letra) vira uma coluna; o acorde
  *   fica sobre o primeiro caractere do seu trecho, independente da largura das letras.
  *
- * Não quebra linhas, para não desalinhar acordes; quem chama decide se há rolagem horizontal.
+ * Sem [wrap], não quebra linhas e quem chama decide se há rolagem horizontal. Com ele (celular), a
+ * linha que não cabe continua embaixo, com os acordes junto da letra; só a tablatura rola para o lado.
  */
 @Composable
 fun ChordSheet(
@@ -68,6 +75,7 @@ fun ChordSheet(
     onChordClick: ((String) -> Unit)? = null,
     /** Etiquetas que recolhem a parte ao tocar (só na tela da música e no palco). */
     folding: SheetFolding? = null,
+    wrap: Boolean = false,
 ) {
     val colors = LocalSheetColors.current
     val family = font.fontFamily()
@@ -93,6 +101,7 @@ fun ChordSheet(
         ),
         monospace = font.monospace,
         onChordClick = onChordClick,
+        wrap = wrap,
     )
     val sectionGap = with(LocalDensity.current) { (fontSize * 1.1f).sp.toDp() }
 
@@ -133,6 +142,7 @@ private data class SheetStyles(
     val tab: TextStyle,
     val monospace: Boolean,
     val onChordClick: ((String) -> Unit)?,
+    val wrap: Boolean,
 )
 
 /** Cor da etiqueta de cada tipo de seção (legível no tema claro e no escuro). */
@@ -193,15 +203,17 @@ private fun SectionChip(section: Section, styles: SheetStyles, folding: SheetFol
 private fun SectionBlock(section: Section, styles: SheetStyles, colors: SheetColors, folding: SheetFolding?) {
     if (section.label != null) SectionChip(section, styles, folding, Modifier.padding(bottom = 4.dp))
     if (isFolded(section, folding)) return
+    // As linhas de uma tablatura rolam juntas, para as cordas continuarem alinhadas.
+    val tabScroll = if (styles.wrap) Modifier.horizontalScroll(rememberScrollState()) else Modifier
     for (line in section.lines) {
         when (line) {
-            is TabLine -> Text(line.text, style = styles.tab, softWrap = false)
-            is CommentLine -> Text(line.text, style = styles.base.copy(fontStyle = FontStyle.Italic), softWrap = false)
+            is TabLine -> Text(line.text, style = styles.tab, softWrap = false, modifier = tabScroll)
+            is CommentLine -> Text(line.text, style = styles.base.copy(fontStyle = FontStyle.Italic), softWrap = styles.wrap)
             is ChordLyricLine -> when {
                 !line.hasChords -> {
                     // Linha vazia ocupa a altura de uma linha para manter o espaçamento.
                     val text = line.segments.joinToString("") { it.lyric }.trimEnd()
-                    Text(text.ifEmpty { " " }, style = styles.base, softWrap = false)
+                    Text(text.ifEmpty { " " }, style = styles.base, softWrap = styles.wrap)
                 }
                 styles.monospace -> MonospaceChordLine(line, styles, colors)
                 else -> ProportionalChordLine(line, styles, colors)
@@ -213,7 +225,20 @@ private fun SectionBlock(section: Section, styles: SheetStyles, colors: SheetCol
 @Composable
 private fun MonospaceChordLine(line: ChordLyricLine, styles: SheetStyles, colors: SheetColors) {
     val rows = ChordSheetFormatter.formatLine(line)
-    Text(chordRow(rows[0], colors, styles.onChordClick), style = styles.chord, softWrap = false)
+    if (styles.wrap) {
+        val measurer = rememberTextMeasurer()
+        val columnPx = remember(measurer, styles.chord) { measurer.measure("0".repeat(20), styles.chord, softWrap = false).size.width / 20f }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = (constraints.maxWidth / columnPx).toInt()
+            Column { ChordSheetFormatter.wrap(rows, columns).forEach { MonospaceRows(it, styles, colors) } }
+        }
+    } else MonospaceRows(rows, styles, colors)
+}
+
+@Composable
+private fun MonospaceRows(rows: List<String>, styles: SheetStyles, colors: SheetColors) {
+    // Continuação sem acordes: só a letra, sem linha vazia em cima.
+    if (rows[0].isNotEmpty()) Text(chordRow(rows[0], colors, styles.onChordClick), style = styles.chord, softWrap = false)
     rows.getOrNull(1)?.let { Text(it, style = styles.base, softWrap = false) }
 }
 
@@ -221,7 +246,7 @@ private fun MonospaceChordLine(line: ChordLyricLine, styles: SheetStyles, colors
 private fun ProportionalChordLine(line: ChordLyricLine, styles: SheetStyles, colors: SheetColors) {
     val hasLyrics = line.hasLyrics
     val gap: Dp = with(LocalDensity.current) { (styles.base.fontSize.value * 0.4f).sp.toDp() }
-    Row {
+    val segments: @Composable () -> Unit = {
         for (segment in line.segments) {
             Column {
                 val chord = segment.chord
@@ -243,11 +268,13 @@ private fun ProportionalChordLine(line: ChordLyricLine, styles: SheetStyles, col
                 }
                 if (hasLyrics) {
                     // Em linhas só de acordes, o espaçamento vem do próprio acorde.
-                    Text(segment.lyric, style = styles.base, softWrap = false)
+                    Text(segment.lyric, style = styles.base, softWrap = styles.wrap)
                 }
             }
         }
     }
+    // shortcut: aqui a quebra é entre acordes e pode cair no meio de uma palavra; medir palavra a palavra se incomodar
+    if (styles.wrap) FlowRow { segments() } else Row { segments() }
 }
 
 /**

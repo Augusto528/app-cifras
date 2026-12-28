@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.foundation.BorderStroke
 import com.augusto.cifras.presentation.components.CardShape
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -125,33 +127,30 @@ fun SelectionTopBar(
     onMoveToGroup: (() -> Unit)? = null,
 ) {
     TopAppBar(
-        title = { Text(if (count == 1) "1 selecionada" else "$count selecionadas") },
+        title = { Text(if (isNarrow()) "$count" else if (count == 1) "1 selecionada" else "$count selecionadas") },
         navigationIcon = {
             IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Sair da seleção") }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         actions = {
             IconButton(onClick = onSelectAll) { Icon(Icons.Filled.SelectAll, contentDescription = "Selecionar tudo") }
-            TextButton(onClick = onAddToFolder) {
-                Icon(Icons.Filled.CreateNewFolder, contentDescription = null)
-                Text("Pasta", modifier = Modifier.padding(start = 6.dp))
-            }
-            TextButton(onClick = onAddToSetlist) {
-                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
-                Text("Repertório", modifier = Modifier.padding(start = 6.dp))
-            }
-            onMoveToGroup?.let { move ->
-                TextButton(onClick = move) {
-                    Icon(Icons.Filled.Bookmark, contentDescription = null)
-                    Text("Categoria", modifier = Modifier.padding(start = 6.dp))
-                }
-            }
-            onRemoveFromFolder?.let { remove ->
-                TextButton(onClick = remove) {
-                    Icon(Icons.Filled.FolderOff, contentDescription = null)
-                    Text("Tirar da pasta", modifier = Modifier.padding(start = 6.dp))
-                }
-            }
+            SelectionAction("Pasta", Icons.Filled.CreateNewFolder, onAddToFolder)
+            SelectionAction("Repertório", Icons.AutoMirrored.Filled.PlaylistAdd, onAddToSetlist)
+            onMoveToGroup?.let { SelectionAction("Categoria", Icons.Filled.Bookmark, it) }
+            onRemoveFromFolder?.let { SelectionAction("Tirar da pasta", Icons.Filled.FolderOff, it) }
         },
     )
+}
+
+/** Ação da seleção: ícone e nome no tablet, só o ícone no celular. */
+@Composable
+private fun SelectionAction(label: String, icon: ImageVector, onClick: () -> Unit) {
+    if (isNarrow()) {
+        IconButton(onClick = onClick) { Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary) }
+        return
+    }
+    TextButton(onClick = onClick) {
+        Icon(icon, contentDescription = null)
+        Text(label, modifier = Modifier.padding(start = 6.dp))
+    }
 }
