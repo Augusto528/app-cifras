@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.setlists
 
+import androidx.compose.material3.FilledIconButton
+import com.augusto.cifras.presentation.components.isPresenter
+import com.augusto.cifras.presentation.components.isNarrow
 import com.augusto.cifras.domain.model.SetlistGroups
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
@@ -128,6 +131,7 @@ fun SetlistDetailScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val narrow = isNarrow()
     LaunchedEffect(state.notFound) { if (state.notFound) onBack() }
 
     Scaffold(
@@ -139,15 +143,29 @@ fun SetlistDetailScreen(
                 },
                 actions = {
                     IconButton(onClick = { picking = true }) { Icon(Icons.Filled.Add, contentDescription = "Adicionar músicas") }
-                    IconButton(onClick = { scope.launch { shareSetlist(context, container.backupRepository, setlistId, state.name) } }, enabled = state.entries.any { !it.isSeparator }) {
-                        Icon(Icons.Filled.Share, contentDescription = "Compartilhar repertório")
-                    }
-                    IconButton(onClick = { exporting = true }, enabled = state.entries.any { !it.isSeparator }) {
-                        Icon(Icons.Filled.PictureAsPdf, contentDescription = "Exportar PDF")
+                    val hasItems = state.entries.any { !it.isSeparator }
+                    val share = { scope.launch { shareSetlist(context, container.backupRepository, setlistId, state.name) }; Unit }
+                    if (!narrow) {
+                        IconButton(onClick = share, enabled = hasItems) { Icon(Icons.Filled.Share, contentDescription = "Compartilhar repertório") }
+                        IconButton(onClick = { exporting = true }, enabled = hasItems) { Icon(Icons.Filled.PictureAsPdf, contentDescription = "Exportar PDF") }
                     }
                     Box {
                         IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
                         DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                            if (narrow) {
+                                DropdownMenuItem(
+                                    text = { Text("Compartilhar") },
+                                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                                    enabled = hasItems,
+                                    onClick = { moreMenu = false; share() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Exportar PDF") },
+                                    leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
+                                    enabled = hasItems,
+                                    onClick = { moreMenu = false; exporting = true },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text("Renomear") },
                                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -170,7 +188,7 @@ fun SetlistDetailScreen(
                 return@Box
             }
             Column(Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
-                SetlistOverview(state, onPlay = { state.entries.firstOrNull { !it.isSeparator }?.let { onPlay(it, 0) } }, onDate = { dating = true }, rehearsals = rehearsals, onRehearsal = { editingRehearsal = it }, onNewRehearsal = {
+                SetlistOverview(state, onPlay = if (isPresenter()) ({ state.entries.firstOrNull { !it.isSeparator }?.let { onPlay(it, 0) } }) else null, onDate = { dating = true }, rehearsals = rehearsals, onRehearsal = { editingRehearsal = it }, onNewRehearsal = {
                     editingRehearsal = com.augusto.cifras.data.entity.RehearsalEntity(
                         java.util.UUID.randomUUID().toString(),
                         // Sugere a véspera da tocada, ou hoje.
@@ -247,10 +265,10 @@ fun SetlistDetailScreen(
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.width(36.dp),
+                                modifier = Modifier.width(if (narrow) 24.dp else 36.dp),
                             )
                             Column(Modifier.weight(1f)) {
-                                Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(entry.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis)
                                 val version = state.library.firstOrNull { it.id == entry.songId }
                                     ?.takeIf { versions.size > 1 }
                                     ?.let { it.versionName ?: if (it.versionGroup == null) "Original" else "Versão" }
@@ -546,7 +564,8 @@ private fun SeparatorDialog(
 @Composable
 private fun SetlistOverview(
     state: SetlistDetailUiState,
-    onPlay: () -> Unit,
+    /** Nulo no modo editor. */
+    onPlay: (() -> Unit)?,
     onDate: () -> Unit,
     rehearsals: List<com.augusto.cifras.data.entity.RehearsalEntity>,
     onRehearsal: (com.augusto.cifras.data.entity.RehearsalEntity) -> Unit,
@@ -602,7 +621,9 @@ private fun SetlistOverview(
                 )
             }
         }
-        Button(onClick = onPlay, enabled = count > 0, contentPadding = PaddingValues(horizontal = 24.dp), modifier = Modifier.height(60.dp)) {
+        if (onPlay != null && isNarrow()) FilledIconButton(onClick = onPlay, enabled = count > 0, modifier = Modifier.size(56.dp)) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = "Tocar")
+        } else if (onPlay != null) Button(onClick = onPlay, enabled = count > 0, contentPadding = PaddingValues(horizontal = 24.dp), modifier = Modifier.height(60.dp)) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(28.dp))
             Text("Tocar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp))
         }

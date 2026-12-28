@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.components.isShort
+import com.augusto.cifras.presentation.components.isPresenter
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.runtime.key
 import androidx.compose.material3.Button
 import com.augusto.cifras.presentation.components.favoriteColor
@@ -127,7 +130,12 @@ fun LibraryScreen(
     onPlaySetlist: (String) -> Unit = {},
     onFollowStage: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
+    /** Abre o Cifra Club direto, para buscar e importar. */
+    onSearchWeb: (folderId: String?) -> Unit = {},
 ) {
+    val presenter = isPresenter()
+    val narrow = isNarrow()
+    val short = isShort()
     val container = LocalContext.current.appContainer
     val viewModel: LibraryViewModel = viewModel(
         factory = viewModelFactory { initializer { LibraryViewModel(container.songRepository, container.folderRepository, container.scoreRepository, container.setlistRepository, container.deletions, container.groupRepository) } }
@@ -174,7 +182,7 @@ fun LibraryScreen(
     BackHandler(enabled = selection.active) { selection.clear() }
     val selectionTargets = { Targets(selection.songs.toList(), selection.scores.toList()) }
     // Tela deitada e larga: lista e prévia lado a lado.
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val wide = LocalConfiguration.current.screenWidthDp >= 600 && !short
     val splitSetting by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
     val twoPane = wide && splitSetting?.librarySplit != false
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
@@ -204,6 +212,7 @@ fun LibraryScreen(
     BackHandler(enabled = state.folderId != null && !selection.active) {
         viewModel.openFolder(state.path.getOrNull(state.path.size - 2)?.id)
     }
+    val playSetlist = onPlaySetlist.takeIf { presenter }
     val searching = if (showScores) scoreQuery.isNotBlank() else state.filters.query.isNotBlank()
     val folderHeader: @Composable () -> Unit = {
         if (!searching) {
@@ -251,6 +260,7 @@ fun LibraryScreen(
                     title = { Text(if (showScores) "Partituras" else "Cifras", fontWeight = FontWeight.SemiBold) },
                     actions = {
                         IconButton(onClick = onOpenCalendar) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Calendário") }
+                        if (presenter) {
                         val syncing by container.stageSync.role.collectAsStateWithLifecycle()
                         IconButton(onClick = { syncDialog = true }) {
                             Icon(
@@ -260,17 +270,18 @@ fun LibraryScreen(
                                 else MaterialTheme.colorScheme.onSurface,
                             )
                         }
+                        }
                         SettingsAction(onOpenSettings)
                     },
                 )
-                // Pílula dos eventos dos próximos dias, no centro da barra.
-                if (state.upcomingEvents.isNotEmpty()) Box(
+                // Pílula dos eventos dos próximos dias, no centro da barra (no celular, abaixo dela).
+                if (!narrow && state.upcomingEvents.isNotEmpty()) Box(
                     Modifier
                         .matchParentSize()
                         .windowInsetsPadding(TopAppBarDefaults.windowInsets),
                     contentAlignment = Alignment.Center,
                 ) {
-                    EventPill(state.upcomingEvents, onOpen = onOpenSetlist, onPlay = onPlaySetlist)
+                    EventPill(state.upcomingEvents, onOpen = onOpenSetlist, onPlay = playSetlist, modifier = Modifier.width(if (short) 320.dp else 400.dp))
                 }
                 }
             },
@@ -279,7 +290,7 @@ fun LibraryScreen(
                 if (openFolder != null && !selection.active) FolderFabs(
                     folder = openFolder,
                     onToSetlist = { folderToSetlist = true },
-                    onPlay = { onPlayFolder(openFolder.id) },
+                    onPlay = if (presenter) ({ onPlayFolder(openFolder.id) }) else null,
                     onRename = { renamingFolder = openFolder },
                     onColor = { coloringFolder = openFolder },
                     onNewSubfolder = { creatingFolder = true },
@@ -289,6 +300,7 @@ fun LibraryScreen(
                     onNewSong = { onAddSong(state.folderId) },
                     onImportSong = { onImport(state.folderId) },
                     onImportPdf = importPdf,
+                    onSearchWeb = if (presenter) null else ({ onSearchWeb(state.folderId) }),
                 ) else LibraryActions(
                     onAddSong = { onAddSong(state.folderId) },
                     onImport = { onImport(state.folderId) },
@@ -296,6 +308,7 @@ fun LibraryScreen(
                     onImportPdf = importPdf,
                     onNewFolder = { creatingFolder = true },
                     onGroups = { managingGroups = true },
+                    onSearchWeb = if (presenter) null else ({ onSearchWeb(state.folderId) }),
                 )
             },
         ) { padding ->
@@ -303,19 +316,28 @@ fun LibraryScreen(
             // Mesmo efeito de troca das outras abas (que trocam de tela).
             androidx.compose.animation.Crossfade(showScores, animationSpec = androidx.compose.animation.core.tween(TAB_FADE_MS), label = "aba") { scoresTab ->
             Column(Modifier.fillMaxSize()) {
+                if (narrow && !searching && !selection.active && state.upcomingEvents.isNotEmpty()) EventPill(
+                    state.upcomingEvents,
+                    onOpen = onOpenSetlist,
+                    onPlay = playSetlist,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
                 if (scoresTab) {
-                    SearchField(scoreQuery, { scoreQuery = it }, "Pesquisar partituras", Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    SearchRow(short) { rowItem ->
+                    SearchField(scoreQuery, { scoreQuery = it }, "Pesquisar partituras", rowItem.padding(horizontal = 16.dp, vertical = 4.dp))
                     val atRoot = state.folderId == null && scoreQuery.isBlank()
                     QuickRow(
                         if (atRoot) LibrarySearch.recentScores(state.allScores).map { RecentItem(it.id, it.title, null, it.playCount) } else emptyList(),
                         if (atRoot) LibrarySearch.mostPlayedScores(state.allScores).map { RecentItem(it.id, it.title, null, it.playCount) } else emptyList(),
                         openScore,
+                        rowItem,
                     ) {
                         FilterButton(
                             scoreFilters,
                             scoreViewModel::setFilters,
                             artists = LibrarySearch.artistsOf(state.allScores.map { it.artist }),
                         )
+                    }
                     }
                     folderHeader()
                     LibrarySplit(
@@ -347,11 +369,12 @@ fun LibraryScreen(
                     }
                     return@Column
                 }
+                SearchRow(short) { rowItem ->
                 SearchField(
                     state.filters.query,
                     viewModel::onQueryChange,
-                    "Pesquisar por título, artista ou trecho da letra",
-                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    if (narrow || short) "Título, artista ou letra" else "Pesquisar por título, artista ou trecho da letra",
+                    rowItem.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
                 if (state.totalCount > 0) {
                     val atRoot = state.folderId == null && state.filters.query.isBlank()
@@ -359,6 +382,7 @@ fun LibraryScreen(
                         if (atRoot) state.recent.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) } else emptyList(),
                         if (atRoot) state.mostPlayed.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) } else emptyList(),
                         openSong,
+                        rowItem,
                     ) {
                         FilterButton(
                             state.filters,
@@ -368,6 +392,7 @@ fun LibraryScreen(
                             countText = "${state.songs.size} de ${state.totalCount}",
                         )
                     }
+                }
                 }
                 folderHeader()
 
@@ -710,7 +735,7 @@ private fun SongCard(
                 Icon(Icons.Filled.Star, contentDescription = "Remover dos favoritos", tint = favoriteColor())
             }
             // Andamento, para escolher músicas de ritmo parecido.
-            song.bpm?.let { bpm ->
+            song.bpm?.takeIf { !isNarrow() }?.let { bpm ->
                 Text(
                     "♩ $bpm",
                     style = MaterialTheme.typography.labelLarge,
@@ -778,6 +803,8 @@ private fun LibraryActions(
     onImportPdf: () -> Unit,
     onNewFolder: () -> Unit,
     onGroups: () -> Unit,
+    /** Só no editor: atalho para a busca no site. */
+    onSearchWeb: (() -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -789,6 +816,13 @@ private fun LibraryActions(
                 contentColor = MaterialTheme.colorScheme.onPrimary,
             ) { Icon(Icons.Filled.Add, contentDescription = "Adicionar") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                onSearchWeb?.let { search ->
+                    DropdownMenuItem(
+                        text = { Text("Buscar no Cifra Club") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                        onClick = { menu = false; search() },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("Adicionar música") },
                     leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
@@ -824,6 +858,12 @@ private fun LibraryActions(
     }
 }
 
+/** Busca e linha de recentes: uma embaixo da outra ou, no celular deitado, lado a lado. */
+@Composable
+private fun SearchRow(sideBySide: Boolean, content: @Composable (item: Modifier) -> Unit) {
+    if (sideBySide) Row(verticalAlignment = Alignment.CenterVertically) { content(Modifier.weight(1f)) } else content(Modifier)
+}
+
 /** Duração do efeito ao trocar de aba (igual entre todas as abas). */
 const val TAB_FADE_MS = 250
 
@@ -835,7 +875,9 @@ const val TAB_FADE_MS = 250
 private fun EventPill(
     events: List<com.augusto.cifras.domain.model.Setlist>,
     onOpen: (String) -> Unit,
-    onPlay: (String) -> Unit,
+    /** Nulo no modo editor, sem o botão de tocar. */
+    onPlay: ((String) -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     val pager = androidx.compose.foundation.pager.rememberPagerState { events.size }
     val dateFormat = remember { java.time.format.DateTimeFormatter.ofPattern("dd/MM") }
@@ -843,7 +885,7 @@ private fun EventPill(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        modifier = Modifier.width(400.dp).height(44.dp),
+        modifier = modifier.height(44.dp),
     ) {
         Box {
             androidx.compose.foundation.pager.HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
@@ -867,7 +909,7 @@ private fun EventPill(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.align(Alignment.Center).padding(horizontal = 76.dp),
+                        modifier = Modifier.align(Alignment.Center).padding(horizontal = if (onPlay == null) 60.dp else 76.dp),
                     )
                     Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -875,8 +917,8 @@ private fun EventPill(
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.semantics { contentDescription = "${event.songCount} músicas" },
                         )
-                        Spacer(Modifier.width(8.dp))
-                        androidx.compose.material3.FilledIconButton(
+                        Spacer(Modifier.width(if (onPlay == null) 14.dp else 8.dp))
+                        if (onPlay != null) androidx.compose.material3.FilledIconButton(
                             onClick = { onPlay(event.id) },
                             modifier = Modifier.size(36.dp),
                         ) { Icon(Icons.Filled.PlayArrow, contentDescription = "Tocar ${event.name} em sequência") }

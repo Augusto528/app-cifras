@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.editor
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.FlowRow
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -87,7 +90,7 @@ fun SongEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (state.isNew) "Nova música" else "Editar música", fontWeight = FontWeight.SemiBold) },
+                title = { Text(if (state.isNew) "Nova música" else "Editar música", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = tryClose) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
@@ -156,7 +159,7 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = if (isNarrow()) 1 else 2) {
             OutlinedTextField(
                 value = state.title,
                 onValueChange = viewModel::onTitleChange,
@@ -180,7 +183,7 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
             OutlinedTextField(
                 value = state.originalKey,
                 onValueChange = viewModel::onKeyChange,
-                label = { Text("Tom original") },
+                label = { Text(if (isNarrow()) "Tom" else "Tom original") },
                 placeholder = { Text("Ex.: G, Am, F#") },
                 isError = state.keyError != null,
                 supportingText = state.keyError?.let { msg -> @Composable { Text(msg) } },
@@ -191,7 +194,7 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
             OutlinedTextField(
                 value = state.capo,
                 onValueChange = viewModel::onCapoChange,
-                label = { Text("Capotraste (casa)") },
+                label = { Text(if (isNarrow()) "Capo" else "Capotraste (casa)") },
                 isError = state.capoError != null,
                 supportingText = state.capoError?.let { msg -> @Composable { Text(msg) } },
                 singleLine = true,

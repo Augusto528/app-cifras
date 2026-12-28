@@ -53,13 +53,14 @@ internal fun QuickRow(
     recent: List<RecentItem>,
     mostPlayed: List<RecentItem>,
     onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
     filterButton: @Composable () -> Unit,
 ) {
     var showMostPlayed by rememberSaveable { mutableStateOf(false) }
     val most = showMostPlayed && mostPlayed.isNotEmpty()
     val songs = if (most) mostPlayed else recent
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (songs.isNotEmpty()) {

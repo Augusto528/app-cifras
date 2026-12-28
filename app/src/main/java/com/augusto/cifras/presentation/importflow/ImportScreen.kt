@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.importflow
 
+import androidx.compose.foundation.layout.FlowRow
+import com.augusto.cifras.presentation.components.isNarrow
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.border
@@ -74,6 +76,8 @@ fun ImportScreen(
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val narrow = isNarrow()
+
     LaunchedEffect(state.savedId) { state.savedId?.let(onSaved) }
 
     Scaffold(
@@ -84,8 +88,8 @@ fun ImportScreen(
                     val reviewable = state.links.filter { it.status != LinkStatus.FAILED }
                     Text(
                         when {
-                            review != null -> "Revisar ${reviewable.indexOf(state.links[review]) + 1} de ${reviewable.size}"
-                            state.draft != null -> "Revisar antes de salvar"
+                            review != null -> (if (narrow) "" else "Revisar ") + "${reviewable.indexOf(state.links[review]) + 1} de ${reviewable.size}"
+                            state.draft != null -> if (narrow) "Revisar" else "Revisar antes de salvar"
                             state.batchActive -> "Importar links"
                             else -> "Importar cifra"
                         }
@@ -100,14 +104,14 @@ fun ImportScreen(
                     if (state.draft != null && state.reviewIndex != null) {
                         TextButton(onClick = viewModel::skipCurrent) { Text("Pular") }
                         TextButton(onClick = viewModel::save) {
-                            Icon(Icons.Filled.Check, contentDescription = null)
+                            if (!narrow) Icon(Icons.Filled.Check, contentDescription = null)
                             Text("Salvar", modifier = Modifier.padding(start = 4.dp))
                         }
-                        TextButton(onClick = viewModel::saveAll) { Text("Salvar todas") }
+                        TextButton(onClick = viewModel::saveAll) { Text(if (narrow) "Todas" else "Salvar todas") }
                     } else if (state.draft != null) {
                         TextButton(onClick = viewModel::save) {
                             Icon(Icons.Filled.Check, contentDescription = null)
-                            Text("Salvar na biblioteca", modifier = Modifier.padding(start = 4.dp))
+                            Text(if (narrow) "Salvar" else "Salvar na biblioteca", modifier = Modifier.padding(start = 4.dp))
                         }
                     }
                 },
@@ -223,7 +227,7 @@ private fun InputStep(
                         "seções e tom, e mostra uma prévia para você conferir antes de salvar.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(onClick = { viewModel.paste(readClipboard()) }) {
                         Icon(Icons.Filled.ContentPaste, contentDescription = null)
                         Text("Colar da área de transferência", modifier = Modifier.padding(start = 6.dp))
@@ -233,7 +237,7 @@ private fun InputStep(
                     }
                 }
                 Text(
-                    "Ou leia de uma foto ou de um PDF (o texto é reconhecido no tablet, sem internet). Confira os acordes na prévia.",
+                    "Ou leia de uma foto ou de um PDF (o texto é reconhecido no aparelho, sem internet). Confira os acordes na prévia.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 ScanButtons(state.scanning, onStart = { viewModel.setScanning(true) }, onText = viewModel::fromScan)
@@ -284,7 +288,7 @@ private fun DraftForm(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = if (isNarrow()) 1 else 2) {
             OutlinedTextField(
                 value = draft.title,
                 onValueChange = { v -> viewModel.editDraft { copy(title = v.capitalizeFirst()) } },
@@ -318,7 +322,7 @@ private fun DraftForm(
             OutlinedTextField(
                 value = if (draft.capo > 0) draft.capo.toString() else "",
                 onValueChange = { v -> viewModel.editDraft { copy(capo = v.filter(Char::isDigit).take(2).toIntOrNull() ?: 0) } },
-                label = { Text("Capotraste") },
+                label = { Text(if (isNarrow()) "Capo" else "Capotraste") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.weight(1f),
@@ -363,6 +367,7 @@ private fun DraftForm(
 
 @Composable
 private fun PreviewPane(state: ImportUiState, modifier: Modifier, scrollable: Boolean = true) {
+    val narrow = isNarrow()
     Column(
         modifier
             .then(if (scrollable) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier)
@@ -373,13 +378,13 @@ private fun PreviewPane(state: ImportUiState, modifier: Modifier, scrollable: Bo
             Modifier
                 .fillMaxWidth()
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                .horizontalScroll(rememberScrollState())
+                .then(if (narrow) Modifier else Modifier.horizontalScroll(rememberScrollState()))
                 .padding(16.dp)
         ) {
             if (state.preview.isEmpty) {
                 Text("Nada para mostrar ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
-                ChordSheet(state.preview, fontSize = 16f)
+                ChordSheet(state.preview, fontSize = 16f, wrap = narrow)
             }
         }
     }

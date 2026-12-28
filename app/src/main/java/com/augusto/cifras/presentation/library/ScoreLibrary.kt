@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.runtime.key
@@ -250,7 +251,7 @@ fun ScoreLibrary(
             // Cada categoria começa do topo da lista.
             key(groupTab) {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 160.dp),
+                    columns = GridCells.Adaptive(minSize = if (isNarrow()) 140.dp else 160.dp),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (members == null) 104.dp else 296.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),

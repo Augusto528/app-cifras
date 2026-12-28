@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.settings
 
+import com.augusto.cifras.settings.AppMode
+import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.material.icons.filled.ExpandMore
@@ -106,6 +108,7 @@ fun SettingsScreen(onBack: () -> Unit) {
     var pendingSpeed by remember(settings.defaultScrollSpeed) { mutableFloatStateOf(settings.defaultScrollSpeed) }
 
     var area by rememberSaveable { mutableStateOf(SettingsArea.APARENCIA) }
+    val areas = SettingsArea.entries.filter { settings.mode == AppMode.PRESENTER || !it.stageOnly }
 
     Scaffold(
         topBar = {
@@ -131,6 +134,22 @@ fun SettingsScreen(onBack: () -> Unit) {
                     SettingGroup(area.label)
                     when (area) {
                         SettingsArea.APARENCIA -> {
+                                Option("Modo do app neste aparelho") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AppMode.entries.forEach { mode ->
+                                            FilterChip(
+                                                selected = settings.mode == mode,
+                                                onClick = { scope.launch { repo.setMode(mode) } },
+                                                label = { Text(mode.label) },
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        settings.mode.summary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Option("Tema") {
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ThemeMode.entries.forEach { mode ->
@@ -168,7 +187,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                                     row("Ensaios no calendário", settings.rehearsalColor) { repo.setRehearsalColor(it) }
                                     row("Sistema (configurações, acordes e o resto)", settings.systemAccentColor) { repo.setSystemAccentColor(it) }
                                 }
-                                Option("Prévia na biblioteca") {
+                                // A prévia ao lado só existe na tela larga.
+                                if (!isNarrow()) Option("Prévia na biblioteca") {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         Switch(
                                             checked = settings.librarySplit,
@@ -348,7 +368,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         Modifier.width(240.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        SettingsArea.entries.forEach { a ->
+                        areas.forEach { a ->
                             NavigationDrawerItem(
                                 label = { Text(a.label) },
                                 icon = { Icon(a.icon, contentDescription = null) },
@@ -362,8 +382,8 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    PrimaryScrollableTabRow(selectedTabIndex = area.ordinal) {
-                        SettingsArea.entries.forEach { a ->
+                    PrimaryScrollableTabRow(selectedTabIndex = areas.indexOf(area)) {
+                        areas.forEach { a ->
                             Tab(selected = a == area, onClick = { area = a }, text = { Text(a.label) })
                         }
                     }
@@ -375,12 +395,12 @@ fun SettingsScreen(onBack: () -> Unit) {
 }
 
 /** Áreas das Configurações, na barra lateral. */
-private enum class SettingsArea(val label: String, val icon: ImageVector) {
+private enum class SettingsArea(val label: String, val icon: ImageVector, val stageOnly: Boolean = false) {
     APARENCIA("Aparência", Icons.Filled.Palette),
     CIFRA("Cifra e fonte", Icons.Filled.TextFields),
-    ROLAGEM("Rolagem e palco", Icons.Filled.SwapVert),
+    ROLAGEM("Rolagem e palco", Icons.Filled.SwapVert, stageOnly = true),
     ACORDES("Acordes", Icons.Filled.MusicNote),
-    PEDAL("Pedal", Icons.Filled.Keyboard),
+    PEDAL("Pedal", Icons.Filled.Keyboard, stageOnly = true),
     SINCRONIZACAO("Sincronização", Icons.Filled.CloudSync),
     BACKUP("Backup e restauração", Icons.Filled.Backup),
     ATUALIZACAO("Atualização", Icons.Filled.SystemUpdate),
@@ -394,7 +414,7 @@ private fun PreviewBox(fontSize: Float) {
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
             .padding(16.dp)
     ) {
-        ChordSheet(PREVIEW, fontSize = fontSize)
+        ChordSheet(PREVIEW, fontSize = fontSize, wrap = true)
     }
 }
 

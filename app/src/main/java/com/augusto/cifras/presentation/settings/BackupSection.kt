@@ -87,7 +87,7 @@ fun BackupSection() {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             "Salve todas as músicas, partituras, repertórios e ajustes de cada cifra num arquivo .zip. Guarde-o onde quiser " +
-                "(pasta do tablet, Google Drive, pen drive) e use-o para restaurar ou passar para outro aparelho.",
+                "(pasta do aparelho, Google Drive, pen drive) e use-o para restaurar ou passar para outro aparelho.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -341,7 +341,7 @@ private fun LocalCopiesCard(enabled: Boolean, onRestore: (java.io.File) -> Unit)
     val copies = remember { container.autoBackup.localCopies() }
     Card(Modifier.fillMaxWidth().padding(top = 16.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Cópias no tablet", style = MaterialTheme.typography.titleMedium)
+            Text("Cópias no aparelho", style = MaterialTheme.typography.titleMedium)
             Text(
                 "O app guarda sozinho uma cópia por dia das últimas ${AutoBackup.LOCAL_KEEP} vezes que foi usado. " +
                     "Elas somem se o app for desinstalado; para isso existe o backup no Drive.",

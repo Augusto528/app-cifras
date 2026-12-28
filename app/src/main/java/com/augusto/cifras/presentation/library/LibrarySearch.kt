@@ -49,7 +49,7 @@ object LibrarySearch {
     /** As mais tocadas, da mais para a menos. */
     fun mostPlayed(songs: List<SongSummary>, limit: Int = 10): List<SongSummary> =
         mainVersions(songs).filter { it.playCount > 0 }
-            .sortedWith(compareByDescending<SongSummary> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0 })
+            .sortedWith(compareByDescending<SongSummary> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0L })
             .take(limit)
 
     /** Filtros das partituras, iguais aos das cifras: favoritas, artista e ordem. */
@@ -164,6 +164,6 @@ object LibrarySearch {
 
     fun mostPlayedScores(scores: List<Score>, limit: Int = 10): List<Score> =
         scores.filter { it.playCount > 0 }
-            .sortedWith(compareByDescending<Score> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0 })
+            .sortedWith(compareByDescending<Score> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0L })
             .take(limit)
 }
