@@ -3,8 +3,9 @@
 
     <!--
         Internet só para o navegador de "Buscar no Cifra Club", aberto pelo usuário, para buscar
-        versões novas do app no GitHub ao abrir (sem internet, nada acontece) e para o palco sincronizado
-        entre aparelhos da mesma rede Wi-Fi (sem passar pela internet).
+        versões novas do app no GitHub ao abrir (sem internet, nada acontece), para a sincronização
+        pelo Google Drive (só se for ligada nas Configurações) e para o palco sincronizado entre
+        aparelhos da mesma rede Wi-Fi (sem passar pela internet).
         Biblioteca, cifras, repertórios e backup funcionam 100% offline.
     -->
     <uses-permission android:name="android.permission.INTERNET" />

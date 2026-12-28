@@ -133,6 +133,14 @@ data class AppSettings(
     }
 }
 
+/** Sincronização com outros aparelhos pelo Google Drive. */
+data class DriveSyncConfig(
+    val enabled: Boolean = false,
+    /** Conta do Google em uso. */
+    val email: String? = null,
+    val lastSuccess: Long? = null,
+)
+
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 class SettingsRepository(private val context: Context) {
@@ -173,6 +181,9 @@ class SettingsRepository(private val context: Context) {
         val AUTO_BACKUP_INTERVAL = stringPreferencesKey("auto_backup_interval")
         val AUTO_BACKUP_LAST = longPreferencesKey("auto_backup_last")
         val AUTO_BACKUP_ERROR = stringPreferencesKey("auto_backup_error")
+        val DRIVE_SYNC = booleanPreferencesKey("drive_sync")
+        val DRIVE_SYNC_EMAIL = stringPreferencesKey("drive_sync_email")
+        val DRIVE_SYNC_LAST = longPreferencesKey("drive_sync_last")
     }
 
     /** Configuração e situação do backup automático. */
@@ -199,6 +210,22 @@ class SettingsRepository(private val context: Context) {
             if (time != null) it[Keys.AUTO_BACKUP_LAST] = time
             if (error == null) it.remove(Keys.AUTO_BACKUP_ERROR) else it[Keys.AUTO_BACKUP_ERROR] = error
         }
+    }
+
+    val driveSync: Flow<DriveSyncConfig> = context.dataStore.data.map { prefs ->
+        DriveSyncConfig(prefs[Keys.DRIVE_SYNC] ?: false, prefs[Keys.DRIVE_SYNC_EMAIL], prefs[Keys.DRIVE_SYNC_LAST])
+    }
+
+    suspend fun setDriveSync(enabled: Boolean, email: String?) {
+        context.dataStore.edit {
+            it[Keys.DRIVE_SYNC] = enabled
+            if (email == null) it.remove(Keys.DRIVE_SYNC_EMAIL) else it[Keys.DRIVE_SYNC_EMAIL] = email
+            it.remove(Keys.DRIVE_SYNC_LAST)
+        }
+    }
+
+    suspend fun recordDriveSync(time: Long) {
+        context.dataStore.edit { it[Keys.DRIVE_SYNC_LAST] = time }
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { prefs ->

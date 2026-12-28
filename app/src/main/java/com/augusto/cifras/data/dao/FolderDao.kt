@@ -74,4 +74,10 @@ interface FolderDao {
 
     @Query("DELETE FROM folder_scores WHERE folder_id = :folderId AND score_id = :scoreId")
     suspend fun removeScore(folderId: String, scoreId: String)
+
+    @Query("DELETE FROM folder_songs WHERE song_id = :songId")
+    suspend fun clearSong(songId: String)
+
+    @Query("DELETE FROM folder_scores WHERE score_id = :scoreId")
+    suspend fun clearScore(scoreId: String)
 }

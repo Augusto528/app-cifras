@@ -42,13 +42,17 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         appContainer.updater.checkOnOpen()
+        appContainer.driveSync.open()
     }
 
     override fun onStop() {
         super.onStop()
         // Ao sair do app, grava o backup automático se já for a hora.
         val container = appContainer
-        if (!isChangingConfigurations) container.applicationScope.launch { runCatching { container.autoBackup.runIfDue() } }
+        if (!isChangingConfigurations) {
+            container.driveSync.close()
+            container.applicationScope.launch { runCatching { container.autoBackup.runIfDue() } }
+        }
     }
 
         override fun onNewIntent(intent: Intent) {

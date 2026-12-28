@@ -71,6 +71,20 @@ class AppContainer(private val context: Context) {
     /** Busca e baixa as versões novas publicadas no GitHub. */
     val updater by lazy { com.augusto.cifras.data.update.AppUpdater(context, applicationScope) }
 
+    /** Biblioteca igual nos outros aparelhos, pelo Google Drive. */
+    val driveSync by lazy {
+        com.augusto.cifras.data.sync.DriveSync(
+            database, com.augusto.cifras.data.sync.DriveAuth(context), settingsRepository, applicationScope, { updater.onFreeNetwork() },
+        ) { drive ->
+            com.augusto.cifras.data.sync.SyncEngine(
+                drive,
+                com.augusto.cifras.data.sync.SyncLibrary(database, backupRepository),
+                java.io.File(context.noBackupFilesDir, "sync"),
+                { scoreRepository.folder },
+            )
+        }
+    }
+
     /** Tarefas rápidas ao abrir o app, como completar dados de versões antigas. */
     suspend fun runMaintenance() {
         runCatching { roomSongRepository.backfillSearchText() }
