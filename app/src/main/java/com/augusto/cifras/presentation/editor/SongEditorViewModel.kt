@@ -21,6 +21,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -75,17 +77,22 @@ class SongEditorViewModel(
 
     private val draft = drafts?.let { File(it, "${songId ?: "nova"}.json") }
 
+    /** Gravar e apagar o rascunho, um de cada vez: uma gravação atrasada não traz de volta o que foi descartado. */
+    private val draftLock = Mutex()
+
     /** Grava o rascunho enquanto a pessoa escreve, no máximo uma vez por segundo. */
     private val draftJob = viewModelScope.launch {
         if (drafts != null && draft != null) uiState.filter { it.hasChanges }.conflate().collect {
-            // O estado de agora: o rascunho pode ter sido descartado durante a espera.
-            val state = uiState.value
-            if (state.hasChanges) withContext(Dispatchers.IO) {
-                runCatching {
-                    drafts.mkdirs()
-                    val partial = File(drafts, "${draft.name}.parcial")
-                    partial.writeText(json.encodeToString(state))
-                    partial.renameTo(draft)
+            withContext(Dispatchers.IO) {
+                draftLock.withLock {
+                    // O estado de agora: o rascunho pode ter sido descartado durante a espera.
+                    val state = uiState.value
+                    if (state.hasChanges) runCatching {
+                        drafts.mkdirs()
+                        val partial = File(drafts, "${draft.name}.parcial")
+                        partial.writeText(json.encodeToString(state))
+                        partial.renameTo(draft)
+                    }
                 }
             }
             delay(1_000)
@@ -141,7 +148,9 @@ class SongEditorViewModel(
                     )
                 }
             }
-            if (!useDraft) withContext(Dispatchers.IO) { draft?.delete() }
+            if (!useDraft) withContext(Dispatchers.IO) {
+                draftLock.withLock { if (!uiState.value.hasChanges) draft?.delete() }
+            }
         }
     }
 
