@@ -369,6 +369,7 @@ class ImportViewModel(
             lastPlayedAt = previous?.lastPlayedAt,
             versionGroup = previous?.versionGroup ?: versionOf,
             versionName = previous?.versionName ?: versionOf?.let { "Importada" },
+            studyStatus = previous?.studyStatus,
         )
         if (previous != null) songs.saveEdited(song) else songs.save(song)
         if (previous == null && targetFolderId != null) folders?.addSongs(targetFolderId, listOf(song.id))

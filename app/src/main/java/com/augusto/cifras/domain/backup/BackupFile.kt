@@ -65,6 +65,8 @@ data class BackupSong(
     val audioUri: String? = null,
     /** Separador da tela inicial (id de [BackupGroup]). */
     val groupId: String? = null,
+    /** Situação de estudo: LEARNING, REHEARSING ou READY; nulo = sem situação. */
+    val studyStatus: String? = null,
 ) {
     val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
 }
@@ -137,6 +139,8 @@ data class BackupScore(
     val groupId: String? = null,
     /** Páginas (a partir de 0) na ordem em que são tocadas; vazia = a do PDF. */
     val pageOrder: List<Int> = emptyList(),
+    /** Marcadores para pular a uma página. */
+    val markers: List<com.augusto.cifras.domain.model.ScoreMarker> = emptyList(),
 ) {
     val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
 }

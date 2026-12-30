@@ -217,9 +217,9 @@ fun SettingsScreen(onBack: () -> Unit) {
                                 Option("Fonte da cifra") {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("Monoespaçadas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        FontChips(SheetFont.entries.filter { it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
+                                        FontChips(SheetFont.entries.filter { it.monospace && (it.offered || it == settings.sheetFont) }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
                                         Text("Proporcionais", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        FontChips(SheetFont.entries.filter { !it.monospace }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
+                                        FontChips(SheetFont.entries.filter { !it.monospace && (it.offered || it == settings.sheetFont) }, settings.sheetFont) { f -> scope.launch { repo.setSheetFont(f) } }
                                     }
                                 }
                                 Option("Colunas da cifra") {
@@ -310,6 +310,18 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                }
+                                Option("Fundo do palco") {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Switch(
+                                            checked = settings.stageBlack,
+                                            onCheckedChange = { v -> scope.launch { repo.setStageBlack(v) } },
+                                        )
+                                        Text(
+                                            if (settings.stageBlack) "Sempre preto" else "Igual ao tema do app",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
                                 }
                                 Option("Contagem antes da rolagem") {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

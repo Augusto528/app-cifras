@@ -63,4 +63,22 @@ class LibrarySearchTest {
         assertEquals(listOf("c", "a", "b"), LibrarySearch.filterScores(scores, LibraryFilters(sort = LibrarySort.RECENT)).map { it.id })
         assertEquals(listOf("Pachelbel", "Ravel", "Schubert"), LibrarySearch.artistsOf(scores.map { it.artist } + " ravel "))
     }
+
+    @Test
+    fun forgottenSongsAreTheOnesPlayedLongAgo() {
+        val day = 24 * 60 * 60 * 1000L
+        val now = 1000 * day
+        fun played(id: String, daysAgo: Long?, count: Int) =
+            SongSummary(id, id, "", null, false, 0, playCount = count, lastPlayedAt = daysAgo?.let { now - it * day })
+        val list = listOf(played("nunca", null, 0), played("ontem", 1, 9), played("pouco", 200, 1), played("muito", 60, 5))
+        assertEquals(listOf("muito", "pouco"), LibrarySearch.forgotten(list, now).map { it.id })
+        assertEquals("há 2 meses", LibrarySearch.ago(now - 60 * day, now))
+        assertEquals("há 1 ano", LibrarySearch.ago(now - 400 * day, now))
+    }
+
+    @Test
+    fun filtersByStudyStatus() {
+        val list = songs.map { if (it.id == "2") it.copy(studyStatus = com.augusto.cifras.domain.model.StudyStatus.LEARNING) else it }
+        assertEquals(listOf("2"), LibrarySearch.filter(list, LibraryFilters(status = com.augusto.cifras.domain.model.StudyStatus.LEARNING)).map { it.id })
+    }
 }

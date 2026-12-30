@@ -1,5 +1,6 @@
 package com.augusto.cifras.data.repository
 
+import com.augusto.cifras.domain.model.ScoreMarker
 import com.augusto.cifras.domain.model.SongContent
 import com.augusto.cifras.domain.model.SongInk
 import kotlinx.serialization.json.Json
@@ -23,4 +24,9 @@ object SongContentJson {
     fun decodeInk(text: String): SongInk =
         if (text.isBlank()) SongInk.EMPTY
         else runCatching { json.decodeFromString(SongInk.serializer(), text) }.getOrDefault(SongInk.EMPTY)
+
+    fun encodeMarkers(markers: List<ScoreMarker>): String = if (markers.isEmpty()) "" else json.encodeToString(markers)
+
+    fun decodeMarkers(text: String): List<ScoreMarker> =
+        if (text.isBlank()) emptyList() else runCatching { json.decodeFromString<List<ScoreMarker>>(text) }.getOrDefault(emptyList())
 }

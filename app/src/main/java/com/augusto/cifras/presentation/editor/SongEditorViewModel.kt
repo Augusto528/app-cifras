@@ -207,6 +207,7 @@ class SongEditorViewModel(
                 scoreId = base?.scoreId,
                 audioUri = base?.audioUri,
                 groupId = base?.groupId,
+                studyStatus = base?.studyStatus,
             )
             if (base == null) repository.save(song) else repository.saveEdited(song)
             // Música nova criada com uma pasta aberta: entra nela também.

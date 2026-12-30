@@ -75,11 +75,12 @@ fun EntryNoteBanner(note: String, modifier: Modifier = Modifier) {
 
 /** "A seguir: ..." no fim da cifra, para já saber qual é a próxima. */
 @Composable
-fun NextUp(title: String, modifier: Modifier = Modifier) {
+fun NextUp(next: NextItem, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth()) {
         HorizontalDivider(Modifier.padding(bottom = 12.dp))
         Text("A seguir", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(next.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        next.change?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
     }
 }
 

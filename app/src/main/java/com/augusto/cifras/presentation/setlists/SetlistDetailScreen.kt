@@ -61,6 +61,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -246,9 +247,8 @@ fun SetlistDetailScreen(
                             val root = state.library.firstOrNull { it.id == id }?.versionRoot
                             state.library.filter { root != null && it.versionRoot == root }
                         }.orEmpty()
-                        val shownKey = entry.originalKey?.takeIf { it.isNotBlank() }?.let { key ->
-                            com.augusto.cifras.domain.music.Transposer.transposeKey(key, entry.playedSteps, com.augusto.cifras.domain.music.AccidentalPreference.AUTO) ?: key
-                        }
+                        val shownKey = entry.playedKey
+                        val change = reorder.order.take(index).lastOrNull { !it.isSeparator }?.let(entry::changeFrom)
                         Surface(
                             onClick = { onPlay(entry, playIndex) },
                             shape = CardShape,
@@ -281,6 +281,12 @@ fun SetlistDetailScreen(
                                 ).joinToString(" · ")
                                 if (sub.isNotEmpty()) {
                                     Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                change?.let {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.SwapHoriz, contentDescription = "Muda da anterior:", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 4.dp))
+                                    }
                                 }
                                 entry.note?.let { note ->
                                     Text(

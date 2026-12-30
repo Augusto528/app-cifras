@@ -51,6 +51,8 @@ data class SongEntity(
     @ColumnInfo(name = "audio_uri") val audioUri: String? = null,
     /** Separador da tela inicial onde a música aparece; nulo = sem separador. */
     @ColumnInfo(name = "group_id") val groupId: String? = null,
+    /** Nome de [com.augusto.cifras.domain.model.StudyStatus]; nulo = sem situação. */
+    @ColumnInfo(name = "study_status") val studyStatus: String? = null,
 )
 
 /** Projeção leve usada nas listas. */
@@ -71,4 +73,5 @@ data class SongSummaryRow(
     val bpm: Int? = null,
     @ColumnInfo(name = "chord_text") val chordText: String? = null,
     @ColumnInfo(name = "group_id") val groupId: String? = null,
+    @ColumnInfo(name = "study_status") val studyStatus: String? = null,
 )

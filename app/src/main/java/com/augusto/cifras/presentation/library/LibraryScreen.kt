@@ -111,6 +111,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
 import com.augusto.cifras.domain.model.SongSummary
+import com.augusto.cifras.domain.model.StudyStatus
+import com.augusto.cifras.presentation.components.StudyStatusDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,6 +151,7 @@ fun LibraryScreen(
     var managingGroups by remember { mutableStateOf(false) }
     var renamingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
     var deletingGroup by remember { mutableStateOf<com.augusto.cifras.domain.model.LibraryGroup?>(null) }
+    var choosingStatus by remember { mutableStateOf<SongSummary?>(null) }
     var syncDialog by remember { mutableStateOf(false) }
     // Aba de categoria escolhida (vale para cifras e partituras); só no início e sem pesquisa.
     var groupTab by rememberSaveable { mutableStateOf<String?>(null) }
@@ -329,8 +332,8 @@ fun LibraryScreen(
                     QuickRow(
                         if (atRoot) LibrarySearch.recentScores(state.allScores).map { RecentItem(it.id, it.title, null, it.playCount) } else emptyList(),
                         if (atRoot) LibrarySearch.mostPlayedScores(state.allScores).map { RecentItem(it.id, it.title, null, it.playCount) } else emptyList(),
-                        openScore,
-                        rowItem,
+                        onOpen = openScore,
+                        modifier = rowItem,
                     ) {
                         FilterButton(
                             scoreFilters,
@@ -381,6 +384,7 @@ fun LibraryScreen(
                     QuickRow(
                         if (atRoot) state.recent.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) } else emptyList(),
                         if (atRoot) state.mostPlayed.map { RecentItem(it.id, it.title, it.originalKey, it.playCount) } else emptyList(),
+                        if (atRoot) state.forgotten.map { RecentItem(it.id, it.title, LibrarySearch.ago(it.lastPlayedAt ?: 0, System.currentTimeMillis()), it.playCount) } else emptyList(),
                         openSong,
                         rowItem,
                     ) {
@@ -389,6 +393,7 @@ fun LibraryScreen(
                             viewModel::setFilters,
                             artists = state.artists,
                             keys = state.keys,
+                            withStatus = true,
                             countText = "${state.songs.size} de ${state.totalCount}",
                         )
                     }
@@ -436,6 +441,7 @@ fun LibraryScreen(
                                 selection = selection,
                                 open = preview == songPreview(song.id),
                                 onMoveToGroup = { groupTarget = Targets(listOf(song.id), emptyList()) },
+                                onStatus = { choosingStatus = song },
                             )
                     }
                     val grid: @Composable (Modifier) -> Unit = { gridModifier ->
@@ -504,6 +510,9 @@ fun LibraryScreen(
         )
     }
 
+    choosingStatus?.let { song ->
+        StudyStatusDialog(song.studyStatus, onPick = { viewModel.setStudyStatus(song.id, it); choosingStatus = null }, onDismiss = { choosingStatus = null })
+    }
     pendingDelete?.let { song ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -649,6 +658,21 @@ fun LibraryScreen(
     }
 }
 
+/** Situação de estudo no cartão; "Pronta" chama menos atenção que o que falta estudar. */
+@Composable
+private fun StatusTag(status: StudyStatus) {
+    val pending = status != StudyStatus.READY
+    Text(
+        status.label,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (pending) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        modifier = Modifier
+            .background(if (pending) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
 @Composable
 private fun SongCard(
     song: SongSummary,
@@ -664,6 +688,7 @@ private fun SongCard(
     /** Se é a cifra aberta na prévia ao lado. */
     open: Boolean = false,
     onMoveToGroup: () -> Unit = {},
+    onStatus: () -> Unit,
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     val selected = song.id in selection.songs
@@ -691,7 +716,7 @@ private fun SongCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val hasDetails = song.artist.isNotBlank() || folderColors.isNotEmpty() || versions > 1 ||
+                val hasDetails = song.artist.isNotBlank() || folderColors.isNotEmpty() || versions > 1 || song.studyStatus != null ||
                     (song.versionName != null && song.versionGroup != null)
                 if (hasDetails) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Bolinhas com a cor das pastas onde a música está.
@@ -711,6 +736,7 @@ private fun SongCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    song.studyStatus?.let { StatusTag(it) }
                     if (versions > 1) {
                         Text(
                             "$versions versões",
@@ -754,6 +780,7 @@ private fun SongCard(
                     }
                     DropdownMenuItem(text = { Text("Adicionar à pasta") }, onClick = { menuOpen = false; onAddToFolder() })
                     DropdownMenuItem(text = { Text("Categoria") }, onClick = { menuOpen = false; onMoveToGroup() })
+                    DropdownMenuItem(text = { Text("Situação") }, onClick = { menuOpen = false; onStatus() })
                     onRemoveFromFolder?.let { remove ->
                         DropdownMenuItem(text = { Text("Tirar desta pasta") }, onClick = { menuOpen = false; remove() })
                     }

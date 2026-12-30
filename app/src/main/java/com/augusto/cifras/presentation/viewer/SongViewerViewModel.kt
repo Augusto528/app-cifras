@@ -35,6 +35,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Próximo item do repertório e o que muda até ele (tom, capo). */
+data class NextItem(val title: String, val change: String?)
+
 data class SongViewerUiState(
     val isLoading: Boolean = true,
     val notFound: Boolean = false,
@@ -67,7 +70,7 @@ data class SongViewerUiState(
     /** Partes recolhidas salvas neste item do repertório; nulo fora de repertório. */
     val entryCollapsed: Set<Int>? = null,
     /** Título do próximo item do repertório ou da pasta. */
-    val nextTitle: String? = null,
+    val next: NextItem? = null,
     /** Versões desta música (a principal primeiro); vazia quando só existe uma. */
     val versions: List<Song> = emptyList(),
     /** Tocando uma pasta em sequência (e não um repertório). */
@@ -206,16 +209,18 @@ class SongViewerViewModel(
         if (setlistId == null) null else list.getOrNull(i)
     }
 
-    /** Título do item seguinte, para o aviso no fim da música. */
-    private val nextTitle: Flow<String?> = combine(entries, index) { list, i -> list.getOrNull(i + 1)?.title }
+    /** Item seguinte, para o aviso no fim da música. */
+    private val nextItem: Flow<NextItem?> = combine(entries, index) { list, i ->
+        list.getOrNull(i + 1)?.let { next -> NextItem(next.title, if (setlistId == null) null else list.getOrNull(i)?.let(next::changeFrom)) }
+    }
 
     private val versions: Flow<List<Song>> = loaded.flatMapLatest { item ->
         val song = item.song ?: return@flatMapLatest flowOf(emptyList())
         songs.observeVersions(song.versionRoot).map { if (it.size > 1) it else emptyList() }
     }
 
-    private data class Extras(val next: String?, val versions: List<Song>)
-    private val extras: Flow<Extras> = combine(nextTitle, versions) { n, v -> Extras(n, v) }
+    private data class Extras(val next: NextItem?, val versions: List<Song>)
+    private val extras: Flow<Extras> = combine(nextItem, versions) { n, v -> Extras(n, v) }
 
     val uiState: StateFlow<SongViewerUiState> =
         combine(
@@ -229,7 +234,7 @@ class SongViewerViewModel(
             if (item.score != null) {
                 SongViewerUiState(
                     isLoading = false, score = item.score, settings = settings, setlist = pos,
-                    entryNote = entry?.note, nextTitle = extra.next, playingFolder = folderId != null,
+                    entryNote = entry?.note, next = extra.next, playingFolder = folderId != null,
                     linkedSongId = item.linkedSongId,
                 )
             } else if (song == null && setlistId != null && pos == null) {
@@ -273,7 +278,7 @@ class SongViewerViewModel(
                     scrollSpeed = song.scrollSpeed ?: settings.defaultScrollSpeed,
                     entryNote = entry?.note,
                     entryCollapsed = ownEntry?.collapsed,
-                    nextTitle = extra.next,
+                    next = extra.next,
                     versions = extra.versions,
                     playingFolder = folderId != null,
                     linkedScoreId = item.linkedScoreId,
@@ -412,6 +417,16 @@ class SongViewerViewModel(
     fun setScorePage(page: Int) {
         val score = uiState.value.score ?: return
         viewModelScope.launch { scores.setLastPage(score.id, page) }
+    }
+
+    fun setScoreMarkers(markers: List<com.augusto.cifras.domain.model.ScoreMarker>) {
+        val score = uiState.value.score ?: return
+        viewModelScope.launch { scores.setMarkers(score.id, markers) }
+    }
+
+    fun setStudyStatus(status: com.augusto.cifras.domain.model.StudyStatus?) {
+        val song = uiState.value.song ?: return
+        viewModelScope.launch { songs.setStudyStatus(song.id, status) }
     }
 
     fun setScoreOrder(order: List<Int>) {

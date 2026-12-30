@@ -172,7 +172,7 @@ class BackupRepository(
             songs = songs.map { e ->
                 val b = e.toDomain().toBackup(songFolders[e.id].orEmpty())
                 if (onlySetlist == null) b
-                else b.copy(versionGroup = null, versionName = null, groupId = null, audioUri = null)
+                else b.copy(versionGroup = null, versionName = null, groupId = null, audioUri = null, studyStatus = null)
             },
             setlists = setlists.map { s ->
                 BackupSetlist(
@@ -204,6 +204,7 @@ class BackupRepository(
                     lastPlayedAt = it.lastPlayedAt,
                     groupId = if (onlySetlist != null) null else it.groupId,
                     pageOrder = it.pageOrder,
+                    markers = it.markers,
                 )
             },
             folders = if (onlySetlist != null) emptyList() else folders?.getAll().orEmpty().map { BackupFolder(it.id, it.name, it.parentId, it.createdAt, it.color, it.position) },
@@ -350,7 +351,7 @@ class BackupRepository(
         folderIds = folderIds,
         listenUrl = listenUrl, playCount = playCount, lastPlayedAt = lastPlayedAt,
         versionGroup = versionGroup, versionName = versionName,
-        scoreId = scoreId, audioUri = audioUri, groupId = groupId,
+        scoreId = scoreId, audioUri = audioUri, groupId = groupId, studyStatus = studyStatus?.name,
     )
 
     /** Copia as gravações do backup para as músicas restauradas (pelo id que ficaram). */
@@ -396,6 +397,7 @@ class BackupRepository(
             listenUrl = listenUrl, playCount = playCount.coerceAtLeast(0), lastPlayedAt = lastPlayedAt,
             versionGroup = versionGroup?.takeIf { it != id }, versionName = versionName,
             scoreId = scoreId, audioUri = audioUri, groupId = groupId,
+            studyStatus = com.augusto.cifras.domain.model.StudyStatus.of(studyStatus),
         ).toEntity()
     }
 
@@ -437,6 +439,7 @@ class BackupRepository(
                     lastPlayedAt = b.lastPlayedAt,
                     groupId = b.groupId,
                     pageOrder = b.pageOrder,
+                    markers = b.markers,
                 )
             )
             map[b.id] = b.id

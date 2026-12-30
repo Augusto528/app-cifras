@@ -1,5 +1,17 @@
 package com.augusto.cifras.domain.model
 
+/** Em que pé está uma música para quem estuda. O nome vai no banco e no backup. */
+enum class StudyStatus(val label: String) {
+    LEARNING("Aprender"),
+    REHEARSING("Ensaiando"),
+    READY("Pronta"),
+    ;
+
+    companion object {
+        fun of(name: String?): StudyStatus? = entries.firstOrNull { it.name == name }
+    }
+}
+
 data class Song(
     val id: String,
     val title: String,
@@ -43,6 +55,7 @@ data class Song(
     val audioUri: String? = null,
     /** Separador da tela inicial. */
     val groupId: String? = null,
+    val studyStatus: StudyStatus? = null,
 ) {
     /** Grupo de versões a que a música pertence (o id da principal). */
     val versionRoot: String get() = versionGroup ?: id
@@ -70,6 +83,7 @@ data class SongSummary(
     /** Acordes que a música usa (como escritos, sem repetir). */
     val chords: Set<String> = emptySet(),
     val groupId: String? = null,
+    val studyStatus: StudyStatus? = null,
 ) {
     val versionRoot: String get() = versionGroup ?: id
     val isMainVersion: Boolean get() = versionGroup == null

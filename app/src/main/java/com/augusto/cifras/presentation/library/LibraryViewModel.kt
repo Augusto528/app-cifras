@@ -34,6 +34,8 @@ data class LibraryUiState(
     val totalCount: Int = 0,
     val recent: List<SongSummary> = emptyList(),
     val mostPlayed: List<SongSummary> = emptyList(),
+    /** Já tocadas, mas não nos últimos dois meses. */
+    val forgotten: List<SongSummary> = emptyList(),
     /** Número de versões das músicas que têm mais de uma (chave = id da principal). */
     val versionCounts: Map<String, Int> = emptyMap(),
     /** Pasta aberta; nula = início da biblioteca. */
@@ -130,6 +132,7 @@ class LibraryViewModel(
                 totalCount = src.songs.size,
                 recent = LibrarySearch.recent(src.songs),
                 mostPlayed = LibrarySearch.mostPlayed(src.songs),
+                forgotten = LibrarySearch.forgotten(src.songs, System.currentTimeMillis()),
                 versionCounts = LibrarySearch.versionCounts(src.songs),
                 folderId = folderId,
                 path = tree.path(folderId),
@@ -190,6 +193,10 @@ class LibraryViewModel(
 
     fun deleteGroup(id: String) {
         viewModelScope.launch { groupRepo?.delete(id) }
+    }
+
+    fun setStudyStatus(id: String, status: com.augusto.cifras.domain.model.StudyStatus?) {
+        viewModelScope.launch { repository.setStudyStatus(id, status) }
     }
 
     fun openFolder(id: String?) {
