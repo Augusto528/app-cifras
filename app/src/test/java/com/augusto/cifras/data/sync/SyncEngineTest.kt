@@ -53,7 +53,7 @@ class SyncEngineTest {
         val backup = BackupRepository(db, null, scores, root, FolderRepository(db.folderDao()), LibraryGroupRepository(db.groupDao()))
         var engine = newEngine()
 
-        fun newEngine() = SyncEngine(DriveClient(drive.url) { "chave" }, SyncLibrary(db, backup) { now }, File(root, "sync"), { scores.folder }) { now }
+        fun newEngine() = SyncEngine(DriveClient(drive.url) { "chave" }, SyncLibrary(db, backup) { now }, File(root, "sync"), { scores.folder }, File(root, "memos")) { now }
 
         suspend fun sync(pdfs: Boolean = true): SyncOutcome { now += 1000; return engine.sync(libraryChanged = true, withPdfs = pdfs) }
 
@@ -154,7 +154,7 @@ class SyncEngineTest {
     @Test
     fun `sem Wi-Fi a partitura aparece e o PDF chega depois`() = runBlocking {
         fill(); tablet.sync()
-        assertEquals(1, phone.sync(pdfs = false).pendingPdfs)
+        assertEquals(1, phone.sync(pdfs = false).pendingFiles)
         assertNotNull(phone.db.scoreDao().getById("p"))
         assertFalse(phone.pdf("p").exists())
         assertEquals(SyncOutcome(0, 1), phone.sync())
@@ -174,5 +174,47 @@ class SyncEngineTest {
         both()
         assertEquals(2, phone.db.songDao().count())
         assertEquals(2, tablet.db.songDao().count())
+    }
+
+    private fun Device.memo(song: String, time: Long) = File(root, "memos/$song/memo-$time.m4a")
+    private fun Device.record(song: String, time: Long) = memo(song, time).apply { parentFile!!.mkdirs(); writeText("som $time"); setLastModified(time) }
+
+    @Test
+    fun `gravacoes passam de um aparelho ao outro e a exclusao tambem`() = runBlocking {
+        fill(); now = 10_000_000; tablet.record("a", 1000); tablet.record("a", 2000); both()
+        assertEquals("som 1000", phone.memo("a", 1000).readText())
+        assertEquals(1000, phone.memo("a", 1000).lastModified())
+        phone.memo("a", 1000).delete(); phone.record("b", 3000)
+        both()
+        assertFalse(tablet.memo("a", 1000).exists())
+        assertTrue(tablet.memo("a", 2000).exists())
+        assertTrue(tablet.memo("b", 3000).exists())
+        assertEquals(2, drive.names().count { it.startsWith("gravacao_") })
+    }
+
+    @Test
+    fun `gravacao em andamento espera e a pasta do Drive apagada nao apaga nada daqui`() = runBlocking {
+        fill(); now = 10_000_000; tablet.record("a", now)
+        assertEquals(1, tablet.sync().pendingFiles)
+        now += 120_000
+        assertEquals(0, tablet.sync().pendingFiles)
+        phone.sync()
+        drive.files.clear()
+        both()
+        assertTrue(tablet.root.resolve("memos/a").list()!!.size == 1)
+        assertTrue(phone.root.resolve("memos/a").list()!!.size == 1)
+        assertEquals(1, drive.names().count { it.startsWith("gravacao_") })
+    }
+
+    @Test
+    fun `excluir a musica guarda a gravacao ate a lixeira vencer`() = runBlocking {
+        fill(); now = 10_000_000; tablet.record("a", 1000); both()
+        phone.db.songDao().deleteById("a")
+        both()
+        assertTrue(tablet.memo("a", 1000).exists())
+        assertEquals(1, drive.names().count { it.startsWith("gravacao_") })
+        now += 31L * 24 * 60 * 60 * 1000
+        both()
+        assertEquals(0, drive.names().count { it.startsWith("gravacao_") })
     }
 }

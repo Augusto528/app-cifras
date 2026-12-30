@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.augusto.cifras.appContainer
 import com.augusto.cifras.data.audio.Memo
 import kotlinx.coroutines.delay
@@ -180,7 +181,9 @@ private fun AudioPlayer(uri: String, onChange: () -> Unit, onRemove: () -> Unit)
 private fun MemoRecorder(songId: String) {
     val context = LocalContext.current
     val store = context.appContainer.memos
-    var memos by remember(songId) { mutableStateOf(store.list(songId)) }
+    // Gravações que chegam de outro aparelho com a tela aberta aparecem na hora.
+    val arrivals by context.appContainer.driveSync.arrivals.collectAsStateWithLifecycle()
+    var memos by remember(songId, arrivals) { mutableStateOf(store.list(songId)) }
     var recorder by remember { mutableStateOf<MediaRecorder?>(null) }
     var recordingSince by remember { mutableStateOf<Long?>(null) }
     var playingMemo by remember { mutableStateOf<Memo?>(null) }

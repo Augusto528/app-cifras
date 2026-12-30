@@ -37,8 +37,8 @@ data class DriveSyncStatus(
     val error: String? = null,
     /** O Google pede autorização de novo. */
     val needsConsent: Boolean = false,
-    /** PDFs esperando o Wi-Fi. */
-    val pendingPdfs: Int = 0,
+    /** Partituras e gravações esperando o Wi-Fi. */
+    val pendingFiles: Int = 0,
 )
 
 /**
@@ -65,7 +65,7 @@ class DriveSync(
     private val _status = MutableStateFlow(DriveSyncStatus())
     val status: StateFlow<DriveSyncStatus> = _status.asStateFlow()
 
-    /** Aumenta quando chegam PDFs, para as capas das partituras aparecerem. */
+    /** Aumenta quando chegam arquivos, para as capas das partituras e as gravações aparecerem. */
     private val _arrivals = MutableStateFlow(0)
     val arrivals: StateFlow<Int> = _arrivals.asStateFlow()
 
@@ -141,9 +141,9 @@ class DriveSync(
                 }
             }
             result.onSuccess { done ->
-                if (done.downloadedPdfs > 0) _arrivals.update { it + 1 }
+                if (done.downloadedFiles > 0) _arrivals.update { it + 1 }
                 settings.recordDriveSync(System.currentTimeMillis())
-                _status.value = DriveSyncStatus(pendingPdfs = done.pendingPdfs)
+                _status.value = DriveSyncStatus(pendingFiles = done.pendingFiles)
             }.onFailure { e ->
                 changed.set(true)
                 _status.update { it.copy(running = false, error = message(e), needsConsent = e is NeedsConsentException) }

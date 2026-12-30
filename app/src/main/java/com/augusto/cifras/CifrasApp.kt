@@ -89,6 +89,7 @@ class AppContainer(private val context: Context) {
                 com.augusto.cifras.data.sync.SyncLibrary(database, backupRepository),
                 java.io.File(context.noBackupFilesDir, "sync"),
                 { scoreRepository.folder },
+                java.io.File(context.filesDir, "memos"),
             )
         }
     }

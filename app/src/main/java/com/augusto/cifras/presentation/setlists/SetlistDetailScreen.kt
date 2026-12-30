@@ -61,6 +61,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
@@ -129,6 +130,8 @@ fun SetlistDetailScreen(
     var exporting by remember { mutableStateOf(false) }
     var dating by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
+    var showingQr by remember { mutableStateOf(false) }
+    if (showingQr) SetlistQrDialog(setlistId, state.name, onDismiss = { showingQr = false })
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -167,6 +170,12 @@ fun SetlistDetailScreen(
                                     onClick = { moreMenu = false; exporting = true },
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text("Passar por QR code") },
+                                leadingIcon = { Icon(Icons.Filled.QrCode, contentDescription = null) },
+                                enabled = hasItems,
+                                onClick = { moreMenu = false; showingQr = true },
+                            )
                             DropdownMenuItem(
                                 text = { Text("Renomear") },
                                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },

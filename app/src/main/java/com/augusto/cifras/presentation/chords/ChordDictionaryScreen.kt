@@ -1,5 +1,7 @@
 package com.augusto.cifras.presentation.chords
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.height
@@ -69,6 +71,8 @@ private val ROOTS = listOf("C", "C#", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChordDictionaryScreen(onBack: () -> Unit, onOpenSettings: () -> Unit = {}) {
+    var tuning by remember { mutableStateOf(false) }
+    if (tuning) TunerDialog(onDismiss = { tuning = false })
     val repo = LocalContext.current.appContainer.settingsRepository
     val settings by repo.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val scope = rememberCoroutineScope()
@@ -85,7 +89,13 @@ fun ChordDictionaryScreen(onBack: () -> Unit, onOpenSettings: () -> Unit = {}) {
             TopAppBar(
                 // É uma aba da barra de baixo: sem seta de voltar.
                 title = { Text("Acordes", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) },
-                actions = { SettingsAction(onOpenSettings) },
+                actions = {
+                    TextButton(onClick = { tuning = true }) {
+                        Icon(Icons.Filled.GraphicEq, contentDescription = null)
+                        Text("Afinador", modifier = Modifier.padding(start = 6.dp))
+                    }
+                    SettingsAction(onOpenSettings)
+                },
             )
         },
     ) { padding ->
