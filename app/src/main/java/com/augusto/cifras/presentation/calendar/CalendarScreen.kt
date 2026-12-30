@@ -30,7 +30,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material3.FilterChip
+import com.augusto.cifras.domain.model.LiturgicalDay
+import com.augusto.cifras.domain.model.Liturgy
+import com.augusto.cifras.domain.model.YearSummary
+import com.augusto.cifras.settings.ReminderTime
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -97,10 +105,12 @@ data class CalendarUiState(
     val setlists: List<Setlist> = emptyList(),
     val eventColor: Long = PaletteColor.BLUE.argb,
     val rehearsalColor: Long = PaletteColor.GREEN.argb,
+    val liturgy: Boolean = false,
+    val reminder: ReminderTime = ReminderTime.OFF,
 )
 
 class CalendarViewModel(
-    setlists: SetlistRepository,
+    private val setlists: SetlistRepository,
     private val rehearsals: RehearsalDao,
     private val settings: SettingsRepository,
     private val deletions: Deletions,
@@ -121,11 +131,26 @@ class CalendarViewModel(
             )
         }
         // No mesmo dia, a tocada vem antes dos ensaios.
-        CalendarUiState((shows + practices).groupBy { it.day }, lists, s.eventColor, s.rehearsalColor)
+        CalendarUiState((shows + practices).groupBy { it.day }, lists, s.eventColor, s.rehearsalColor, s.liturgy, s.reminder)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalendarUiState())
 
     fun save(rehearsal: RehearsalEntity) {
         viewModelScope.launch { rehearsals.upsert(rehearsal) }
+    }
+
+    fun setLiturgy(on: Boolean) {
+        viewModelScope.launch { settings.setLiturgy(on) }
+    }
+
+    fun setReminder(time: ReminderTime) {
+        viewModelScope.launch { settings.setReminder(time) }
+    }
+
+    suspend fun summary(year: Int): YearSummary {
+        val today = todayEpochDay()
+        val from = LocalDate.of(year, 1, 1).toEpochDay()
+        val to = minOf(LocalDate.of(year, 12, 31).toEpochDay(), today)
+        return YearSummary.of(year, today, uiState.value.byDay.values.flatten(), setlists.playedBetween(from, to))
     }
 
     fun delete(id: String) {
@@ -162,6 +187,8 @@ fun CalendarScreen(onBack: () -> Unit, onOpenSetlist: (String) -> Unit) {
     var selected by rememberSaveable { mutableStateOf(today) }
     var editing by remember { mutableStateOf<RehearsalEntity?>(null) }
     var coloring by remember { mutableStateOf<Boolean?>(null) } // true = ensaios, false = tocadas
+    var reminding by remember { mutableStateOf(false) }
+    var summarizing by remember { mutableStateOf(false) }
     val shown = YearMonth.parse(month)
 
     Scaffold(
@@ -172,6 +199,13 @@ fun CalendarScreen(onBack: () -> Unit, onOpenSetlist: (String) -> Unit) {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar") }
                 },
                 actions = {
+                    IconButton(onClick = { summarizing = true }) { Icon(Icons.Filled.BarChart, contentDescription = "Resumo do ano") }
+                    IconButton(onClick = { reminding = true }) {
+                        Icon(
+                            if (state.reminder == ReminderTime.OFF) Icons.Filled.NotificationsNone else Icons.Filled.NotificationsActive,
+                            contentDescription = "Lembretes",
+                        )
+                    }
                     TextButton(onClick = { month = YearMonth.now().toString(); selected = today }) { Text("Hoje") }
                 },
             )
@@ -186,7 +220,7 @@ fun CalendarScreen(onBack: () -> Unit, onOpenSetlist: (String) -> Unit) {
                     onNext = { month = shown.plusMonths(1).toString() },
                 )
                 MonthGrid(shown, state, today, selected) { selected = it }
-                Legend(state, onColor = { coloring = it })
+                Legend(state, onColor = { coloring = it }, onLiturgy = { viewModel.setLiturgy(!state.liturgy) })
             }
         }
         val onEdit: (CalendarEvent) -> Unit = { e ->
@@ -225,6 +259,8 @@ fun CalendarScreen(onBack: () -> Unit, onOpenSetlist: (String) -> Unit) {
         }
     }
 
+    if (reminding) ReminderDialog(state.reminder, onPick = viewModel::setReminder, onDismiss = { reminding = false })
+    if (summarizing) YearSummaryDialog(LocalDate.ofEpochDay(today).year, viewModel::summary, onDismiss = { summarizing = false })
     editing?.let { r ->
         RehearsalDialog(
             initial = r,
@@ -314,8 +350,10 @@ private fun DayCell(
     modifier: Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val feast = remember(date, state.liturgy) { if (state.liturgy) Liturgy.of(date).takeIf { it.feast } else null }
     val described = buildString {
         append(date.format(DateTimeFormatter.ofPattern("d 'de' MMMM", BR)))
+        feast?.let { append(", ").append(it.name) }
         events.forEach { append(", ").append(if (it.isRehearsal) "ensaio " else "tocada ").append(it.title) }
     }
     BoxWithConstraints(
@@ -366,13 +404,21 @@ private fun DayCell(
                 }
             }
         }
+        // Domingos, festas e solenidades: um traço na cor litúrgica, embaixo do dia.
+        feast?.let {
+            Box(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp).width(20.dp).height(4.dp)
+                    .background(Color(it.color.argb).copy(alpha = if (inMonth) 1f else 0.4f), CircleShape)
+                    .border(0.5.dp, scheme.outline.copy(alpha = if (inMonth) 1f else 0.4f), CircleShape),
+            )
+        }
     }
 }
 
 /** Legenda das cores; tocar muda a cor. */
 @Composable
-private fun Legend(state: CalendarUiState, onColor: (Boolean) -> Unit) {
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Legend(state: CalendarUiState, onColor: (Boolean) -> Unit, onLiturgy: () -> Unit) {
+    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(false to "Tocadas", true to "Ensaios").forEach { (rehearsal, label) ->
             Row(
                 Modifier
@@ -385,6 +431,7 @@ private fun Legend(state: CalendarUiState, onColor: (Boolean) -> Unit) {
                 Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 6.dp))
             }
         }
+        FilterChip(selected = state.liturgy, onClick = onLiturgy, label = { Text("Litúrgico") })
     }
 }
 
@@ -402,6 +449,7 @@ private fun DayPanel(
 ) {
     Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(eventDateText(day, today).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (state.liturgy) LiturgyLine(remember(day) { Liturgy.of(LocalDate.ofEpochDay(day)) })
         if (events.isEmpty()) {
             Text("Nada marcado neste dia.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -409,6 +457,22 @@ private fun DayPanel(
         FilledTonalButton(onClick = onNew) {
             Icon(Icons.Filled.Add, contentDescription = null)
             Text("Marcar ensaio", modifier = Modifier.padding(start = 6.dp))
+        }
+    }
+}
+
+/** "3º Domingo do Advento", com a cor litúrgica e o ano das leituras. */
+@Composable
+private fun LiturgyLine(day: LiturgicalDay) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(14.dp).background(Color(day.color.argb), CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(day.name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "Cor: ${day.color.label} · ano ${day.cycle}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

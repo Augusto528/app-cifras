@@ -37,4 +37,6 @@ interface SetlistRepository {
     fun observeSongEvents(rootId: String): Flow<List<com.augusto.cifras.domain.model.SongEvent>>
     /** Dia do último evento já acontecido de cada música (chave = id da versão principal). */
     fun observeLastEvents(today: Long): Flow<Map<String, Long>>
+    /** Músicas tocadas entre dois dias, da mais para a menos tocada. */
+    suspend fun playedBetween(from: Long, to: Long): List<com.augusto.cifras.domain.model.PlayedSong>
 }

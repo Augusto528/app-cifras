@@ -13,6 +13,10 @@ class MemoStore(private val root: File) {
             .map { Memo(it, it.lastModified()) }
             .sortedByDescending { it.createdAt }
 
+    /** Todas as gravações do aparelho, pelo id da música. */
+    fun all(): Map<String, List<Memo>> =
+        root.listFiles().orEmpty().filter { it.isDirectory }.associate { it.name to list(it.name) }.filterValues { it.isNotEmpty() }
+
     /** Arquivo novo para gravar agora. */
     fun newFile(songId: String, now: Long = System.currentTimeMillis()): File =
         File(dirOf(songId).apply { mkdirs() }, "memo-$now.m4a")

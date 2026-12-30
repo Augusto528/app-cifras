@@ -137,7 +137,7 @@ class SetlistDetailViewModel(
         return ExportJob(state.name, state.name, items)
     }
 
-    private suspend fun scoreItem(id: String) = scores.get(id)?.let { PdfItem.ScoreItem(it.title, scores.fileOf(it)) }
+    private suspend fun scoreItem(id: String) = scores.get(id)?.let { PdfItem.ScoreItem(it.title, scores.fileOf(it), it.ink) }
 
     /** Adiciona cifras e partituras, nessa ordem, no fim do repertório. */
     fun add(songIds: List<String>, scoreIds: List<String>) = adder.add(setlistId, songIds, scoreIds)

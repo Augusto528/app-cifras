@@ -16,6 +16,9 @@ data class SongInk(val layouts: Map<String, List<InkStroke>> = emptyMap()) {
 
     companion object {
         val EMPTY = SongInk()
+
+        /** Largura da página de uma partitura, em "em": as anotações dela não dependem do tamanho na tela. */
+        const val PAGE_EM = 40f
     }
 }
 

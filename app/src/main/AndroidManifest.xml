@@ -15,6 +15,10 @@
     <!-- Gravar trechos cantados ou tocados no ensaio (pedido só ao tocar em "Gravar"). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Lembretes de tocadas e ensaios (só se forem ligados no calendário). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- Para achar o navegador padrão e abrir links nele (Android 11+). -->
     <queries>
         <intent>
@@ -52,6 +56,14 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <receiver android:name=".data.reminder.ReminderReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Compartilhar o PDF exportado com outros apps (WhatsApp, e-mail...). -->
         <provider

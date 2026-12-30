@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.domain.model.SongInk
 import com.augusto.cifras.domain.model.ScoreMarker
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.FilterChip
@@ -132,8 +133,6 @@ import java.io.Closeable
 import java.io.File
 import kotlin.math.roundToInt
 
-/** Largura de uma página em "em" das anotações: os traços acompanham o tamanho da página. */
-private const val PAGE_EM = 40f
 
 /** Maior largura de renderização, para não estourar a memória em telas grandes. */
 private const val MAX_RENDER_WIDTH = 2400
@@ -350,7 +349,7 @@ private fun ScoreViewerContent(
             val ink: @Composable (Int, Int) -> Modifier = { page, widthPx ->
                 Modifier.inkLayer(
                     strokes = score.ink.strokes(page),
-                    emPx = widthPx / PAGE_EM,
+                    emPx = widthPx / SongInk.PAGE_EM,
                     tool = inkTool,
                     color = inkColor,
                     onChange = { lastInkPage = page; onInk(page, it) },
