@@ -147,4 +147,12 @@ class ChordSheetTextParserTest {
             "A7  D7(9)  D7(9-)  G7M  E7(9)  D7M/F#",
         ).forEach { assertTrue(it, ChordSheetTextParser.isChordLine(it)) }
     }
+
+    @Test
+    fun readsSharpAndFlatKeys() {
+        for (key in listOf("F#", "C#m", "Bb", "G", "Am")) {
+            assertEquals(key, ChordSheetTextParser.parse("Tom: $key\nG  D\nletra").key)
+            assertEquals(key, ChordSheetTextParser.parse("Tom: $key (forma dos acordes)\nG  D\nletra").key)
+        }
+    }
 }

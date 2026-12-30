@@ -11,6 +11,7 @@ class BackupPlannerTest {
 
     private val contentA = ChordSheetTextParser.parse("G  D\nletra A").content
     private val contentB = ChordSheetTextParser.parse("C  F\nletra B").content
+    private val contentC = ChordSheetTextParser.parse("A  E\nletra C").content
 
     private fun fp(title: String, artist: String, c: com.augusto.cifras.domain.model.SongContent) =
         BackupPlanner.fingerprint(title, artist, SongContentJson.encode(c))
@@ -75,5 +76,20 @@ class BackupPlannerTest {
         val text = json.encodeToString(BackupFile.serializer(), file)
         assertTrue(text.contains("\"format\": \"cifras-backup\""))
         assertEquals(file, json.decodeFromString(BackupFile.serializer(), text))
+    }
+
+    @Test
+    fun versionsWithTheSameTitleNeverReplaceTheSameSong() {
+        val p = plan(
+            listOf(
+                BackupSong("principal", "O Pato", "João Gilberto", content = contentB),
+                BackupSong("versao", "O Pato", "João Gilberto", content = contentA, versionGroup = "principal"),
+                BackupSong("outra", "O Pato", "João Gilberto", content = contentC, versionGroup = "principal"),
+            )
+        )
+        // A igual casa com a da biblioteca; as outras duas entram como novas, sem sobrescrever nada.
+        assertEquals(listOf("versao"), p.identical.map { it.incoming.id })
+        assertEquals(listOf("principal", "outra"), p.newSongs.map { it.id })
+        assertTrue(p.conflicts.isEmpty())
     }
 }

@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.augusto.cifras.appContainer
 import com.augusto.cifras.presentation.components.isPresenter
 import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material.icons.filled.DarkMode
@@ -184,7 +187,10 @@ private fun ScoreViewerContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val doc = remember(file.path) { runCatching { PdfDoc(file) }.getOrNull() }
+    // Uma partitura que chega pela sincronização com a tela aberta é aberta na hora.
+    val arrivals by context.appContainer.driveSync.arrivals.collectAsStateWithLifecycle()
+    val arrived = remember(file.path, arrivals) { file.exists() }
+    val doc = remember(file.path, arrived) { runCatching { PdfDoc(file) }.getOrNull() }
     DisposableEffect(doc) { onDispose { doc?.close() } }
 
     var fitWidth by rememberSaveable { mutableStateOf(false) }
@@ -286,7 +292,9 @@ private fun ScoreViewerContent(
         ) {
             if (doc == null) {
                 Text(
-                    "Não foi possível abrir este PDF.",
+                    if (arrived) "Não foi possível abrir este PDF."
+                    else "O PDF desta partitura ainda não chegou neste aparelho. Com a sincronização ligada, ele vem pelo Wi-Fi.",
+                    textAlign = TextAlign.Center,
                     color = Color.White,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -470,7 +478,11 @@ private fun ScoreViewerContent(
                     }
                     BarButton(
                         if (fitWidth) "Mostrar a página inteira" else "Ajustar à largura (rolar)",
-                        { fitWidth = !fitWidth },
+                        {
+                            // Ao voltar para a página inteira, continua na página que estava na tela.
+                            if (fitWidth) firstPage = listState.firstVisibleItemIndex
+                            fitWidth = !fitWidth
+                        },
                     ) { Icon(if (fitWidth) Icons.Filled.ViewDay else Icons.Filled.SwapVert, contentDescription = null) }
                     BarButton(
                         if (score.cropMargins) "Mostrar as margens" else "Cortar as margens brancas",

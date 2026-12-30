@@ -13,9 +13,26 @@ data class Folder(
 )
 
 /** Consultas sobre a árvore de pastas, sem acesso ao banco. */
-class FolderTree(val folders: List<Folder>) {
+class FolderTree(source: List<Folder>) {
+    private val sourceById = source.associateBy { it.id }
+
+    /**
+     * Pastas com a pasta de cima corrigida. Mudanças feitas em dois aparelhos podem deixar uma pasta
+     * dentro de outra já apagada, ou duas uma dentro da outra; elas voltam para a raiz para não sumir.
+     */
+    val folders: List<Folder> = source.map { f ->
+        if (f.parentId in sourceById && !startsCycle(f)) f else f.copy(parentId = null)
+    }
     private val byId = folders.associateBy { it.id }
     private val byParent = folders.groupBy { it.parentId }
+
+    /** Num ciclo, a de menor id vira a raiz (todos os aparelhos escolhem a mesma). */
+    private fun startsCycle(folder: Folder): Boolean {
+        val seen = LinkedHashSet<String>()
+        var current: Folder? = folder
+        while (current != null && seen.add(current.id)) current = sourceById[current.parentId]
+        return current?.id == folder.id && folder.id == seen.min()
+    }
 
     operator fun get(id: String?): Folder? = id?.let(byId::get)
 

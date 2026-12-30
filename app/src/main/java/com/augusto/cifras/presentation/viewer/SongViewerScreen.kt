@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.runtime.key
 import com.augusto.cifras.presentation.components.isPresenter
 import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material3.Button
@@ -568,7 +569,8 @@ fun SongViewerScreen(
         },
         bottomBar = {
             if (song != null) Column {
-                if (rehearsal) {
+                // Uma gravação é da música aberta: ao trocar de música, o painel recomeça.
+                if (rehearsal) key(song.id) {
                     RehearsalPanel(song.id, song.audioUri, onAudioChange = viewModel::setAudio, onClose = { rehearsal = false })
                 }
                 state.setlist?.let { pos ->

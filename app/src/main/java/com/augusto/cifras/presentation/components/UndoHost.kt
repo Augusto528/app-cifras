@@ -36,7 +36,9 @@ fun UndoHost(content: @Composable () -> Unit) {
                 )
                 val undo = event.undo
                 if (result == SnackbarResult.ActionPerformed && undo != null) {
-                    container.applicationScope.launch { runCatching { undo() } }
+                    container.applicationScope.launch {
+                        runCatching { undo() }.onFailure { container.deletions.notice("Não foi possível desfazer.") }
+                    }
                 }
             }
         }

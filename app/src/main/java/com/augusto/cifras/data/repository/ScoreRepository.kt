@@ -32,7 +32,8 @@ class ScoreRepository(
     suspend fun thumbnail(score: Score, widthPx: Int = 480): Bitmap? = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }
         val cached = File(dir, "${score.id}-${score.updatedAt}-$widthPx.png")
-        if (cached.exists()) return@withContext BitmapFactory.decodeFile(cached.path)
+        // Uma miniatura gravada pela metade não abre: aí ela é desenhada de novo.
+        BitmapFactory.decodeFile(cached.path)?.let { return@withContext it }
         runCatching {
             ParcelFileDescriptor.open(fileOf(score), ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                 PdfRenderer(fd).use { renderer ->

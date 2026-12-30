@@ -320,14 +320,23 @@ class ImportViewModel(
      */
     private fun findDuplicate(draft: ImportDraft): SongSummary? = findDuplicateIn(library.value, draft.title, draft.artist)
 
+    /** Um segundo toque em "Salvar" salvaria de novo ou, no lote, pularia a próxima música. */
+    private var saving = false
+
     private fun persist(replaceId: String?, versionOf: String? = null) {
         val draft = _uiState.value.draft ?: return
+        if (saving) return
+        saving = true
         _uiState.update { it.copy(duplicate = null) }
         viewModelScope.launch {
-            val id = persistDraft(draft, replaceId, versionOf)
-            // No lote, salvar uma música passa para a próxima em vez de abrir a salva.
-            if (_uiState.value.reviewIndex != null) markReviewed(LinkStatus.SAVED)
-            else _uiState.update { it.copy(savedId = id) }
+            try {
+                val id = persistDraft(draft, replaceId, versionOf)
+                // No lote, salvar uma música passa para a próxima em vez de abrir a salva.
+                if (_uiState.value.reviewIndex != null) markReviewed(LinkStatus.SAVED)
+                else _uiState.update { it.copy(savedId = id) }
+            } finally {
+                saving = false
+            }
         }
     }
 

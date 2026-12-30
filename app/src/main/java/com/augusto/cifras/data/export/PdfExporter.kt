@@ -73,14 +73,14 @@ object PdfExporter {
         try {
             job.heading?.let { heading ->
                 w.newPage()
-                w.text(heading, paint(22f, bold = true), 30f)
+                paragraph(w, heading, paint(22f, bold = true), 30f)
                 w.gap(8f)
                 job.items.forEachIndexed { i, item ->
                     val name = when (item) {
                         is PdfItem.SongItem -> item.song.title + item.song.artist.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
                         is PdfItem.ScoreItem -> item.title + " (partitura)"
                     }
-                    w.text("${i + 1}. $name", paint(12f), 18f)
+                    paragraph(w, "${i + 1}. $name", paint(12f), 18f)
                 }
             }
             for (item in job.items) {
@@ -115,10 +115,10 @@ object PdfExporter {
         } else 13f
 
         if (!continuous || w.remaining < 140f) w.newPage() else w.gap(18f)
-        w.text(s.title, paint(20f, bold = true), 26f)
-        if (s.artist.isNotBlank()) w.text(s.artist, paint(12f, color = MUTED), 16f)
+        paragraph(w, s.title, paint(20f, bold = true), 26f)
+        if (s.artist.isNotBlank()) paragraph(w, s.artist, paint(12f, color = MUTED), 16f)
         if (mode == ExportMode.CHORDS) s.info?.let { w.text(it, paint(11f, color = MUTED), 15f) }
-        s.notes?.let { w.text(it, paint(11f, italic = true, color = MUTED), 15f) }
+        s.notes?.let { paragraph(w, it, paint(11f, italic = true, color = MUTED), 15f) }
         w.gap(10f)
 
         val lyricPaint = if (mode == ExportMode.CHORDS) mono(size, false) else paint(size)
@@ -147,18 +147,23 @@ object PdfExporter {
         ExportLayout.wrap(text, (width / avg).toInt().coerceAtLeast(10)).forEach { w.text(it, p, lineH) }
     }
 
+    /** Texto que pode ter várias linhas ou ser comprido: quebra em vez de sair da folha. */
+    private fun paragraph(w: Writer, text: String, p: Paint, lineH: Float) =
+        text.lines().forEach { wrapped(w, it, p, lineH, W - 2 * MARGIN, ExportMode.LYRICS) }
+
     private fun score(w: Writer, item: PdfItem.ScoreItem) {
         if (!item.file.exists()) return
         ParcelFileDescriptor.open(item.file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
             PdfRenderer(fd).use { renderer ->
                 for (p in 0 until renderer.pageCount) {
                     renderer.openPage(p).use { page ->
-                        val scale = 2f
-                        val bmp = Bitmap.createBitmap((page.width * scale).toInt(), (page.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+                        // O dobro do tamanho na folha A4: uma página escaneada enorme não estoura a memória.
+                        val fit = minOf(W / page.width.toFloat(), H / page.height.toFloat())
+                        val scale = fit * 2
+                        val bmp = Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
                         bmp.eraseColor(Color.WHITE)
                         page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                         w.newPage()
-                        val fit = minOf(W / page.width.toFloat(), H / page.height.toFloat())
                         val dw = page.width * fit
                         val dh = page.height * fit
                         val left = (W - dw) / 2

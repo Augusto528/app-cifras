@@ -58,6 +58,8 @@ object Transposer {
     /** Transpõe um tom como "G", "F#m" ou "Bb". Devolve nulo se o texto não for um tom. */
     fun transposeKey(key: String?, steps: Int, preference: AccidentalPreference): String? {
         val parsed = parseKey(key) ?: return null
+        // Sem transpor, o tom fica como foi escrito, igual aos acordes.
+        if (steps % 12 == 0) return key
         val semitone = Math.floorMod(parsed.first.semitone + steps, 12)
         val flats = shouldUseFlats(semitone, parsed.second, preference)
         return Note.fromSemitone(semitone, flats).toString() + if (parsed.second) "m" else ""

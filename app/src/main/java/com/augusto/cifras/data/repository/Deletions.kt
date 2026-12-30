@@ -40,11 +40,13 @@ class Deletions(
         val entries = db.setlistDao().getEntriesWithSong(id)
         // As outras versões podem mudar de principal; guarda como estavam.
         val versions = db.songDao().getVersions(song.versionGroup ?: song.id)
+        val history = db.historyDao().getOf(id)
         songs.deleteKeepingVersions(id)
         offer("\"${song.title}\" excluída") {
             db.withTransaction {
                 db.songDao().upsert(song)
                 versions.forEach { db.songDao().upsert(it) }
+                history.forEach { db.historyDao().insert(it) }
                 db.folderDao().addSongs(links)
                 if (entries.isNotEmpty()) db.setlistDao().insertEntries(entries)
             }

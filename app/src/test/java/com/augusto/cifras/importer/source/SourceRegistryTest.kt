@@ -74,4 +74,9 @@ class SourceRegistryTest {
         assertEquals("Gloria I", banana.draft.title)
         assertEquals("Angelo La Serra", banana.draft.artist)
     }
+
+    @Test
+    fun percentInTheAddressDoesNotBreakTheLink() {
+        assertEquals("100% Você", SourceRegistry.match("https://www.cifraclub.com.br/banda/100%25-você/")?.draft?.title)
+    }
 }

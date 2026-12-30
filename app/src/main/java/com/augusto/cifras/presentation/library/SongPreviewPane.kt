@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.library
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.produceState
@@ -80,6 +81,7 @@ fun LibrarySplit(
 private fun ScorePreview(id: String, onOpen: (String) -> Unit, onClose: () -> Unit) {
     val container = LocalContext.current.appContainer
     val flow = remember(id) { container.scoreRepository.observe(id) }
+    LaunchedEffect(flow) { flow.collect { if (it == null) onClose() } } // Excluída com a prévia aberta.
     val score by flow.collectAsState(initial = null)
     val s = score ?: return
     Column(Modifier.fillMaxSize()) {
@@ -147,6 +149,7 @@ private fun PreviewHeader(title: String, subtitle: String, onOpen: () -> Unit, o
 private fun SongPreview(id: String, onOpen: (String) -> Unit, onClose: () -> Unit) {
     val container = LocalContext.current.appContainer
     val flow = remember(id) { container.songRepository.observeSong(id) }
+    LaunchedEffect(flow) { flow.collect { if (it == null) onClose() } } // Excluída com a prévia aberta.
     val song by flow.collectAsState(initial = null)
     val settings by container.settingsRepository.settings.collectAsState(initial = null)
     val s = song ?: return

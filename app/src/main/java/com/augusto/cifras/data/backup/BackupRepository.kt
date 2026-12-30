@@ -254,7 +254,7 @@ class BackupRepository(
 
         db.withTransaction {
             // A versão principal pode ter ganhado outro id (manter os dois).
-            fun SongEntity.remapVersion() = copy(versionGroup = versionGroup?.let { g -> actions.idMap[g] ?: g })
+            fun SongEntity.remapVersion() = copy(versionGroup = versionGroup?.let { g -> actions.idMap[g] ?: g }?.takeIf { it != id })
             actions.insert.forEach { songDao.upsert(it.toEntity().remapVersion()) }
             actions.replace.forEach { (_, song) -> songDao.upsert(song.toEntity().remapVersion()) }
 

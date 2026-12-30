@@ -32,7 +32,8 @@ object SectionFolding {
 
     /** Troca a etiqueta da seção [index]. Etiqueta vazia não é aceita (não daria para recolher). */
     fun rename(content: SongContent, index: Int, label: String): SongContent {
-        val clean = label.trim()
+        // Sem colchetes e curta, para o editor continuar lendo como etiqueta ("[Refrão]").
+        val clean = label.filter { it != '[' && it != ']' }.trim().take(40).trim()
         if (clean.isEmpty() || index !in content.sections.indices) return content
         return content.copy(
             sections = content.sections.mapIndexed { i, s -> if (i == index) s.copy(label = clean) else s }

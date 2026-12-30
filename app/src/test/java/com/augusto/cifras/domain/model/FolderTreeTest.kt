@@ -49,7 +49,7 @@ class FolderTreeTest {
     @Test
     fun cycleInBrokenDataDoesNotHang() {
         val broken = FolderTree(listOf(Folder("a", "A", "b", 0), Folder("b", "B", "a", 0)))
-        assertEquals(2, broken.path("a").size)
+        assertEquals(2, broken.path("b").size)
         assertEquals(setOf("a", "b"), broken.descendants("a"))
     }
 
@@ -72,5 +72,15 @@ class FolderTreeTest {
         assertEquals(setOf("s1", "s2"), links.songsUnder(tree, "entrada"))
         assertEquals(setOf("p1"), links.scoresUnder(tree, "missa"))
         assertEquals(setOf("s3"), links.songsUnder(tree, "bossa"))
+    }
+
+    @Test
+    fun foldersWithMissingParentOrInACycleStayVisible() {
+        // A pasta de cima foi apagada noutro aparelho.
+        assertEquals(listOf("x"), FolderTree(listOf(Folder("x", "X", "apagada", 0))).children(null).map { it.id })
+        // Cada aparelho pôs uma dentro da outra.
+        val broken = FolderTree(listOf(Folder("a", "A", "b", 0), Folder("b", "B", "a", 0), Folder("c", "C", "b", 0)))
+        assertEquals(listOf("a", "b", "c"), broken.flattened().map { it.id })
+        assertEquals(listOf("a", "b", "c"), broken.path("c").map { it.id })
     }
 }

@@ -11,17 +11,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
-import java.io.Writer
 import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -62,8 +63,6 @@ class StageSync(context: Context) {
     private val app = context.applicationContext
     private val nsd = app.getSystemService(Context.NSD_SERVICE) as NsdManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    private val writer = Dispatchers.IO.limitedParallelism(1)
     private val json = kotlinx.serialization.json.Json(from = SongContentJson.json) { encodeDefaults = false }
 
     private val _role = MutableStateFlow(SyncRole.IDLE)
@@ -81,11 +80,17 @@ class StageSync(context: Context) {
     val status: StateFlow<String?> = _status.asStateFlow()
 
     private var server: ServerSocket? = null
-    private val clients = CopyOnWriteArrayList<Pair<Socket, Writer>>()
-    private var last: StageMessage? = null
+    internal val port: Int? get() = server?.localPort
+    /** Quem segue. Só interessa a mensagem mais nova, então cada um guarda uma. */
+    private class Client(val socket: Socket) {
+        val next = Channel<String>(Channel.CONFLATED)
+    }
+    private val clients = CopyOnWriteArrayList<Client>()
+    @Volatile private var last: StageMessage? = null
     private var registration: NsdManager.RegistrationListener? = null
     private var discovery: NsdManager.DiscoveryListener? = null
     private var followJob: Job? = null
+    @Volatile private var followSocket: Socket? = null
 
     // ---------- Conduzir ----------
 
@@ -102,11 +107,11 @@ class StageSync(context: Context) {
         register(socket.localPort)
         scope.launch {
             while (isActive && !socket.isClosed) {
-                val client = runCatching { socket.accept() }.getOrNull() ?: break
-                val out = OutputStreamWriter(client.getOutputStream(), Charsets.UTF_8)
-                clients += client to out
+                val client = Client(runCatching { socket.accept() }.getOrNull() ?: break)
+                clients += client
                 _followers.value = clients.size
-                last?.let { send(listOf(client to out), it) }
+                last?.let { client.next.trySend(encode(it)) }
+                scope.launch { serve(client) }
             }
         }
     }
@@ -115,21 +120,28 @@ class StageSync(context: Context) {
     fun publish(message: StageMessage) {
         if (_role.value != SyncRole.LEADING || message == last) return
         last = message
-        send(clients.toList(), message)
+        val line = encode(message)
+        clients.forEach { it.next.trySend(line) }
     }
 
-    private fun send(targets: List<Pair<Socket, Writer>>, message: StageMessage) {
-        val line = json.encodeToString(StageMessage.serializer(), message) + "\n"
-        scope.launch(writer) {
-            for (t in targets) {
-                val ok = runCatching { t.second.write(line); t.second.flush() }.isSuccess
-                if (!ok) {
-                    clients.remove(t)
-                    runCatching { t.first.close() }
+    private fun encode(message: StageMessage) = json.encodeToString(StageMessage.serializer(), message) + "\n"
+
+    /**
+     * Manda as mensagens a um aparelho; um que sumiu da rede não atrasa os outros. Sem novidade, vão uma
+     * linha vazia e a última mensagem de tempos em tempos, para quem segue saber que a conexão continua viva.
+     */
+    private suspend fun serve(client: Client) {
+        runCatching {
+            client.socket.use { socket ->
+                val out = OutputStreamWriter(socket.getOutputStream(), Charsets.UTF_8)
+                while (true) {
+                    out.write(withTimeoutOrNull(HEARTBEAT_MS) { client.next.receive() } ?: ("\n" + last?.let(::encode).orEmpty()))
+                    out.flush()
                 }
             }
-            _followers.value = clients.size
         }
+        clients.remove(client)
+        _followers.value = clients.size
     }
 
     private fun register(port: Int) {
@@ -199,19 +211,25 @@ class StageSync(context: Context) {
     /** Segue pelo endereço mostrado no aparelho que conduz ("192.168.0.12:41234"). */
     fun follow(host: String, port: Int) {
         stopLeading()
-        followJob?.cancel()
+        stopFollowing()
         _role.value = SyncRole.FOLLOWING
         followJob = scope.launch {
             while (isActive) {
                 val ok = runCatching {
                     Socket().use { socket ->
+                        followSocket = socket
                         socket.connect(InetSocketAddress(host, port), 5_000)
                         _status.value = null
                         val reader = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
                         while (isActive) {
                             val line = reader.readLine() ?: break
+                            if (line.isEmpty()) {
+                                // Quem conduz manda sinal de vida: se ele parar, a conexão caiu.
+                                socket.soTimeout = 3 * HEARTBEAT_MS.toInt()
+                                continue
+                            }
                             runCatching { json.decodeFromString(StageMessage.serializer(), line) }
-                                .onSuccess { _received.value = it }
+                                .onSuccess { if (isActive) _received.value = it }
                         }
                     }
                 }.isSuccess
@@ -224,12 +242,20 @@ class StageSync(context: Context) {
 
     // ---------- Parar ----------
 
+    /** Fechar a conexão solta a leitura, que fica parada esperando a próxima linha. */
+    private fun stopFollowing() {
+        followJob?.cancel()
+        followJob = null
+        runCatching { followSocket?.close() }
+        followSocket = null
+    }
+
     private fun stopLeading() {
         registration?.let { runCatching { nsd.unregisterService(it) } }
         registration = null
         runCatching { server?.close() }
         server = null
-        clients.forEach { runCatching { it.first.close() } }
+        clients.forEach { runCatching { it.socket.close() } }
         clients.clear()
         _followers.value = 0
         _address.value = null
@@ -239,8 +265,7 @@ class StageSync(context: Context) {
     fun stop() {
         stopLeading()
         stopDiscovery()
-        followJob?.cancel()
-        followJob = null
+        stopFollowing()
         _received.value = null
         _status.value = null
         _role.value = SyncRole.IDLE
@@ -254,6 +279,7 @@ class StageSync(context: Context) {
 
     companion object {
         const val SERVICE_TYPE = "_cifraspalco._tcp."
+        private const val HEARTBEAT_MS = 5_000L
         fun parseAddress(text: String): Pair<String, Int>? {
             val parts = text.trim().split(':')
             if (parts.size != 2) return null

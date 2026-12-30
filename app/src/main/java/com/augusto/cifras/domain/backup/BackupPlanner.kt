@@ -60,11 +60,21 @@ object BackupPlanner {
         val conflicts = mutableListOf<SongConflict>()
 
         // O mesmo arquivo pode trazer a mesma música duas vezes; considera só a primeira.
-        for (song in backup.songs.distinctBy { it.id }) {
-            val match = byId[song.id] ?: byKey[sameSongKey(song.title, song.artist)]?.firstOrNull()
+        val songs = backup.songs.distinctBy { it.id }
+        val prints = songs.associate { it.id to fingerprintOf(it) }
+        fun sameSong(song: BackupSong) = byKey[sameSongKey(song.title, song.artist)].orEmpty()
+
+        // Versões têm o mesmo título e artista: primeiro casam as de mesmo id e as iguais, e cada música
+        // que sobra na biblioteca só pode ser trocada por uma do arquivo.
+        val matches = songs.mapNotNull { s ->
+            (byId[s.id] ?: sameSong(s).firstOrNull { it.fingerprint == prints[s.id] })?.let { s.id to it }
+        }.toMap(HashMap())
+        val taken = matches.values.mapTo(HashSet()) { it.id }
+        for (song in songs) {
+            val match = matches[song.id] ?: sameSong(song).firstOrNull { taken.add(it.id) }
             when {
                 match == null -> newSongs += song
-                match.fingerprint == fingerprintOf(song) -> identical += SongConflict(song, match)
+                match.fingerprint == prints[song.id] -> identical += SongConflict(song, match)
                 else -> conflicts += SongConflict(song, match)
             }
         }

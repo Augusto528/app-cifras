@@ -81,7 +81,7 @@ object PageTextExtractor {
     """
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val KEY = Regex("(?i)\\btom\\s*:?\\s*([A-G][#b♯♭]?m?)\\b")
+    private val KEY = Regex("(?i)\\btom\\s*:?\\s*([A-G][#b♯♭]?m?)(?![\\w#♯♭])")
 
     /** Propaganda do site no lugar do artista ("Mais praticidade no app do Cifra Club"); o artista vem então do link. */
     private val PROMO = Regex("(?i)\\bapp\\b.*\\bcifra club\\b")
