@@ -497,7 +497,7 @@ class SongViewerViewModel(
             song, state.transposeSteps, state.playCapo, state.settings.accidentalPreference,
         )
         val score = song.scoreId?.let { scores.get(it) }
-            ?.let { com.augusto.cifras.data.export.PdfItem.ScoreItem(it.title, scores.fileOf(it)) }
+            ?.let { com.augusto.cifras.data.export.PdfItem.ScoreItem(it.title, scores.fileOf(it), it.ink) }
         return com.augusto.cifras.data.export.ExportJob(song.title, null, listOf(com.augusto.cifras.data.export.PdfItem.SongItem(item, score)))
     }
 

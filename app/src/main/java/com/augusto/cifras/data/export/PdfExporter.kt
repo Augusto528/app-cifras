@@ -13,7 +13,9 @@ import com.augusto.cifras.domain.export.ExportLayout
 import com.augusto.cifras.domain.export.ExportLine
 import com.augusto.cifras.domain.export.ExportMode
 import com.augusto.cifras.domain.export.ExportSong
+import com.augusto.cifras.domain.model.InkStroke
 import com.augusto.cifras.domain.model.Song
+import com.augusto.cifras.domain.model.SongInk
 import com.augusto.cifras.domain.music.AccidentalPreference
 import com.augusto.cifras.domain.music.ChordParser
 import com.augusto.cifras.domain.model.ChordLyricLine
@@ -27,7 +29,7 @@ import java.io.OutputStream
 sealed interface PdfItem {
     /** [score] é a partitura ligada à cifra; sai logo depois dela. */
     data class SongItem(val song: ExportSong, val score: ScoreItem? = null) : PdfItem
-    data class ScoreItem(val title: String, val file: File) : PdfItem
+    data class ScoreItem(val title: String, val file: File, val ink: SongInk = SongInk.EMPTY) : PdfItem
 }
 
 /** O que exportar: título do arquivo, um cabeçalho opcional (repertório) e os itens. */
@@ -170,10 +172,31 @@ object PdfExporter {
                         val top = (H - dh) / 2
                         w.canvas.drawBitmap(bmp, Rect(0, 0, bmp.width, bmp.height), RectF(left, top, left + dw, top + dh), Paint(Paint.FILTER_BITMAP_FLAG))
                         bmp.recycle()
+                        ink(w.canvas, item.ink.strokes(p), left, top, dw)
                         w.y = H.toFloat()
                     }
                 }
             }
+        }
+    }
+
+    /** Anotações da caneta por cima da página, que começa em ([left], [top]) e tem [width] de largura. */
+    internal fun ink(canvas: android.graphics.Canvas, strokes: List<InkStroke>, left: Float, top: Float, width: Float) {
+        val em = width / SongInk.PAGE_EM
+        for (s in strokes) {
+            if (s.points.size < 4) continue
+            val path = android.graphics.Path().apply {
+                moveTo(left + s.points[0] * em, top + s.points[1] * em)
+                for (i in 2 until s.points.size - 1 step 2) lineTo(left + s.points[i] * em, top + s.points[i + 1] * em)
+            }
+            canvas.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = s.color.toInt()
+                if (s.highlighter) alpha = 90
+                style = Paint.Style.STROKE
+                strokeWidth = s.width * em
+                strokeCap = Paint.Cap.ROUND
+                strokeJoin = Paint.Join.ROUND
+            })
         }
     }
 

@@ -113,4 +113,6 @@ class RoomSetlistRepository(
 
     override fun observeLastEvents(today: Long): Flow<Map<String, Long>> =
         dao.observeLastEvents(today).map { rows -> rows.associate { it.root to it.day } }
+
+    override suspend fun playedBetween(from: Long, to: Long) = dao.playedBetween(from, to)
 }

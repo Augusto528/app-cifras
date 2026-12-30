@@ -14,6 +14,8 @@ import com.augusto.cifras.domain.repository.SetlistRepository
 import com.augusto.cifras.domain.repository.SongRepository
 import com.augusto.cifras.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -26,6 +28,10 @@ class CifrasApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.applicationScope.launch { container.runMaintenance() }
+        container.applicationScope.launch {
+            container.settingsRepository.settings.map { it.reminder }.distinctUntilChanged()
+                .collect { runCatching { com.augusto.cifras.data.reminder.Reminders.schedule(this@CifrasApp, it) } }
+        }
     }
 }
 

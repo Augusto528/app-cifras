@@ -131,6 +131,15 @@ interface SetlistDao {
     )
     fun observeLastEvents(today: Long): Flow<List<com.augusto.cifras.data.entity.LastEventRow>>
 
+    /** Músicas dos repertórios com data entre [from] e [to] e em quantos deles entraram (versões contam juntas). */
+    @Query(
+        "SELECT COALESCE(m.title, so.title) AS title, COUNT(DISTINCT s.id) AS times FROM setlist_songs e " +
+            "JOIN setlists s ON s.id = e.setlist_id JOIN songs so ON so.id = e.song_id " +
+            "LEFT JOIN songs m ON m.id = so.version_group " +
+            "WHERE s.event_date BETWEEN :from AND :to GROUP BY COALESCE(so.version_group, so.id) ORDER BY times DESC, title COLLATE NOCASE"
+    )
+    suspend fun playedBetween(from: Long, to: Long): List<com.augusto.cifras.domain.model.PlayedSong>
+
     @Transaction
     suspend fun addSongs(setlistId: String, songIds: List<String>, now: Long) {
         val start = (maxPosition(setlistId) ?: -1) + 1

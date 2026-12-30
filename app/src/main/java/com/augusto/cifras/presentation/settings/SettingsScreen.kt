@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.TextFields
@@ -383,6 +384,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         SettingsArea.SINCRONIZACAO -> SyncSection()
                         SettingsArea.BACKUP -> BackupSection()
                         SettingsArea.LIXEIRA -> TrashSection()
+                        SettingsArea.ESPACO -> StorageSection()
                         SettingsArea.ATUALIZACAO -> UpdateSection()
                     }
                     Spacer(Modifier.height(32.dp))
@@ -430,6 +432,7 @@ private enum class SettingsArea(val label: String, val icon: ImageVector, val st
     SINCRONIZACAO("Sincronização", Icons.Filled.CloudSync),
     BACKUP("Backup e restauração", Icons.Filled.Backup),
     LIXEIRA("Lixeira", Icons.Filled.Delete),
+    ESPACO("Espaço usado", Icons.Filled.Storage),
     ATUALIZACAO("Atualização", Icons.Filled.SystemUpdate),
 }
 

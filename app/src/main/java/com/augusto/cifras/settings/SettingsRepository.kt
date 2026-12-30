@@ -62,6 +62,14 @@ enum class ChordInstrument(val label: String) {
     TECLADO("Teclado"),
 }
 
+/** Horário dos lembretes de tocadas e ensaios. */
+enum class ReminderTime(val label: String, val onEve: Boolean, val onDay: Boolean) {
+    OFF("Sem lembretes", false, false),
+    EVE("Na véspera, às 19h", true, false),
+    DAY("No dia, às 8h", false, true),
+    BOTH("Na véspera e no dia", true, true),
+}
+
 /** Paleta de cores disponíveis para o destaque do app e dos acordes. */
 enum class PaletteColor(val label: String, val argb: Long) {
     ORANGE("Laranja", 0xFFE8590C),
@@ -129,6 +137,10 @@ data class AppSettings(
     val countIn: Boolean = true,
     /** Palco com fundo preto mesmo com o app no tema claro. */
     val stageBlack: Boolean = false,
+    /** Quando avisar das tocadas e dos ensaios (só neste aparelho). */
+    val reminder: ReminderTime = ReminderTime.OFF,
+    /** Calendário litúrgico junto das datas do app. */
+    val liturgy: Boolean = true,
     val pedal: PedalConfig = PedalConfig(),
     /** Mostrar graus (I, IV, V…) no lugar dos acordes. */
     val showDegrees: Boolean = false,
@@ -186,6 +198,8 @@ class SettingsRepository(private val context: Context) {
         val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
         val SHEET_COLUMNS = intPreferencesKey("sheet_columns")
         val METRONOME_SOUND = booleanPreferencesKey("metronome_sound")
+        val REMINDER = stringPreferencesKey("reminder")
+        val LITURGY = booleanPreferencesKey("liturgy")
         val STAGE_BLACK = booleanPreferencesKey("stage_black")
         val COUNT_IN = booleanPreferencesKey("count_in")
         val PEDAL_KEYS = stringPreferencesKey("pedal_keys")
@@ -276,6 +290,8 @@ class SettingsRepository(private val context: Context) {
             showChordStrip = prefs[Keys.SHOW_CHORD_STRIP] ?: true,
             sheetColumns = (prefs[Keys.SHEET_COLUMNS] ?: 1).coerceIn(1, AppSettings.MAX_COLUMNS),
             metronomeSound = prefs[Keys.METRONOME_SOUND] ?: true,
+            reminder = enumOrNull<ReminderTime>(prefs[Keys.REMINDER]) ?: ReminderTime.OFF,
+            liturgy = prefs[Keys.LITURGY] ?: true,
             stageBlack = prefs[Keys.STAGE_BLACK] ?: false,
             countIn = prefs[Keys.COUNT_IN] ?: true,
             pedal = PedalConfig(
@@ -309,6 +325,12 @@ class SettingsRepository(private val context: Context) {
     suspend fun setChordInstrument(value: ChordInstrument) = put(Keys.CHORD_INSTRUMENT, value.name)
     suspend fun setSheetColumns(value: Int) {
         context.dataStore.edit { it[Keys.SHEET_COLUMNS] = value.coerceIn(1, AppSettings.MAX_COLUMNS) }
+    }
+
+    suspend fun setReminder(value: ReminderTime) = put(Keys.REMINDER, value.name)
+
+    suspend fun setLiturgy(value: Boolean) {
+        context.dataStore.edit { it[Keys.LITURGY] = value }
     }
 
     suspend fun setStageBlack(value: Boolean) {
