@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import com.augusto.cifras.presentation.components.isPresenter
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -202,11 +204,15 @@ fun AdjustmentsSheet(
     toggleLyrics: () -> Unit,
     toggleDegrees: () -> Unit,
     transpose: (Int) -> Unit,
+    speed: (Float) -> Unit,
+    metronomeOn: Boolean = false,
+    /** Nulo fora do palco, onde o metrônomo já tem botão na barra. */
+    toggleMetronome: (() -> Unit)? = null,
 ) {
     val song = state.song ?: return
     val settings = state.settings
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Group("Tom e capotraste") {
                 OutlinedButton(onClick = { transpose(-1) }) { Text("−½ tom") }
                 OutlinedButton(onClick = pickKey) { Text("Tom: ${state.displayedKey ?: "escolher"}") }
@@ -231,6 +237,12 @@ fun AdjustmentsSheet(
                 FilterChip(selected = settings.showDegrees, onClick = toggleDegrees, label = { Text("Graus (I, IV, V)") })
             }
             Group("Andamento e rolagem") {
+                if (song.durationSeconds == null && isPresenter()) {
+                    OutlinedButton(onClick = { speed(-1f) }) { Text("Mais lenta") }
+                    Text("Rolagem ${state.scrollSpeed.toInt()}", modifier = Modifier.align(Alignment.CenterVertically))
+                    OutlinedButton(onClick = { speed(1f) }) { Text("Mais rápida") }
+                }
+                toggleMetronome?.let { FilterChip(selected = metronomeOn, onClick = it, label = { Text("Metrônomo") }) }
                 OutlinedButton(onClick = editBpm) { Text("♩ ${song.bpm?.let { "$it BPM" } ?: "definir BPM"}") }
                 OutlinedButton(onClick = editDuration) {
                     Text(song.durationSeconds?.let { "Duração ${formatDuration(it)}" } ?: "Duração da música")

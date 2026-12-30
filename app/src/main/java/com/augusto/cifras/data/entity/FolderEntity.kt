@@ -5,7 +5,9 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "folders")
 data class FolderEntity(
     @PrimaryKey val id: String,
@@ -20,6 +22,7 @@ data class FolderEntity(
 )
 
 /** Cifra dentro de uma pasta. Uma cifra pode estar em várias pastas e continua na biblioteca. */
+@Serializable
 @Entity(
     tableName = "folder_songs",
     primaryKeys = ["folder_id", "song_id"],
@@ -35,6 +38,7 @@ data class FolderSongEntity(
 )
 
 /** Partitura dentro de uma pasta. */
+@Serializable
 @Entity(
     tableName = "folder_scores",
     primaryKeys = ["folder_id", "score_id"],

@@ -16,8 +16,18 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
 import java.util.UUID
 
+@Serializable
 data class SongEditorUiState(
     val isLoading: Boolean = true,
     val isNew: Boolean = true,
@@ -36,6 +46,8 @@ data class SongEditorUiState(
     val keyError: String? = null,
     val capoError: String? = null,
     val hasChanges: Boolean = false,
+    /** Veio do rascunho de uma edição que não chegou a ser salva. */
+    val recovered: Boolean = false,
     val isSaving: Boolean = false,
     /** Id da música depois de salva: a tela deve fechar. */
     val savedId: String? = null,
@@ -52,6 +64,8 @@ class SongEditorViewModel(
     private val folders: com.augusto.cifras.data.repository.FolderRepository? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val deletions: Deletions? = null,
+    /** Pasta dos rascunhos, para não perder o texto se o app fechar no meio da edição. */
+    private val drafts: File? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SongEditorUiState())
@@ -59,17 +73,59 @@ class SongEditorViewModel(
 
     private var original: Song? = null
 
+    private val draft = drafts?.let { File(it, "${songId ?: "nova"}.json") }
+
+    /** Grava o rascunho enquanto a pessoa escreve, no máximo uma vez por segundo. */
+    private val draftJob = viewModelScope.launch {
+        if (drafts != null && draft != null) uiState.filter { it.hasChanges }.conflate().collect {
+            // O estado de agora: o rascunho pode ter sido descartado durante a espera.
+            val state = uiState.value
+            if (state.hasChanges) withContext(Dispatchers.IO) {
+                runCatching {
+                    drafts.mkdirs()
+                    val partial = File(drafts, "${draft.name}.parcial")
+                    partial.writeText(json.encodeToString(state))
+                    partial.renameTo(draft)
+                }
+            }
+            delay(1_000)
+        }
+    }
+
     init {
-        if (songId == null) {
-            _uiState.value = SongEditorUiState(isLoading = false, isNew = true)
-        } else {
-            viewModelScope.launch {
+        load(useDraft = true)
+    }
+
+    private suspend fun readDraft(): SongEditorUiState? = withContext(Dispatchers.IO) {
+        runCatching { json.decodeFromString<SongEditorUiState>(draft!!.readText()) }.getOrNull()
+            ?.copy(isLoading = false, isSaving = false, titleError = null, keyError = null, capoError = null, hasChanges = true, recovered = true)
+    }
+
+    private suspend fun clearDraft() {
+        draftJob.cancelAndJoin()
+        withContext(Dispatchers.IO) { draft?.delete() }
+    }
+
+    /** Fecha sem salvar. */
+    fun discard(then: () -> Unit) {
+        viewModelScope.launch { clearDraft(); then() }
+    }
+
+    /** Deixa de lado o rascunho recuperado e volta ao que está salvo. */
+    fun dropRecovered() = load(useDraft = false)
+
+    private fun load(useDraft: Boolean) {
+        viewModelScope.launch {
+            val recovered = if (useDraft) readDraft() else null
+            if (songId == null) {
+                _uiState.value = recovered ?: SongEditorUiState(isLoading = false, isNew = true)
+            } else {
                 val song = repository.getSong(songId)
                 original = song
                 _uiState.value = if (song == null) {
                     SongEditorUiState(isLoading = false, notFound = true)
                 } else {
-                    SongEditorUiState(
+                    recovered ?: SongEditorUiState(
                         isLoading = false,
                         isNew = false,
                         title = song.title,
@@ -85,6 +141,7 @@ class SongEditorViewModel(
                     )
                 }
             }
+            if (!useDraft) withContext(Dispatchers.IO) { draft?.delete() }
         }
     }
 
@@ -154,6 +211,7 @@ class SongEditorViewModel(
             if (base == null) repository.save(song) else repository.saveEdited(song)
             // Música nova criada com uma pasta aberta: entra nela também.
             if (base == null && newFolderId != null) folders?.addSongs(newFolderId, listOf(song.id))
+            clearDraft()
             _uiState.update { it.copy(isSaving = false, hasChanges = false, savedId = song.id) }
         }
     }
@@ -162,11 +220,14 @@ class SongEditorViewModel(
         val id = original?.id ?: return
         viewModelScope.launch {
             deletions?.deleteSong(id) ?: repository.delete(id)
+            clearDraft()
             _uiState.update { it.copy(hasChanges = false, deleted = true) }
         }
     }
 
     companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
         /** Tom: uma nota, opcionalmente seguida de "m" (menor). */
         fun isValidKey(key: String): Boolean {
             val k = key.trim()

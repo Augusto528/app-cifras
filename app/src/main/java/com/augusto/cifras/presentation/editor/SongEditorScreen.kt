@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -75,7 +76,7 @@ fun SongEditorScreen(
     val container = LocalContext.current.appContainer
     val viewModel: SongEditorViewModel = viewModel(
         key = "editor-$songId",
-        factory = viewModelFactory { initializer { SongEditorViewModel(container.songRepository, songId, folderId, container.folderRepository, deletions = container.deletions) } },
+        factory = viewModelFactory { initializer { SongEditorViewModel(container.songRepository, songId, folderId, container.folderRepository, deletions = container.deletions, drafts = java.io.File(container.filesDir, "rascunhos")) } },
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDiscard by remember { mutableStateOf(false) }
@@ -131,7 +132,7 @@ fun SongEditorScreen(
             title = { Text("Descartar alterações?") },
             text = { Text("As mudanças feitas nesta música não foram salvas.") },
             confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; onClose() }) { Text("Descartar") }
+                TextButton(onClick = { confirmDiscard = false; viewModel.discard(onClose) }) { Text("Descartar") }
             },
             dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text("Continuar editando") } },
         )
@@ -140,7 +141,7 @@ fun SongEditorScreen(
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Excluir música?") },
-            text = { Text("\"${state.title}\" será removida da biblioteca. Logo depois, dá para desfazer.") },
+            text = { Text("\"${state.title}\" será removida da biblioteca. Ela fica 30 dias na lixeira, nas Configurações.") },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; viewModel.delete() }) { Text("Excluir") }
             },
@@ -159,6 +160,12 @@ private fun EditorForm(state: SongEditorUiState, viewModel: SongEditorViewModel)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        if (state.recovered) Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Recuperamos o que você escreveu e não tinha salvado.", Modifier.weight(1f).padding(vertical = 12.dp))
+                TextButton(onClick = viewModel::dropRecovered) { Text("Descartar") }
+            }
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = if (isNarrow()) 1 else 2) {
             OutlinedTextField(
                 value = state.title,

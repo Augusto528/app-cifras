@@ -508,7 +508,7 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Excluir música?") },
-            text = { Text("\"${song.title}\" será removida da biblioteca. Logo depois, dá para desfazer.") },
+            text = { Text("\"${song.title}\" será removida da biblioteca. Ela fica 30 dias na lixeira, nas Configurações.") },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.delete(song.id)

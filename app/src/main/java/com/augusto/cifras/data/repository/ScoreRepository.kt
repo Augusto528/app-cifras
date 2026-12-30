@@ -97,6 +97,8 @@ class ScoreRepository(
 
     suspend fun setCropMargins(id: String, crop: Boolean) = dao.setCropMargins(id, crop)
 
+    suspend fun setPageOrder(id: String, order: List<Int>) = dao.setPageOrder(id, order.joinToString(","))
+
     suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
 
     suspend fun setGroup(ids: List<String>, groupId: String?) = dao.setGroup(ids, groupId)
@@ -144,6 +146,6 @@ class ScoreRepository(
 }
 
 internal fun ScoreEntity.toDomain() =
-    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId)
+    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId, pageOrder.split(',').mapNotNull { it.toIntOrNull() })
 internal fun Score.toEntity() =
-    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId)
+    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId, pageOrder.joinToString(","))

@@ -135,6 +135,8 @@ data class BackupScore(
     val folderIds: List<String> = emptyList(),
     val folderId: String? = null,
     val groupId: String? = null,
+    /** Páginas (a partir de 0) na ordem em que são tocadas; vazia = a do PDF. */
+    val pageOrder: List<Int> = emptyList(),
 ) {
     val allFolderIds: List<String> get() = (folderIds + listOfNotNull(folderId)).distinct()
 }

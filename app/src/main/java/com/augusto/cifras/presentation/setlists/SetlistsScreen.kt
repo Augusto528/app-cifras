@@ -266,7 +266,7 @@ fun SetlistsScreen(
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Excluir repertório?") },
-            text = { Text("\"${setlist.name}\" será excluído. As músicas continuam na biblioteca.") },
+            text = { Text("\"${setlist.name}\" será excluído e fica 30 dias na lixeira, nas Configurações. As músicas continuam na biblioteca.") },
             confirmButton = {
                 TextButton(onClick = { viewModel.delete(setlist.id); deleting = null }) { Text("Excluir") }
             },

@@ -3,7 +3,9 @@ package com.augusto.cifras.data.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "scores")
 data class ScoreEntity(
     @PrimaryKey val id: String,
@@ -26,4 +28,6 @@ data class ScoreEntity(
     @ColumnInfo(name = "last_played_at") val lastPlayedAt: Long? = null,
     @ColumnInfo(name = "is_favorite", defaultValue = "0") val isFavorite: Boolean = false,
     @ColumnInfo(name = "group_id") val groupId: String? = null,
+    /** Páginas na ordem em que são tocadas ("0,1,2,1"); vazio = a do PDF. */
+    @ColumnInfo(name = "page_order", defaultValue = "") val pageOrder: String = "",
 )

@@ -5,11 +5,13 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /**
  * Ensaio marcado no calendário: de um repertório ([setlistId]) ou avulso (nulo).
  * Apagar o repertório apaga os ensaios dele.
  */
+@Serializable
 @Entity(
     tableName = "rehearsals",
     foreignKeys = [

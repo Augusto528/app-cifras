@@ -5,7 +5,9 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "setlists")
 data class SetlistEntity(
     @PrimaryKey val id: String,
@@ -20,6 +22,7 @@ data class SetlistEntity(
  * Um item de um repertório: uma cifra ([songId]) ou uma partitura ([scoreId]); só um dos dois.
  * O mesmo item pode aparecer mais de uma vez.
  */
+@Serializable
 @Entity(
     tableName = "setlist_songs",
     foreignKeys = [
