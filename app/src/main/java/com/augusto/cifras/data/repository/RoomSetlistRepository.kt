@@ -31,6 +31,7 @@ class RoomSetlistRepository(
                     color = it.color,
                     collapsed = com.augusto.cifras.domain.model.SectionFolding.decode(it.collapsed),
                     songTransposeSteps = it.songTranspose ?: 0,
+                    playedCapo = it.playedCapo ?: 0,
                 ) }
         }
 

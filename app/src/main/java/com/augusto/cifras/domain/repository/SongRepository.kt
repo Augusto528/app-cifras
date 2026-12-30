@@ -12,6 +12,7 @@ interface SongRepository {
     suspend fun save(song: Song)
     suspend fun delete(id: String)
     suspend fun setFavorite(id: String, favorite: Boolean)
+    suspend fun setStudyStatus(id: String, status: com.augusto.cifras.domain.model.StudyStatus?)
     suspend fun setTransposeSteps(id: String, steps: Int)
     suspend fun setScrollSpeed(id: String, speed: Float?)
     suspend fun markOpened(id: String, time: Long)

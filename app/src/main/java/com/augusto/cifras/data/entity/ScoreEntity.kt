@@ -30,4 +30,6 @@ data class ScoreEntity(
     @ColumnInfo(name = "group_id") val groupId: String? = null,
     /** Páginas na ordem em que são tocadas ("0,1,2,1"); vazio = a do PDF. */
     @ColumnInfo(name = "page_order", defaultValue = "") val pageOrder: String = "",
+    /** Lista de [com.augusto.cifras.domain.model.ScoreMarker] em JSON; vazio = nenhum. */
+    @ColumnInfo(defaultValue = "") val markers: String = "",
 )

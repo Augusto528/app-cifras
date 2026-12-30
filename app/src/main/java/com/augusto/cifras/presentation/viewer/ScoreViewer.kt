@@ -1,5 +1,12 @@
 package com.augusto.cifras.presentation.viewer
 
+import com.augusto.cifras.domain.model.ScoreMarker
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.AssistChip
+import androidx.compose.material.icons.filled.Bookmarks
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.augusto.cifras.appContainer
@@ -153,7 +160,10 @@ fun ScoreViewer(
     onPageChange: (Int) -> Unit = {},
     onCropChange: (Boolean) -> Unit = {},
     onOrderChange: (List<Int>) -> Unit = {},
+    onMarkersChange: (List<ScoreMarker>) -> Unit = {},
     night: Boolean = false,
+    /** Fundo preto no palco, em volta das páginas. */
+    stageBlack: Boolean = false,
     onNightChange: (Boolean) -> Unit = {},
     /** Volta para a cifra ligada a esta partitura; nulo quando não há. */
     onSwitchLinked: (() -> Unit)? = null,
@@ -161,7 +171,7 @@ fun ScoreViewer(
     onPageShown: (Int) -> Unit = {},
 ) {
     CompositionLocalProvider(LocalPdfNight provides night) {
-        ScoreViewerContent(score, file, setlist, stage, onStageChange, onBack, onTurnItem, arrivedFrom, onInk, pedal, onPageChange, onCropChange, onOrderChange, night, onNightChange, onSwitchLinked, onPageShown)
+        ScoreViewerContent(score, file, setlist, stage, onStageChange, onBack, onTurnItem, arrivedFrom, onInk, pedal, onPageChange, onCropChange, onOrderChange, onMarkersChange, night, stageBlack, onNightChange, onSwitchLinked, onPageShown)
     }
 }
 
@@ -195,7 +205,9 @@ private fun ScoreViewerContent(
     onPageChange: (Int) -> Unit,
     onCropChange: (Boolean) -> Unit,
     onOrderChange: (List<Int>) -> Unit,
+    onMarkersChange: (List<ScoreMarker>) -> Unit,
     night: Boolean,
+    stageBlack: Boolean,
     onNightChange: (Boolean) -> Unit,
     onSwitchLinked: (() -> Unit)?,
     onPageShown: (Int) -> Unit,
@@ -294,11 +306,25 @@ private fun ScoreViewerContent(
         }
     }
 
+    var marking by remember { mutableStateOf(false) }
+    val jumpTo: (ScoreMarker) -> Unit = { marker ->
+        val current = if (fitWidth) listState.firstVisibleItemIndex else (firstPage / perScreen) * perScreen + perScreen - 1
+        score.markerPosition(marker.page, order, current)?.let { position ->
+            if (fitWidth) scope.launch { listState.scrollToItem(position) }
+            else {
+                resetZoom()
+                pageDirection = if (position >= firstPage) 1 else -1
+                halfShown = false
+                firstPage = position
+            }
+        }
+    }
+
     val pages: @Composable (Modifier) -> Unit = { modifier ->
         Box(
             modifier
                 .fillMaxSize()
-                .background(Color(0xFF3A3A3A))
+                .background(if (stage && stageBlack) Color.Black else Color(0xFF3A3A3A))
                 .pedalKeys(pedal, pedalAction)
                 .swipeToTurnSong(enabled = zoom <= 1.01f) { turn(it) }
                 .then(if (fitWidth) Modifier else Modifier.pinchZoom(zoom, panOffset) { z, o -> zoom = z; panOffset = o })
@@ -439,6 +465,14 @@ private fun ScoreViewerContent(
         onDismiss = { ordering = false },
     )
 
+    if (marking) MarkersDialog(
+        markers = score.markers,
+        pages = visiblePages().distinct(),
+        onChange = onMarkersChange,
+        onJump = { marking = false; jumpTo(it) },
+        onDismiss = { marking = false },
+    )
+
     if (stage) {
         Box(Modifier.fillMaxSize()) {
             pages(Modifier)
@@ -452,26 +486,34 @@ private fun ScoreViewerContent(
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
                     shape = RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp),
                 ) {
-                    Row(
-                        Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            "${score.title}  ·  $pageLabel",
-                            style = MaterialTheme.typography.labelLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
-                        setlist?.let { Text("${it.index + 1}/${it.total}", style = MaterialTheme.typography.labelMedium) }
-                        IconButton(onClick = { onNightChange(!night) }) {
-                            Icon(Icons.Filled.DarkMode, contentDescription = if (night) "Partitura clara" else "Modo noturno")
+                    Column {
+                        Row(
+                            Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${score.title}  ·  $pageLabel",
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                            setlist?.let { Text("${it.index + 1}/${it.total}", style = MaterialTheme.typography.labelMedium) }
+                            IconButton(onClick = { onNightChange(!night) }) {
+                                Icon(Icons.Filled.DarkMode, contentDescription = if (night) "Partitura clara" else "Modo noturno")
+                            }
+                            onSwitchLinked?.let { switch ->
+                                TextButton(onClick = switch) { Text("Cifra") }
+                            }
+                            IconButton(onClick = { onStageChange(false) }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Sair do modo palco")
+                            }
                         }
-                        onSwitchLinked?.let { switch ->
-                            TextButton(onClick = switch) { Text("Cifra") }
-                        }
-                        IconButton(onClick = { onStageChange(false) }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Sair do modo palco")
+                        if (score.markers.isNotEmpty()) Row(
+                            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            score.markers.forEach { m -> AssistChip(onClick = { jumpTo(m) }, label = { Text(m.label) }) }
                         }
                     }
                 }
@@ -532,6 +574,12 @@ private fun ScoreViewerContent(
                                     enabled = doc != null,
                                     onClick = { menu = false; ordering = true },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text("Marcadores") },
+                                    leadingIcon = { Icon(Icons.Filled.Bookmarks, contentDescription = null) },
+                                    enabled = doc != null,
+                                    onClick = { menu = false; marking = true },
+                                )
                                 if (presenter) DropdownMenuItem(
                                     text = { Text(if (night) "Partitura clara" else "Modo noturno") },
                                     leadingIcon = { Icon(Icons.Filled.DarkMode, contentDescription = null) },
@@ -551,6 +599,12 @@ private fun ScoreViewerContent(
                             enabled = doc != null,
                             highlighted = score.pageOrder.isNotEmpty(),
                         ) { Icon(Icons.Filled.Repeat, contentDescription = null) }
+                        BarButton(
+                            "Marcadores: pular ao refrão, à coda…",
+                            { marking = true },
+                            enabled = doc != null,
+                            highlighted = score.markers.isNotEmpty(),
+                        ) { Icon(Icons.Filled.Bookmarks, contentDescription = null) }
                         if (presenter) BarButton(
                             if (night) "Partitura clara" else "Modo noturno (fundo escuro)",
                             { onNightChange(!night) },
@@ -626,6 +680,59 @@ private fun PageOrderDialog(doc: PdfDoc, current: List<Int>, onSave: (List<Int>)
             TextButton(onClick = { onSave(if (order == natural) emptyList() else order) }, enabled = order.isNotEmpty()) { Text("Salvar") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+/** Lista de marcadores: tocar pula para a página; embaixo, marca uma das [pages] que estão na tela. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MarkersDialog(
+    markers: List<ScoreMarker>,
+    pages: List<Int>,
+    onChange: (List<ScoreMarker>) -> Unit,
+    onJump: (ScoreMarker) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var page by remember { mutableIntStateOf(pages.firstOrNull() ?: 0) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Marcadores") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (markers.isEmpty()) Text("Marque o refrão ou a coda para pular direto para essa página, também no palco.")
+                markers.forEach { m ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { onJump(m) }, modifier = Modifier.weight(1f)) {
+                            Text("${m.label}  ·  página ${m.page + 1}", modifier = Modifier.fillMaxWidth())
+                        }
+                        IconButton(onClick = { onChange(markers - m) }) {
+                            Icon(Icons.Filled.Close, contentDescription = "Apagar o marcador ${m.label}")
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(20) },
+                    label = { Text("Novo marcador") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Refrão", "Coda", "Segno", "Solo", "Final").forEach { s ->
+                        AssistChip(onClick = { name = s }, label = { Text(s) })
+                    }
+                }
+                if (pages.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pages.forEach { p -> FilterChip(page == p, { page = p }, { Text("Página ${p + 1}") }) }
+                }
+                Button(
+                    onClick = { onChange((markers + ScoreMarker(name.trim(), page)).distinct().sortedBy { it.page }); name = "" },
+                    enabled = name.isNotBlank(),
+                ) { Text("Marcar a página ${page + 1}") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
     )
 }
 

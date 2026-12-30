@@ -2,6 +2,7 @@ package com.augusto.cifras.presentation.library
 
 import com.augusto.cifras.domain.model.Score
 import com.augusto.cifras.domain.model.SongSummary
+import com.augusto.cifras.domain.model.StudyStatus
 import com.augusto.cifras.domain.music.TextNormalizer
 
 enum class LibrarySort { TITLE, ARTIST, RECENT, MOST_PLAYED }
@@ -17,8 +18,9 @@ data class LibraryFilters(
     val chord: String? = null,
     /** Só as que nunca foram tocadas. */
     val neverPlayed: Boolean = false,
+    val status: StudyStatus? = null,
 ) {
-    val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null || key != null || chord != null || neverPlayed
+    val isActive: Boolean get() = query.isNotBlank() || favoritesOnly || artist != null || key != null || chord != null || neverPlayed || status != null
 }
 
 /** Categoria escolhida nas abas da biblioteca quando é "Sem categoria". */
@@ -51,6 +53,24 @@ object LibrarySearch {
         mainVersions(songs).filter { it.playCount > 0 }
             .sortedWith(compareByDescending<SongSummary> { it.playCount }.thenByDescending { it.lastPlayedAt ?: 0L })
             .take(limit)
+
+    /** Músicas já tocadas, mas não nos últimos [days] dias; as mais tocadas primeiro, por serem as que fazem falta. */
+    fun forgotten(songs: List<SongSummary>, now: Long, days: Int = 60, limit: Int = 10): List<SongSummary> =
+        mainVersions(songs).filter { it.playCount > 0 && it.lastPlayedAt != null && now - it.lastPlayedAt >= days * DAY_MS }
+            .sortedWith(compareByDescending<SongSummary> { it.playCount }.thenBy { it.lastPlayedAt })
+            .take(limit)
+
+    private const val DAY_MS = 24 * 60 * 60 * 1000L
+
+    /** "há 3 meses" desde [time]. */
+    fun ago(time: Long, now: Long): String {
+        val months = ((now - time) / DAY_MS / 30).toInt()
+        return when {
+            months >= 24 -> "há ${months / 12} anos"
+            months >= 12 -> "há 1 ano"
+            else -> "há $months meses"
+        }
+    }
 
     /** Filtros das partituras, iguais aos das cifras: favoritas, artista e ordem. */
     fun filterScores(scores: List<Score>, f: LibraryFilters): List<Score> {
@@ -100,6 +120,7 @@ object LibrarySearch {
                 (f.chord == null || f.chord in song.chords) &&
                 (!f.favoritesOnly || song.isFavorite) &&
                 (!f.neverPlayed || song.playCount == 0) &&
+                (f.status == null || song.studyStatus == f.status) &&
                 (artistKey == null || TextNormalizer.normalize(song.artist) == artistKey) &&
                 words.all { w -> song.searchText.contains(w) || TextNormalizer.normalize(song.title).contains(w) }
         }

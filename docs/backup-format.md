@@ -59,6 +59,7 @@ Backups antigos, que eram só o arquivo `.json`, continuam podendo ser restaurad
 | `playCount`, `lastPlayedAt` | número | Quantas vezes a música foi aberta para tocar e quando (para "Mais tocadas"). |
 | `versionGroup` | texto ou nulo | Nas versões extras de uma música: o id da versão principal. Nulo na principal. |
 | `versionName` | texto ou nulo | Nome da versão ("Acústica", "Meu arranjo"). |
+| `studyStatus` | texto ou nulo | Situação de estudo: `LEARNING`, `REHEARSING` ou `READY`. Nulo = sem situação. |
 
 ### Cifra estruturada (`content`)
 
@@ -117,6 +118,7 @@ Ensaios do calendário que não são de nenhum repertório: `{ "id", "day", "tit
 | `ink` | objeto | Anotações à mão por página: a chave é o número da página a partir de 0. As coordenadas ficam em 1/40 da largura da página. O PDF em si não é alterado. |
 | `cropMargins` | sim/não | Mostrar a partitura sem as margens brancas. |
 | `pageOrder` | lista de números | Páginas (a partir de 0) na ordem em que são tocadas, com repetições. Vazia = a ordem do PDF. |
+| `markers` | lista de `{label, page}` | Marcadores para pular a uma página (a partir de 0). |
 | `playCount`, `lastPlayedAt` | número | Quantas vezes foi aberta para tocar e quando. |
 | `isFavorite` | sim/não | Se está nas favoritas (falta em backups antigos: não favorita). |
 | `folderIds` | lista de texto | Pastas onde a partitura está (aceita também `folderId`, de backups antigos). |

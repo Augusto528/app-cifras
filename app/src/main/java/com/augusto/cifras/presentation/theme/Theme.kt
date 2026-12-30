@@ -73,18 +73,31 @@ fun CifrasTheme(
     }
     // Cifras, partituras e repertórios trocam a cor nas próprias telas (AccentTheme); o resto usa a do sistema.
     val colorScheme = remember(dark, settings.systemAccentColor) { buildScheme(settings.systemAccentColor, dark) }
-    val sheetColors = remember(dark, settings.effectiveChordColor, settings.chordStyle) {
-        val chord = accentShade(settings.effectiveChordColor, dark)
-        SheetColors(
-            chord = chord,
-            chordHighlight = chord.copy(alpha = if (dark) 0.28f else 0.16f),
-            chordStyle = settings.chordStyle,
-            sectionLabel = if (dark) Color(0xFFBDBABA) else Color(0xFF5F5E5E),
-            tab = if (dark) Color(0xFFDDDDDD) else Color(0xFF3B3B3B),
-        )
-    }
+    val sheetColors = remember(dark, settings.effectiveChordColor, settings.chordStyle) { sheetColors(settings, dark) }
     CompositionLocalProvider(LocalSheetColors provides sheetColors, LocalSheetFont provides settings.sheetFont, LocalDarkTheme provides dark, LocalAppMode provides settings.mode) {
         MaterialTheme(colorScheme = colorScheme, content = content)
+    }
+}
+
+private fun sheetColors(settings: AppSettings, dark: Boolean): SheetColors {
+    val chord = accentShade(settings.effectiveChordColor, dark)
+    return SheetColors(
+        chord = chord,
+        chordHighlight = chord.copy(alpha = if (dark) 0.28f else 0.16f),
+        chordStyle = settings.chordStyle,
+        sectionLabel = if (dark) Color(0xFFBDBABA) else Color(0xFF5F5E5E),
+        tab = if (dark) Color(0xFFDDDDDD) else Color(0xFF3B3B3B),
+    )
+}
+
+/** Palco: com [AppSettings.stageBlack], fundo preto mesmo com o app no tema claro. */
+@Composable
+fun StageTheme(settings: AppSettings, content: @Composable () -> Unit) {
+    if (!settings.stageBlack) return content()
+    val scheme = remember(settings.accentColor) { buildScheme(settings.accentColor, dark = true).copy(background = Color.Black, surface = Color.Black) }
+    val colors = remember(settings.effectiveChordColor, settings.chordStyle) { sheetColors(settings, dark = true) }
+    CompositionLocalProvider(LocalSheetColors provides colors, LocalDarkTheme provides true) {
+        MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes, content = content)
     }
 }
 

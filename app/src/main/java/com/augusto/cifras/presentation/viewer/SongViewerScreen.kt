@@ -5,7 +5,6 @@ import com.augusto.cifras.presentation.components.isPresenter
 import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material3.Button
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Event
@@ -27,7 +26,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Headphones
@@ -102,6 +100,7 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AssistChip
@@ -149,6 +148,8 @@ import com.augusto.cifras.presentation.chords.ChordDialog
 import com.augusto.cifras.presentation.chords.ChordStrip
 import com.augusto.cifras.presentation.components.ChordSheet
 import com.augusto.cifras.presentation.setlists.AddToSetlistDialog
+import com.augusto.cifras.presentation.components.StudyStatusDialog
+import com.augusto.cifras.presentation.theme.StageTheme
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -195,6 +196,7 @@ fun SongViewerScreen(
     var moreMenu by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var linkingScore by remember { mutableStateOf(false) }
+    var pickingStatus by remember { mutableStateOf(false) }
     var showingHistory by remember { mutableStateOf(false) }
     var showingEvents by remember { mutableStateOf(false) }
     var syncDialog by remember { mutableStateOf(false) }
@@ -396,7 +398,9 @@ fun SongViewerScreen(
             onPageChange = viewModel::setScorePage,
             onCropChange = viewModel::setScoreCrop,
             onOrderChange = viewModel::setScoreOrder,
+            onMarkersChange = viewModel::setScoreMarkers,
             night = state.settings.pdfNight,
+            stageBlack = state.settings.stageBlack,
             onNightChange = viewModel::setPdfNight,
             onSwitchLinked = if (state.hasLinked) viewModel::toggleLinked else null,
             onPageShown = { scorePage = it },
@@ -427,35 +431,37 @@ fun SongViewerScreen(
     }
 
     if (stageMode && song != null) {
-        StageMode(
-            state = state,
-            scrollState = verticalScroll,
-            scrollFor = scrollFor,
-            scrolling = scrolling,
-            onToggleScroll = toggleScroll,
-            countIn = countIn,
-            onSpeed = viewModel::changeScrollSpeed,
-            onPrevious = { turnSong(-1) },
-            onNext = { turnSong(1) },
-            onExit = { stageMode = false },
-            onChordClick = { openChord = it },
-            onToggleChords = viewModel::toggleChordStrip,
-            onPickKey = { pickingKey = true },
-            onAdjust = { adjusting = true },
-            onTurnPage = turnPage,
-            onPedal = pedalAction,
-            metronomeOn = metronomeOn,
-            beat = beat,
-            turnDirection = turnDirection,
-            folding = foldingFor,
-            onSwitchLinked = if (state.hasLinked) viewModel::toggleLinked else null,
-        )
-        keyPicker()
-        dialogs()
-        adjustments()
-        // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
-        openChord?.let { symbol ->
-            ChordDialog(symbol, state.settings.chordInstrument, onInstrumentChange = null, onDismiss = { openChord = null })
+        StageTheme(state.settings) {
+            StageMode(
+                state = state,
+                scrollState = verticalScroll,
+                scrollFor = scrollFor,
+                scrolling = scrolling,
+                onToggleScroll = toggleScroll,
+                countIn = countIn,
+                onSpeed = viewModel::changeScrollSpeed,
+                onPrevious = { turnSong(-1) },
+                onNext = { turnSong(1) },
+                onExit = { stageMode = false },
+                onChordClick = { openChord = it },
+                onToggleChords = viewModel::toggleChordStrip,
+                onPickKey = { pickingKey = true },
+                onAdjust = { adjusting = true },
+                onTurnPage = turnPage,
+                onPedal = pedalAction,
+                metronomeOn = metronomeOn,
+                beat = beat,
+                turnDirection = turnDirection,
+                folding = foldingFor,
+                onSwitchLinked = if (state.hasLinked) viewModel::toggleLinked else null,
+            )
+            keyPicker()
+            dialogs()
+            adjustments()
+            // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
+            openChord?.let { symbol ->
+                ChordDialog(symbol, state.settings.chordInstrument, onInstrumentChange = null, onDismiss = { openChord = null })
+            }
         }
         return
     }
@@ -525,28 +531,38 @@ fun SongViewerScreen(
                         Box {
                             IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                                if (narrow) {
-                                    DropdownMenuItem(
-                                        text = { Text("Adicionar a um repertório") },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
-                                        onClick = { moreMenu = false; addingToSetlist = true },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (song.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos") },
-                                        leadingIcon = { Icon(if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null) },
-                                        onClick = { moreMenu = false; viewModel.toggleFavorite() },
-                                    )
-                                    if (state.hasLinked) DropdownMenuItem(
-                                        text = { Text("Ver a partitura") },
-                                        leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
-                                        onClick = { moreMenu = false; viewModel.toggleLinked() },
-                                    )
-                                    if (listenUrl != null && online) DropdownMenuItem(
-                                        text = { Text("Ouvir") },
-                                        leadingIcon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
-                                        onClick = { moreMenu = false; listen() },
-                                    )
-                                }
+                                if ((narrow && (state.hasLinked || (listenUrl != null && online))) || presenter) MenuGroup("Tocar", first = true)
+                                if (narrow && state.hasLinked) DropdownMenuItem(
+                                    text = { Text("Ver a partitura") },
+                                    leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
+                                    onClick = { moreMenu = false; viewModel.toggleLinked() },
+                                )
+                                if (narrow && listenUrl != null && online) DropdownMenuItem(
+                                    text = { Text("Ouvir") },
+                                    leadingIcon = { Icon(Icons.Filled.Headphones, contentDescription = null) },
+                                    onClick = { moreMenu = false; listen() },
+                                )
+                                if (presenter) DropdownMenuItem(
+                                    text = { Text("Palco sincronizado (Wi-Fi)") },
+                                    leadingIcon = { Icon(Icons.Filled.Wifi, contentDescription = null) },
+                                    onClick = { moreMenu = false; syncDialog = true },
+                                )
+                                MenuGroup("Organizar", first = !narrow && !presenter)
+                                if (narrow) DropdownMenuItem(
+                                    text = { Text("Adicionar a um repertório") },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
+                                    onClick = { moreMenu = false; addingToSetlist = true },
+                                )
+                                if (narrow) DropdownMenuItem(
+                                    text = { Text(if (song.isFavorite) "Remover dos favoritos" else "Adicionar aos favoritos") },
+                                    leadingIcon = { Icon(if (song.isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder, contentDescription = null) },
+                                    onClick = { moreMenu = false; viewModel.toggleFavorite() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(song.studyStatus?.let { "Situação: ${it.label}" } ?: "Situação") },
+                                    leadingIcon = { Icon(Icons.Filled.School, contentDescription = null) },
+                                    onClick = { moreMenu = false; pickingStatus = true },
+                                )
                                 DropdownMenuItem(
                                     text = { Text(if (state.versions.size > 1) "Versões (${state.versions.size})" else "Versões") },
                                     leadingIcon = { Icon(Icons.Filled.Layers, contentDescription = null) },
@@ -558,22 +574,13 @@ fun SongViewerScreen(
                                     onClick = { moreMenu = false; editingNote = true },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text(if (state.settings.showDegrees) "Mostrar acordes" else "Mostrar graus (I, IV, V)") },
-                                    leadingIcon = { Icon(Icons.Filled.Numbers, contentDescription = null) },
-                                    onClick = { moreMenu = false; viewModel.toggleDegrees() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (state.settings.lyricsOnly) "Mostrar a cifra completa" else "Só a letra") },
-                                    leadingIcon = { Icon(Icons.Filled.Lyrics, contentDescription = null) },
-                                    onClick = { moreMenu = false; viewModel.toggleLyricsOnly() },
-                                )
-                                DropdownMenuItem(
                                     text = { Text(if (song.scoreId != null) "Partitura ligada" else "Ligar a uma partitura") },
                                     leadingIcon = { Icon(Icons.Filled.Link, contentDescription = null) },
                                     onClick = { moreMenu = false; linkingScore = true },
                                 )
+                                MenuGroup("Histórico")
                                 DropdownMenuItem(
-                                    text = { Text("Histórico de edições") },
+                                    text = { Text("Edições anteriores") },
                                     leadingIcon = { Icon(Icons.Filled.History, contentDescription = null) },
                                     onClick = { moreMenu = false; showingHistory = true },
                                 )
@@ -582,11 +589,7 @@ fun SongViewerScreen(
                                     leadingIcon = { Icon(Icons.Filled.Event, contentDescription = null) },
                                     onClick = { moreMenu = false; showingEvents = true },
                                 )
-                                if (presenter) DropdownMenuItem(
-                                    text = { Text("Palco sincronizado (Wi-Fi)") },
-                                    leadingIcon = { Icon(Icons.Filled.Wifi, contentDescription = null) },
-                                    onClick = { moreMenu = false; syncDialog = true },
-                                )
+                                MenuGroup("Exportar")
                                 DropdownMenuItem(
                                     text = { Text("Exportar PDF") },
                                     leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
@@ -735,6 +738,9 @@ fun SongViewerScreen(
             onDismiss = { linkingScore = false },
         )
     }
+    if (pickingStatus && song != null) {
+        StudyStatusDialog(song.studyStatus, onPick = { viewModel.setStudyStatus(it); pickingStatus = false }, onDismiss = { pickingStatus = false })
+    }
     if (showingHistory && song != null) {
         HistoryDialog(song, onRestore = { id -> viewModel.restoreHistory(id); showingHistory = false }, onDismiss = { showingHistory = false })
     }
@@ -813,9 +819,9 @@ private fun SheetArea(
                 folding = fold,
                 wrap = wrap,
                 // Espaço no fim para a última linha poder subir até o meio da tela.
-                modifier = Modifier.padding(top = 16.dp, bottom = if (state.nextTitle != null) 48.dp else 320.dp).then(ink),
+                modifier = Modifier.padding(top = 16.dp, bottom = if (state.next != null) 48.dp else 320.dp).then(ink),
             )
-            state.nextTitle?.let { NextUp(it, Modifier.padding(bottom = 320.dp)) }
+            state.next?.let { NextUp(it, Modifier.padding(bottom = 320.dp)) }
         } else {
             // Colunas de altura parecida, lidas da esquerda para a direita.
             // Sem tablaturas: elas ocupam mais da metade da largura e só aparecem em uma coluna.
@@ -823,7 +829,7 @@ private fun SheetArea(
                 SheetColumns.split(SheetColumns.withoutTabs(sheet), columns)
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = if (state.nextTitle != null) 48.dp else 120.dp).then(ink),
+                Modifier.fillMaxWidth().padding(top = 16.dp, bottom = if (state.next != null) 48.dp else 120.dp).then(ink),
                 horizontalArrangement = Arrangement.spacedBy(32.dp),
             ) {
                 repeat(columns) { i ->
@@ -834,7 +840,7 @@ private fun SheetArea(
                     }
                 }
             }
-            state.nextTitle?.let { NextUp(it, Modifier.padding(bottom = 120.dp)) }
+            state.next?.let { NextUp(it, Modifier.padding(bottom = 120.dp)) }
         }
     }
 }
@@ -1324,6 +1330,18 @@ internal fun TurnMarker(fraction: Float) {
             )
         }
     }
+}
+
+/** Título de um grupo do menu "Mais opções". */
+@Composable
+private fun MenuGroup(title: String, first: Boolean = false) {
+    if (!first) HorizontalDivider()
+    Text(
+        title,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
+    )
 }
 
 private enum class ViewerDialog { CAPO, BPM, DURATION }

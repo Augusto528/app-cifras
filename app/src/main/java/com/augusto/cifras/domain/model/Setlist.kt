@@ -1,5 +1,8 @@
 package com.augusto.cifras.domain.model
 
+import com.augusto.cifras.domain.music.AccidentalPreference
+import com.augusto.cifras.domain.music.Transposer
+
 data class Setlist(
     val id: String,
     val name: String,
@@ -37,6 +40,8 @@ data class SetlistEntry(
     val collapsed: Set<Int> = emptySet(),
     /** Tom salvo na própria música (semitons), usado quando o repertório não muda o tom. */
     val songTransposeSteps: Int = 0,
+    /** Capotraste com que a música toca neste repertório; 0 = sem. */
+    val playedCapo: Int = 0,
 ) {
     /** Semitons com que a música toca neste repertório. */
     val playedSteps: Int get() = transposeSteps ?: songTransposeSteps
@@ -45,4 +50,22 @@ data class SetlistEntry(
     val isScore: Boolean get() = scoreId != null
     /** Id da cifra ou da partitura. */
     val itemId: String get() = songId ?: scoreId.orEmpty()
+    /** Tom em que a música soa neste repertório; nulo quando ela não tem tom salvo. */
+    val playedKey: String?
+        get() = originalKey?.takeIf { it.isNotBlank() }?.let { Transposer.transposeKey(it, playedSteps, AccidentalPreference.AUTO) ?: it }
+
+    /** O que muda de [previous] para esta música ("tom G → A · tirar o capo"); nulo se nada muda ou se uma delas é partitura. */
+    fun changeFrom(previous: SetlistEntry): String? {
+        if (songId == null || previous.songId == null) return null
+        val from = previous.playedKey
+        val to = playedKey
+        return listOfNotNull(
+            "tom $from → $to".takeIf { from != null && to != null && from != to },
+            when {
+                playedCapo == previous.playedCapo -> null
+                playedCapo == 0 -> "tirar o capo"
+                else -> "capo na ${playedCapo}ª"
+            },
+        ).joinToString(" · ").ifEmpty { null }
+    }
 }

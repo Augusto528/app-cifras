@@ -34,25 +34,26 @@ enum class ChordStyle { COLOR, HIGHLIGHT }
 
 /**
  * Fontes da cifra, todas embutidas no app. As monoespaçadas alinham acordes por coluna; nas
- * proporcionais, cada acorde é posicionado sobre o trecho da letra onde começa.
+ * proporcionais, cada acorde é posicionado sobre o trecho da letra onde começa. As que não são
+ * oferecidas ([offered]) continuam valendo para quem já tinha escolhido uma delas.
  */
-enum class SheetFont(val label: String, val monospace: Boolean) {
-    ROBOTO_MONO("Roboto Mono", true),
-    JETBRAINS_MONO("JetBrains Mono", true),
+enum class SheetFont(val label: String, val monospace: Boolean, val offered: Boolean = false) {
+    ROBOTO_MONO("Roboto Mono", true, offered = true),
+    JETBRAINS_MONO("JetBrains Mono", true, offered = true),
     IBM_PLEX_MONO("IBM Plex Mono", true),
     SOURCE_CODE_PRO("Source Code Pro", true),
-    COURIER_PRIME("Courier Prime", true),
+    COURIER_PRIME("Courier Prime", true, offered = true),
     UBUNTU_MONO("Ubuntu Mono", true),
     FIRA_MONO("Fira Mono", true),
     SPACE_MONO("Space Mono", true),
-    INCONSOLATA("Inconsolata", true),
+    INCONSOLATA("Inconsolata", true, offered = true),
     NOTO_SANS_MONO("Noto Sans Mono", true),
     DM_MONO("DM Mono", true),
     RED_HAT_MONO("Red Hat Mono", true),
     MI_SANS("MiSans", false),
-    ROBOTO("Roboto", false),
+    ROBOTO("Roboto", false, offered = true),
     INTER("Inter", false),
-    NUNITO("Nunito", false),
+    NUNITO("Nunito", false, offered = true),
 }
 
 /** Instrumento dos diagramas do dicionário de acordes (um de cada vez). */
@@ -126,6 +127,8 @@ data class AppSettings(
     val metronomeSound: Boolean = true,
     /** Conta um compasso antes de a rolagem sair do começo da música. */
     val countIn: Boolean = true,
+    /** Palco com fundo preto mesmo com o app no tema claro. */
+    val stageBlack: Boolean = false,
     val pedal: PedalConfig = PedalConfig(),
     /** Mostrar graus (I, IV, V…) no lugar dos acordes. */
     val showDegrees: Boolean = false,
@@ -183,6 +186,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
         val SHEET_COLUMNS = intPreferencesKey("sheet_columns")
         val METRONOME_SOUND = booleanPreferencesKey("metronome_sound")
+        val STAGE_BLACK = booleanPreferencesKey("stage_black")
         val COUNT_IN = booleanPreferencesKey("count_in")
         val PEDAL_KEYS = stringPreferencesKey("pedal_keys")
         val PEDAL_HOLD = booleanPreferencesKey("pedal_hold_changes_song")
@@ -272,6 +276,7 @@ class SettingsRepository(private val context: Context) {
             showChordStrip = prefs[Keys.SHOW_CHORD_STRIP] ?: true,
             sheetColumns = (prefs[Keys.SHEET_COLUMNS] ?: 1).coerceIn(1, AppSettings.MAX_COLUMNS),
             metronomeSound = prefs[Keys.METRONOME_SOUND] ?: true,
+            stageBlack = prefs[Keys.STAGE_BLACK] ?: false,
             countIn = prefs[Keys.COUNT_IN] ?: true,
             pedal = PedalConfig(
                 keys = PedalConfig.decodeKeys(prefs[Keys.PEDAL_KEYS]),
@@ -304,6 +309,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setChordInstrument(value: ChordInstrument) = put(Keys.CHORD_INSTRUMENT, value.name)
     suspend fun setSheetColumns(value: Int) {
         context.dataStore.edit { it[Keys.SHEET_COLUMNS] = value.coerceIn(1, AppSettings.MAX_COLUMNS) }
+    }
+
+    suspend fun setStageBlack(value: Boolean) {
+        context.dataStore.edit { it[Keys.STAGE_BLACK] = value }
     }
 
     suspend fun setCountIn(value: Boolean) {

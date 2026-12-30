@@ -145,20 +145,12 @@ private data class SheetStyles(
     val wrap: Boolean,
 )
 
-/** Cor da etiqueta de cada tipo de seção (legível no tema claro e no escuro). */
+/** Cor da etiqueta: só o refrão tem cor forte, para as outras não competirem com os acordes. */
 @Composable
 private fun sectionTint(type: SectionType): Color {
+    if (type != SectionType.CHORUS) return MaterialTheme.colorScheme.onSurfaceVariant
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val (light, night) = when (type) {
-        SectionType.CHORUS -> 0xFFC62828 to 0xFFFF8A80
-        SectionType.VERSE -> 0xFF1565C0 to 0xFF82B1FF
-        SectionType.PRE_CHORUS -> 0xFF6A1B9A to 0xFFEA80FC
-        SectionType.BRIDGE -> 0xFFEF6C00 to 0xFFFFB74D
-        SectionType.INTRO, SectionType.OUTRO -> 0xFF2E7D32 to 0xFF69F0AE
-        SectionType.SOLO, SectionType.INTERLUDE -> 0xFF00838F to 0xFF84FFFF
-        SectionType.NOTE, SectionType.OTHER -> return MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    return Color(if (dark) night else light)
+    return Color(if (dark) 0xFFFF8A80 else 0xFFC62828)
 }
 
 private fun isFoldable(section: Section, folding: SheetFolding?) =
@@ -174,7 +166,6 @@ private fun SectionChip(section: Section, styles: SheetStyles, folding: SheetFol
     val label = section.label ?: return
     val foldable = isFoldable(section, folding)
     val folded = isFolded(section, folding)
-    // Etiqueta colorida por tipo de seção: refrão, verso, ponte... saltam aos olhos.
     val tint = sectionTint(section.type)
     val name = if (section.type == SectionType.CHORUS) label.uppercase() else label
     Text(

@@ -95,6 +95,7 @@ class SyncLibrary(
                     lastOpenedAt = old?.lastOpenedAt, ink = SongContentJson.encodeInk(s.ink), lastPage = old?.lastPage,
                     cropMargins = s.cropMargins, playCount = s.playCount, lastPlayedAt = s.lastPlayedAt,
                     isFavorite = s.isFavorite, groupId = s.groupId, pageOrder = s.pageOrder.joinToString(","),
+                    markers = SongContentJson.encodeMarkers(s.markers),
                 )
             )
             db.folderDao().clearScore(s.id)

@@ -19,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.HourglassEmpty
+import com.augusto.cifras.domain.model.StudyStatus
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
@@ -52,13 +54,20 @@ internal data class RecentItem(val id: String, val title: String, val detail: St
 internal fun QuickRow(
     recent: List<RecentItem>,
     mostPlayed: List<RecentItem>,
+    /** Músicas que não são tocadas há tempo. */
+    forgotten: List<RecentItem> = emptyList(),
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
     filterButton: @Composable () -> Unit,
 ) {
-    var showMostPlayed by rememberSaveable { mutableStateOf(false) }
-    val most = showMostPlayed && mostPlayed.isNotEmpty()
-    val songs = if (most) mostPlayed else recent
+    // 0 = recentes, 1 = mais tocadas, 2 = sem tocar há tempo.
+    var chosen by rememberSaveable { mutableStateOf(0) }
+    val mode = when {
+        chosen == 1 && mostPlayed.isNotEmpty() -> 1
+        chosen == 2 && forgotten.isNotEmpty() -> 2
+        else -> 0
+    }
+    val songs = when (mode) { 1 -> mostPlayed; 2 -> forgotten; else -> recent }
     Row(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -66,9 +75,12 @@ internal fun QuickRow(
         if (songs.isNotEmpty()) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Row {
-                    ModeIcon(!most, Icons.Filled.History, "Recentes") { showMostPlayed = false }
+                    ModeIcon(mode == 0, Icons.Filled.History, "Recentes") { chosen = 0 }
                     if (mostPlayed.isNotEmpty()) {
-                        ModeIcon(most, Icons.AutoMirrored.Filled.TrendingUp, "Mais tocadas") { showMostPlayed = true }
+                        ModeIcon(mode == 1, Icons.AutoMirrored.Filled.TrendingUp, "Mais tocadas") { chosen = 1 }
+                    }
+                    if (forgotten.isNotEmpty()) {
+                        ModeIcon(mode == 2, Icons.Filled.HourglassEmpty, "Sem tocar há tempo") { chosen = 2 }
                     }
                 }
             }
@@ -93,7 +105,7 @@ internal fun QuickRow(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        val extra = if (most) "${song.playCount}×" else song.detail
+                        val extra = if (mode == 1) "${song.playCount}×" else song.detail
                         if (extra != null) Text(
                             extra,
                             style = MaterialTheme.typography.labelMedium,
@@ -131,6 +143,8 @@ internal fun FilterButton(
     onChange: (LibraryFilters) -> Unit,
     artists: List<String>,
     keys: List<String> = emptyList(),
+    /** Situação de estudo; só as cifras têm. */
+    withStatus: Boolean = false,
     /** "12 de 30"; nulo esconde a contagem. */
     countText: String? = null,
 ) {
@@ -159,6 +173,11 @@ internal fun FilterButton(
                 Section("Mostrar") {
                     FilterChip(filters.favoritesOnly, { onChange(filters.copy(favoritesOnly = !filters.favoritesOnly)) }, { Text("Favoritas") })
                     FilterChip(filters.neverPlayed, { onChange(filters.copy(neverPlayed = !filters.neverPlayed)) }, { Text("Nunca tocadas") })
+                }
+                if (withStatus) Section("Situação") {
+                    StudyStatus.entries.forEach { s ->
+                        FilterChip(filters.status == s, { onChange(filters.copy(status = s.takeIf { filters.status != s })) }, { Text(s.label) })
+                    }
                 }
                 Section("Ordem") {
                     listOf(

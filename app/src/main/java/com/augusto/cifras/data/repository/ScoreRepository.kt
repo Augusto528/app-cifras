@@ -10,6 +10,7 @@ import android.provider.OpenableColumns
 import com.augusto.cifras.data.dao.ScoreDao
 import com.augusto.cifras.data.entity.ScoreEntity
 import com.augusto.cifras.domain.model.Score
+import com.augusto.cifras.domain.model.ScoreMarker
 import com.augusto.cifras.domain.model.SongInk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -99,6 +100,8 @@ class ScoreRepository(
 
     suspend fun setPageOrder(id: String, order: List<Int>) = dao.setPageOrder(id, order.joinToString(","))
 
+    suspend fun setMarkers(id: String, markers: List<ScoreMarker>) = dao.setMarkers(id, SongContentJson.encodeMarkers(markers))
+
     suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
 
     suspend fun setGroup(ids: List<String>, groupId: String?) = dao.setGroup(ids, groupId)
@@ -146,6 +149,6 @@ class ScoreRepository(
 }
 
 internal fun ScoreEntity.toDomain() =
-    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId, pageOrder.split(',').mapNotNull { it.toIntOrNull() })
+    Score(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.decodeInk(ink), lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId, pageOrder.split(',').mapNotNull { it.toIntOrNull() }, SongContentJson.decodeMarkers(markers))
 internal fun Score.toEntity() =
-    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId, pageOrder.joinToString(","))
+    ScoreEntity(id, title, artist, fileName, pageCount, createdAt, updatedAt, lastOpenedAt, SongContentJson.encodeInk(ink), null, lastPage, cropMargins, playCount, lastPlayedAt, isFavorite, groupId, pageOrder.joinToString(","), SongContentJson.encodeMarkers(markers))

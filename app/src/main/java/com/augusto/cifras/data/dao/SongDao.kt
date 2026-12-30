@@ -12,7 +12,7 @@ interface SongDao {
 
     @Query(
         "SELECT id, title, artist, original_key, is_favorite, updated_at, search_text, last_opened_at, " +
-            "play_count, last_played_at, version_group, version_name, listen_url, bpm, chord_text, group_id FROM songs " +
+            "play_count, last_played_at, version_group, version_name, listen_url, bpm, chord_text, group_id, study_status FROM songs " +
             "ORDER BY title COLLATE NOCASE, artist COLLATE NOCASE"
     )
     fun observeSummaries(): Flow<List<SongSummaryRow>>
@@ -103,6 +103,9 @@ interface SongDao {
 
     @Query("UPDATE songs SET group_id = :groupId WHERE id IN (:ids)")
     suspend fun setGroup(ids: List<String>, groupId: String?)
+
+    @Query("UPDATE songs SET study_status = :status WHERE id = :id")
+    suspend fun setStudyStatus(id: String, status: String?)
 
     @Query("SELECT COUNT(*) FROM songs")
     suspend fun count(): Int

@@ -1,5 +1,11 @@
 package com.augusto.cifras.domain.model
 
+import kotlinx.serialization.Serializable
+
+/** Ponto da partitura para onde dá para pular ("Refrão", "Coda"). [page] é a página do PDF, a partir de 0. */
+@Serializable
+data class ScoreMarker(val label: String, val page: Int)
+
 /** Partitura em PDF guardada no app. Não tem acordes: é só para ler. */
 data class Score(
     val id: String,
@@ -28,7 +34,12 @@ data class Score(
     val groupId: String? = null,
     /** Páginas (a partir de 0) na ordem em que são tocadas, com repetições; vazia = a ordem do PDF. */
     val pageOrder: List<Int> = emptyList(),
+    val markers: List<ScoreMarker> = emptyList(),
 ) {
+    /** Posição da página [page] na ordem [order]: a próxima depois da atual ou, se não houver, a primeira. */
+    fun markerPosition(page: Int, order: List<Int>, current: Int): Int? =
+        order.indices.filter { order[it] == page }.let { spots -> spots.firstOrNull { it > current } ?: spots.firstOrNull() }
+
     /** Páginas a mostrar, num PDF com [pages] páginas. */
     fun playOrder(pages: Int): List<Int> = pageOrder.filter { it in 0 until pages }.ifEmpty { (0 until pages).toList() }
 }

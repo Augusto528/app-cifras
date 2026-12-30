@@ -6,6 +6,7 @@ import com.augusto.cifras.data.entity.SongSummaryRow
 import com.augusto.cifras.domain.model.Song
 import com.augusto.cifras.domain.model.SongInk
 import com.augusto.cifras.domain.model.SongSummary
+import com.augusto.cifras.domain.model.StudyStatus
 import com.augusto.cifras.domain.music.SearchIndex
 import com.augusto.cifras.domain.repository.SongRepository
 import kotlinx.coroutines.flow.Flow
@@ -87,6 +88,8 @@ class RoomSongRepository(
     override suspend fun delete(id: String) = dao.deleteById(id)
 
     override suspend fun setFavorite(id: String, favorite: Boolean) = dao.setFavorite(id, favorite)
+
+    override suspend fun setStudyStatus(id: String, status: StudyStatus?) = dao.setStudyStatus(id, status?.name)
 
     override suspend fun setTransposeSteps(id: String, steps: Int) = dao.setTransposeSteps(id, steps)
 
@@ -188,6 +191,7 @@ internal fun SongEntity.toDomain() = Song(
     scoreId = scoreId,
     audioUri = audioUri,
     groupId = groupId,
+    studyStatus = StudyStatus.of(studyStatus),
 )
 
 internal fun Song.toEntity() = SongEntity(
@@ -219,6 +223,7 @@ internal fun Song.toEntity() = SongEntity(
     scoreId = scoreId,
     audioUri = audioUri,
     groupId = groupId,
+    studyStatus = studyStatus?.name,
 )
 
 /** Acordes da cifra separados por espaço (os símbolos não têm espaço). */
@@ -242,4 +247,5 @@ internal fun SongSummaryRow.toDomain() = SongSummary(
     bpm = bpm,
     chords = chordText.orEmpty().split(' ').filter { it.isNotEmpty() }.toSet(),
     groupId = groupId,
+    studyStatus = StudyStatus.of(studyStatus),
 )

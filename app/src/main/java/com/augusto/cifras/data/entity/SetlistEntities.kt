@@ -92,4 +92,6 @@ data class SetlistEntryRow(
     val color: Long? = null,
     val collapsed: String? = null,
     @ColumnInfo(name = "song_transpose") val songTranspose: Int? = null,
+    /** Capotraste com que o item é tocado. */
+    @ColumnInfo(name = "played_capo") val playedCapo: Int? = null,
 )
