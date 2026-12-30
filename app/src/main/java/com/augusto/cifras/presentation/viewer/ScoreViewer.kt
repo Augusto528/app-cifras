@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.augusto.cifras.appContainer
 import com.augusto.cifras.presentation.components.isPresenter
 import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material.icons.filled.DarkMode
@@ -64,6 +67,19 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.InputChip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.ViewDay
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -136,6 +152,7 @@ fun ScoreViewer(
     pedal: PedalConfig = PedalConfig(),
     onPageChange: (Int) -> Unit = {},
     onCropChange: (Boolean) -> Unit = {},
+    onOrderChange: (List<Int>) -> Unit = {},
     night: Boolean = false,
     onNightChange: (Boolean) -> Unit = {},
     /** Volta para a cifra ligada a esta partitura; nulo quando não há. */
@@ -144,7 +161,7 @@ fun ScoreViewer(
     onPageShown: (Int) -> Unit = {},
 ) {
     CompositionLocalProvider(LocalPdfNight provides night) {
-        ScoreViewerContent(score, file, setlist, stage, onStageChange, onBack, onTurnItem, arrivedFrom, onInk, pedal, onPageChange, onCropChange, night, onNightChange, onSwitchLinked, onPageShown)
+        ScoreViewerContent(score, file, setlist, stage, onStageChange, onBack, onTurnItem, arrivedFrom, onInk, pedal, onPageChange, onCropChange, onOrderChange, night, onNightChange, onSwitchLinked, onPageShown)
     }
 }
 
@@ -177,6 +194,7 @@ private fun ScoreViewerContent(
     pedal: PedalConfig,
     onPageChange: (Int) -> Unit,
     onCropChange: (Boolean) -> Unit,
+    onOrderChange: (List<Int>) -> Unit,
     night: Boolean,
     onNightChange: (Boolean) -> Unit,
     onSwitchLinked: (() -> Unit)?,
@@ -184,7 +202,10 @@ private fun ScoreViewerContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val doc = remember(file.path) { runCatching { PdfDoc(file) }.getOrNull() }
+    // Uma partitura que chega pela sincronização com a tela aberta é aberta na hora.
+    val arrivals by context.appContainer.driveSync.arrivals.collectAsStateWithLifecycle()
+    val arrived = remember(file.path, arrivals) { file.exists() }
+    val doc = remember(file.path, arrived) { runCatching { PdfDoc(file) }.getOrNull() }
     DisposableEffect(doc) { onDispose { doc?.close() } }
 
     var fitWidth by rememberSaveable { mutableStateOf(false) }
@@ -194,7 +215,11 @@ private fun ScoreViewerContent(
     var showControls by remember { mutableStateOf(false) }
     LaunchedEffect(stage) { if (stage) inkTool = null; showControls = false }
 
-    val pageCount = doc?.pageCount ?: score.pageCount
+    // Página do PDF em cada posição da leitura; uma repetição aparece mais de uma vez.
+    val order = remember(doc, score.pageOrder, score.pageCount) { score.playOrder(doc?.pageCount ?: score.pageCount) }
+    val currentOrder by rememberUpdatedState(order)
+    val pageCount = order.size
+    var ordering by remember { mutableStateOf(false) }
     val listState = remember(score.id) { LazyListState() }
     // Primeira página visível no modo "página inteira" (múltiplo de páginas por tela).
     var firstPage by rememberSaveable(score.id) {
@@ -216,8 +241,10 @@ private fun ScoreViewerContent(
     // Guarda a página lida, para abrir nela da próxima vez.
     LaunchedEffect(score.id) {
         snapshotFlow { if (fitWidth) listState.firstVisibleItemIndex else firstPage }
-            .collectLatest { page -> onPageShown(page); delay(800); onPageChange(page) }
+            .collectLatest { position -> onPageShown(currentOrder.getOrElse(position) { 0 }); delay(800); onPageChange(position) }
     }
+    // Com a ordem nova mais curta, a posição atual pode não existir mais.
+    LaunchedEffect(pageCount) { firstPage = firstPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)) }
     LaunchedEffect(fitWidth) {
         if (fitWidth) listState.scrollToItem(firstPage.coerceIn(0, (pageCount - 1).coerceAtLeast(0)))
     }
@@ -226,8 +253,8 @@ private fun ScoreViewerContent(
     var viewportPx by remember { mutableIntStateOf(0) }
 
     val visiblePages: () -> List<Int> = {
-        if (fitWidth) listState.layoutInfo.visibleItemsInfo.map { it.index }
-        else (firstPage until (firstPage + perScreen).coerceAtMost(pageCount)).toList()
+        if (fitWidth) listState.layoutInfo.visibleItemsInfo.map { order[it.index] }
+        else order.drop((firstPage / perScreen) * perScreen).take(perScreen)
     }
 
     val turnPage: (Int) -> Unit = { d ->
@@ -286,7 +313,9 @@ private fun ScoreViewerContent(
         ) {
             if (doc == null) {
                 Text(
-                    "Não foi possível abrir este PDF.",
+                    if (arrived) "Não foi possível abrir este PDF."
+                    else "O PDF desta partitura ainda não chegou neste aparelho. Com a sincronização ligada, ele vem pelo Wi-Fi.",
+                    textAlign = TextAlign.Center,
                     color = Color.White,
                     modifier = Modifier.align(Alignment.Center),
                 )
@@ -315,7 +344,8 @@ private fun ScoreViewerContent(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
-                        items(pageCount) { page ->
+                        items(pageCount) { position ->
+                            val page = order[position]
                             val crop = rememberCrop(doc, page, score.cropMargins)
                             val aspect = doc.aspect(page) * (crop?.aspectFactor ?: 1f)
                             PdfPage(doc, page, width, width / aspect, ink, crop)
@@ -334,6 +364,8 @@ private fun ScoreViewerContent(
                         },
                         label = "virar-pagina-pdf",
                     ) { (first, half) ->
+                        // A animação de saída ainda pode mostrar uma posição da ordem antiga.
+                        if (first + (if (half) 1 else 0) >= pageCount) return@AnimatedContent
                         Row(
                             Modifier
                                 .fillMaxSize()
@@ -348,9 +380,9 @@ private fun ScoreViewerContent(
                         ) {
                             val slotW = (boxW - 6.dp * (perScreen - 1)) / perScreen
                             if (half) {
-                                HalfTurn(doc, first, slotW, boxH, ink, score.cropMargins, zoom)
+                                HalfTurn(doc, order[first], order[first + 1], slotW, boxH, ink, score.cropMargins, zoom)
                             } else {
-                                for (page in first until (first + perScreen).coerceAtMost(pageCount)) {
+                                for (page in order.drop(first).take(perScreen)) {
                                     val crop = rememberCrop(doc, page, score.cropMargins)
                                     val aspect = doc.aspect(page) * (crop?.aspectFactor ?: 1f)
                                     val (w, h) = fit(aspect, slotW, boxH)
@@ -367,9 +399,9 @@ private fun ScoreViewerContent(
                     }
                     // Deixa a próxima tela pronta para a virada ser instantânea.
                     val prefetchWidth = with(density) { (minOf(slotWidth(boxW, perScreen), boxH * doc.aspect(0))).roundToPx() }
-                    LaunchedEffect(start, perScreen, prefetchWidth) {
+                    LaunchedEffect(start, perScreen, prefetchWidth, order) {
                         for (p in start + perScreen until (start + 2 * perScreen).coerceAtMost(pageCount)) {
-                            doc.render(p, prefetchWidth)
+                            doc.render(order[p], prefetchWidth)
                         }
                     }
                 }
@@ -399,6 +431,13 @@ private fun ScoreViewerContent(
             )
         }
     }
+
+    if (ordering && doc != null) PageOrderDialog(
+        doc = doc,
+        current = order,
+        onSave = { onOrderChange(it); ordering = false },
+        onDismiss = { ordering = false },
+    )
 
     if (stage) {
         Box(Modifier.fillMaxSize()) {
@@ -448,7 +487,7 @@ private fun ScoreViewerContent(
                     Column {
                         Text(score.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                         Text(
-                            listOf(score.artist, "Página $pageLabel").filter { it.isNotBlank() }.joinToString("  ·  "),
+                            listOf("Página $pageLabel", score.artist).filter { it.isNotBlank() }.joinToString("  ·  "),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -470,19 +509,54 @@ private fun ScoreViewerContent(
                     }
                     BarButton(
                         if (fitWidth) "Mostrar a página inteira" else "Ajustar à largura (rolar)",
-                        { fitWidth = !fitWidth },
+                        {
+                            // Ao voltar para a página inteira, continua na página que estava na tela.
+                            if (fitWidth) firstPage = listState.firstVisibleItemIndex
+                            fitWidth = !fitWidth
+                        },
                     ) { Icon(if (fitWidth) Icons.Filled.ViewDay else Icons.Filled.SwapVert, contentDescription = null) }
-                    BarButton(
-                        if (score.cropMargins) "Mostrar as margens" else "Cortar as margens brancas",
-                        { onCropChange(!score.cropMargins) },
-                        highlighted = score.cropMargins,
-                    ) { Icon(Icons.Filled.Crop, contentDescription = null) }
-                    // No celular em modo apresentador, o noturno fica nos controles do palco, para o título caber.
-                    if (presenter && !narrow) BarButton(
-                        if (night) "Partitura clara" else "Modo noturno (fundo escuro)",
-                        { onNightChange(!night) },
-                        highlighted = night,
-                    ) { Icon(Icons.Filled.DarkMode, contentDescription = null) }
+                    if (narrow) {
+                        // No celular, para o título caber.
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            BarButton("Mais opções", { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = null) }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(if (score.cropMargins) "Mostrar as margens" else "Cortar as margens brancas") },
+                                    leadingIcon = { Icon(Icons.Filled.Crop, contentDescription = null) },
+                                    onClick = { menu = false; onCropChange(!score.cropMargins) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Ordem das páginas") },
+                                    leadingIcon = { Icon(Icons.Filled.Repeat, contentDescription = null) },
+                                    enabled = doc != null,
+                                    onClick = { menu = false; ordering = true },
+                                )
+                                if (presenter) DropdownMenuItem(
+                                    text = { Text(if (night) "Partitura clara" else "Modo noturno") },
+                                    leadingIcon = { Icon(Icons.Filled.DarkMode, contentDescription = null) },
+                                    onClick = { menu = false; onNightChange(!night) },
+                                )
+                            }
+                        }
+                    } else {
+                        BarButton(
+                            if (score.cropMargins) "Mostrar as margens" else "Cortar as margens brancas",
+                            { onCropChange(!score.cropMargins) },
+                            highlighted = score.cropMargins,
+                        ) { Icon(Icons.Filled.Crop, contentDescription = null) }
+                        BarButton(
+                            "Ordem das páginas, com repetições",
+                            { ordering = true },
+                            enabled = doc != null,
+                            highlighted = score.pageOrder.isNotEmpty(),
+                        ) { Icon(Icons.Filled.Repeat, contentDescription = null) }
+                        if (presenter) BarButton(
+                            if (night) "Partitura clara" else "Modo noturno (fundo escuro)",
+                            { onNightChange(!night) },
+                            highlighted = night,
+                        ) { Icon(Icons.Filled.DarkMode, contentDescription = null) }
+                    }
                     if (presenter) BarButton(
                         "Anotar com a S Pen",
                         { inkTool = if (inkTool == null) InkTool.PEN else null },
@@ -507,6 +581,55 @@ private fun ScoreViewerContent(
         }
     }
 }
+
+/** Escolhe em que ordem as páginas são tocadas: tocar numa página a põe no fim da lista. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PageOrderDialog(doc: PdfDoc, current: List<Int>, onSave: (List<Int>) -> Unit, onDismiss: () -> Unit) {
+    var order by remember { mutableStateOf(current) }
+    val natural = (0 until doc.pageCount).toList()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ordem das páginas") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Toque nas páginas na ordem em que você toca. Para repetir uma página, toque nela de novo. Toque num número da ordem para tirar a página.")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (order.isEmpty()) Text("Nenhuma página escolhida ainda.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    order.forEachIndexed { i, page ->
+                        InputChip(
+                            selected = true,
+                            onClick = { order = order.filterIndexed { j, _ -> j != i } },
+                            label = { Text("${page + 1}") },
+                            modifier = Modifier.semantics { contentDescription = "Tirar a página ${page + 1}, posição ${i + 1}" },
+                        )
+                    }
+                }
+                Row {
+                    TextButton(onClick = { order = emptyList() }) { Text("Começar do zero") }
+                    TextButton(onClick = { order = natural }) { Text("Ordem do PDF") }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    natural.forEach { page ->
+                        Column(
+                            Modifier.clickable(onClickLabel = "Pôr no fim da ordem") { if (order.size < MAX_ORDER) order = order + page },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            PdfPage(doc, page, 72.dp, 72.dp / doc.aspect(page), { _, _ -> Modifier })
+                            Text("${page + 1}", style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(if (order == natural) emptyList() else order) }, enabled = order.isNotEmpty()) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+    )
+}
+
+private const val MAX_ORDER = 200
 
 private fun endOfScore(setlist: SetlistPosition?, onTurnItem: (Int) -> Unit, context: android.content.Context, d: Int) {
     when {
@@ -608,15 +731,15 @@ private fun PdfPage(
  * da atual, que ainda está sendo tocada.
  */
 @Composable
-private fun HalfTurn(doc: PdfDoc, page: Int, slotW: Dp, boxH: Dp, ink: @Composable (Int, Int) -> Modifier, cropOn: Boolean, zoom: Float) {
+private fun HalfTurn(doc: PdfDoc, page: Int, next: Int, slotW: Dp, boxH: Dp, ink: @Composable (Int, Int) -> Modifier, cropOn: Boolean, zoom: Float) {
     val cropNow = rememberCrop(doc, page, cropOn)
-    val cropNext = rememberCrop(doc, page + 1, cropOn)
+    val cropNext = rememberCrop(doc, next, cropOn)
     val (w, h) = fit(doc.aspect(page) * (cropNow?.aspectFactor ?: 1f), slotW, boxH)
-    val (w2, h2) = fit(doc.aspect(page + 1) * (cropNext?.aspectFactor ?: 1f), slotW, boxH)
+    val (w2, h2) = fit(doc.aspect(next) * (cropNext?.aspectFactor ?: 1f), slotW, boxH)
     Column(Modifier.width(maxOf(w, w2)), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(w2, h2 / 2).clipToBounds()) {
             Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)) {
-                PdfPage(doc, page + 1, w2, h2, ink, cropNext, zoom)
+                PdfPage(doc, next, w2, h2, ink, cropNext, zoom)
             }
         }
         Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.primary))

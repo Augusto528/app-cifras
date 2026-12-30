@@ -84,10 +84,17 @@ class AutoBackup(
         val uri = settings.autoBackup.first().uri?.let(Uri::parse) ?: return false
         val ok = runCatching {
             withContext(Dispatchers.IO) {
-                val out = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
-                    ?: context.contentResolver.openOutputStream(uri, "w")
-                    ?: error("sem acesso")
-                out.use { backup.exportTo(it) }
+                // Abrir o destino apaga o backup anterior; por isso o novo fica pronto antes.
+                val ready = java.io.File(context.cacheDir, "backup-automatico.zip")
+                try {
+                    ready.outputStream().use { backup.exportTo(it) }
+                    val out = runCatching { context.contentResolver.openOutputStream(uri, "wt") }.getOrNull()
+                        ?: context.contentResolver.openOutputStream(uri, "w")
+                        ?: error("sem acesso")
+                    out.use { o -> ready.inputStream().use { it.copyTo(o) } }
+                } finally {
+                    ready.delete()
+                }
             }
         }.isSuccess
         if (ok) {

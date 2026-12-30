@@ -116,6 +116,7 @@ Ensaios do calendário que não são de nenhum repertório: `{ "id", "day", "tit
 | `createdAt`, `updatedAt` | número | Datas em milissegundos. |
 | `ink` | objeto | Anotações à mão por página: a chave é o número da página a partir de 0. As coordenadas ficam em 1/40 da largura da página. O PDF em si não é alterado. |
 | `cropMargins` | sim/não | Mostrar a partitura sem as margens brancas. |
+| `pageOrder` | lista de números | Páginas (a partir de 0) na ordem em que são tocadas, com repetições. Vazia = a ordem do PDF. |
 | `playCount`, `lastPlayedAt` | número | Quantas vezes foi aberta para tocar e quando. |
 | `isFavorite` | sim/não | Se está nas favoritas (falta em backups antigos: não favorita). |
 | `folderIds` | lista de texto | Pastas onde a partitura está (aceita também `folderId`, de backups antigos). |

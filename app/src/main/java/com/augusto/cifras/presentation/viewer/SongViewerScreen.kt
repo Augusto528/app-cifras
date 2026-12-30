@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.viewer
 
+import androidx.compose.runtime.key
 import com.augusto.cifras.presentation.components.isPresenter
 import com.augusto.cifras.presentation.components.isNarrow
 import androidx.compose.material3.Button
@@ -103,8 +104,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.TextDecrease
-import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -145,7 +144,6 @@ import com.augusto.cifras.domain.model.SheetColumns
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.ui.draw.rotate
 import com.augusto.cifras.presentation.chords.ChordDialog
 import com.augusto.cifras.presentation.chords.ChordStrip
@@ -269,6 +267,19 @@ fun SongViewerScreen(
     val verticalScroll = remember(song?.id) { ScrollState(0).also { scrollStates[song?.id] = it } }
     val scrollFor: (SongViewerUiState) -> ScrollState = { s -> scrollStates[s.song?.id] ?: verticalScroll }
     LaunchedEffect(song?.id) { scrolling = false; metronomeOn = false }
+    // Contagem de um compasso antes de a rolagem sair do começo; 0 = já está rolando.
+    var countIn by remember { mutableIntStateOf(0) }
+    val toggleScroll = {
+        countIn = if (!scrolling && state.settings.countIn && verticalScroll.value <= 4 && verticalScroll.maxValue > 0) 1 else 0
+        scrolling = !scrolling
+    }
+    LaunchedEffect(scrolling) {
+        while (scrolling && countIn in 1..4) {
+            delay(60_000L / (song?.bpm ?: 60))
+            countIn = (countIn + 1) % 5
+        }
+        countIn = 0
+    }
     LaunchedEffect(stageMode) { if (stageMode) inkTool = null }
 
     /**
@@ -298,7 +309,7 @@ fun SongViewerScreen(
             com.augusto.cifras.settings.PedalAction.PREV_PAGE -> turnPage(-1)
             com.augusto.cifras.settings.PedalAction.NEXT_SONG -> turnSong(1)
             com.augusto.cifras.settings.PedalAction.PREV_SONG -> turnSong(-1)
-            com.augusto.cifras.settings.PedalAction.TOGGLE_SCROLL -> scrolling = !scrolling
+            com.augusto.cifras.settings.PedalAction.TOGGLE_SCROLL -> toggleScroll()
             com.augusto.cifras.settings.PedalAction.TOGGLE_LINKED -> viewModel.toggleLinked()
             com.augusto.cifras.settings.PedalAction.NONE -> {}
         }
@@ -360,7 +371,7 @@ fun SongViewerScreen(
 
     AutoScrollEffect(
         scrollState = verticalScroll,
-        running = scrolling && song != null,
+        running = scrolling && countIn == 0 && song != null,
         speedLevel = state.scrollSpeed,
         onReachedEnd = { scrolling = false },
         durationSeconds = song?.durationSeconds,
@@ -384,6 +395,7 @@ fun SongViewerScreen(
             pedal = state.settings.pedal,
             onPageChange = viewModel::setScorePage,
             onCropChange = viewModel::setScoreCrop,
+            onOrderChange = viewModel::setScoreOrder,
             night = state.settings.pdfNight,
             onNightChange = viewModel::setPdfNight,
             onSwitchLinked = if (state.hasLinked) viewModel::toggleLinked else null,
@@ -392,35 +404,55 @@ fun SongViewerScreen(
         return
     }
 
+    val adjustments: @Composable () -> Unit = {
+        if (adjusting && song != null) {
+            AdjustmentsSheet(
+                state = state,
+                onDismiss = { adjusting = false },
+                pickKey = { adjusting = false; pickingKey = true },
+                pickCapo = { adjusting = false; dialog = ViewerDialog.CAPO },
+                cycleAccidentals = viewModel::cycleAccidentals,
+                fontSize = viewModel::changeFontSize,
+                cycleColumns = viewModel::cycleColumns,
+                editBpm = { adjusting = false; dialog = ViewerDialog.BPM },
+                editDuration = { adjusting = false; dialog = ViewerDialog.DURATION },
+                toggleLyrics = viewModel::toggleLyricsOnly,
+                toggleDegrees = viewModel::toggleDegrees,
+                transpose = viewModel::transposeBy,
+                speed = viewModel::changeScrollSpeed,
+                metronomeOn = metronomeOn,
+                toggleMetronome = if (stageMode && song.bpm != null) ({ metronomeOn = !metronomeOn }) else null,
+            )
+        }
+    }
+
     if (stageMode && song != null) {
         StageMode(
             state = state,
             scrollState = verticalScroll,
             scrollFor = scrollFor,
             scrolling = scrolling,
-            onToggleScroll = { scrolling = !scrolling },
+            onToggleScroll = toggleScroll,
+            countIn = countIn,
             onSpeed = viewModel::changeScrollSpeed,
-            onFontSize = viewModel::changeFontSize,
-            onTranspose = viewModel::transposeBy,
             onPrevious = { turnSong(-1) },
             onNext = { turnSong(1) },
             onExit = { stageMode = false },
             onChordClick = { openChord = it },
             onToggleChords = viewModel::toggleChordStrip,
             onPickKey = { pickingKey = true },
-            onCycleColumns = viewModel::cycleColumns,
+            onAdjust = { adjusting = true },
             onTurnPage = turnPage,
             onPedal = pedalAction,
             metronomeOn = metronomeOn,
             beat = beat,
-            onToggleMetronome = { metronomeOn = !metronomeOn },
             turnDirection = turnDirection,
             folding = foldingFor,
-            onToggleLyrics = viewModel::toggleLyricsOnly,
             onSwitchLinked = if (state.hasLinked) viewModel::toggleLinked else null,
         )
         keyPicker()
         dialogs()
+        adjustments()
         // No palco, o diagrama segue o instrumento escolhido fora dele, sem troca.
         openChord?.let { symbol ->
             ChordDialog(symbol, state.settings.chordInstrument, onInstrumentChange = null, onDismiss = { openChord = null })
@@ -568,7 +600,8 @@ fun SongViewerScreen(
         },
         bottomBar = {
             if (song != null) Column {
-                if (rehearsal) {
+                // Uma gravação é da música aberta: ao trocar de música, o painel recomeça.
+                if (rehearsal) key(song.id) {
                     RehearsalPanel(song.id, song.audioUri, onAudioChange = viewModel::setAudio, onClose = { rehearsal = false })
                 }
                 state.setlist?.let { pos ->
@@ -581,7 +614,7 @@ fun SongViewerScreen(
                     beat = beat,
                     inking = inkTool != null,
                     actions = ViewerActions(
-                        toggleScroll = { scrolling = !scrolling },
+                        toggleScroll = toggleScroll,
                         speed = viewModel::changeScrollSpeed,
                         editDuration = { dialog = ViewerDialog.DURATION },
                         transpose = viewModel::transposeBy,
@@ -649,6 +682,7 @@ fun SongViewerScreen(
                         ) }
                         ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
                         if (presenter && scrollFor(state).maxValue > 0) TurnMarker(state.settings.pedal.turnPercent / 100f)
+                        CountIn(countIn, Modifier.align(Alignment.Center))
                     }
                 }
             }
@@ -710,22 +744,7 @@ fun SongViewerScreen(
     if (syncDialog) {
         com.augusto.cifras.presentation.sync.StageSyncDialog(onFollow = null, onDismiss = { syncDialog = false })
     }
-    if (adjusting && song != null) {
-        AdjustmentsSheet(
-            state = state,
-            onDismiss = { adjusting = false },
-            pickKey = { adjusting = false; pickingKey = true },
-            pickCapo = { adjusting = false; dialog = ViewerDialog.CAPO },
-            cycleAccidentals = viewModel::cycleAccidentals,
-            fontSize = viewModel::changeFontSize,
-            cycleColumns = viewModel::cycleColumns,
-            editBpm = { adjusting = false; dialog = ViewerDialog.BPM },
-            editDuration = { adjusting = false; dialog = ViewerDialog.DURATION },
-            toggleLyrics = viewModel::toggleLyricsOnly,
-            toggleDegrees = viewModel::toggleDegrees,
-            transpose = viewModel::transposeBy,
-        )
-    }
+    adjustments()
 
     if (addingToSetlist) {
         AddToSetlistDialog(
@@ -832,23 +851,20 @@ private fun StageMode(
     scrolling: Boolean,
     onToggleScroll: () -> Unit,
     onSpeed: (Float) -> Unit,
-    onFontSize: (Float) -> Unit,
-    onTranspose: (Int) -> Unit,
+    countIn: Int,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onExit: () -> Unit,
     onChordClick: (String) -> Unit,
     onToggleChords: () -> Unit,
     onPickKey: () -> Unit,
-    onCycleColumns: () -> Unit,
+    onAdjust: () -> Unit,
     onTurnPage: (Int) -> Unit,
     onPedal: (com.augusto.cifras.settings.PedalAction) -> Unit,
     metronomeOn: Boolean,
     beat: Int,
-    onToggleMetronome: () -> Unit,
     turnDirection: Int,
     folding: (SongViewerUiState) -> SheetFolding,
-    onToggleLyrics: () -> Unit = {},
     onSwitchLinked: (() -> Unit)? = null,
 ) {
     val song = state.song ?: return
@@ -968,7 +984,7 @@ private fun StageMode(
                     }
                     if (state.playCapo > 0) {
                         Text(
-                            "Capo ${state.playCapo}ª" + (state.shapeKey?.let { " · formas de $it" } ?: ""),
+                            "Capo ${state.playCapo}ª" + (state.shapeKey?.takeUnless { narrow }?.let { " · formas de $it" } ?: ""),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1005,6 +1021,7 @@ private fun StageMode(
                 }
                 ReadingBand(visible = scrolling, fontSize = state.settings.sheetFontSize)
                 if (scrollFor(state).maxValue > 0) TurnMarker(state.settings.pedal.turnPercent / 100f)
+                CountIn(countIn, Modifier.align(Alignment.Center))
             }
         }
 
@@ -1035,37 +1052,18 @@ private fun StageMode(
                         }
                     }
                     StageDivider()
-                    ScrollControls(state.scrollSpeed, scrolling, onToggle = { touch(); onToggleScroll() }, onSpeed = { touch(); onSpeed(it) })
+                    ScrollControls(state.scrollSpeed.takeUnless { narrow }, scrolling, onToggle = { touch(); onToggleScroll() }, onSpeed = { touch(); onSpeed(it) })
                     StageDivider()
-                    IconButton(onClick = { touch(); onTranspose(-1) }) { Icon(Icons.Filled.Remove, contentDescription = "Diminuir meio tom") }
                     TextButton(onClick = { touch(); onPickKey() }) {
                         Text(state.displayedKey ?: "Tom", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                    }
-                    IconButton(onClick = { touch(); onTranspose(1) }) { Icon(Icons.Filled.Add, contentDescription = "Aumentar meio tom") }
-                    StageDivider()
-                    IconButton(onClick = { touch(); onFontSize(-2f) }) { Icon(Icons.Filled.TextDecrease, contentDescription = "Diminuir fonte") }
-                    IconButton(onClick = { touch(); onFontSize(2f) }) { Icon(Icons.Filled.TextIncrease, contentDescription = "Aumentar fonte") }
-                    StageDivider()
-                    ColumnsButton(state.settings.sheetColumns) { touch(); onCycleColumns() }
-                    IconButton(onClick = { touch(); onToggleLyrics() }) {
-                        Icon(
-                            Icons.Filled.Lyrics,
-                            contentDescription = if (state.settings.lyricsOnly) "Mostrar a cifra completa" else "Só a letra",
-                            tint = if (state.settings.lyricsOnly) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                        )
                     }
                     onSwitchLinked?.let { switch ->
                         TextButton(onClick = { touch(); switch() }) { Text("Partitura") }
                     }
-                    if (song.bpm != null) {
-                        StageDivider()
-                        IconButton(onClick = { touch(); onToggleMetronome() }) {
-                            Icon(
-                                if (metronomeOn) Icons.Filled.TimerOff else Icons.Filled.Timer,
-                                contentDescription = if (metronomeOn) "Parar metrônomo" else "Ligar metrônomo",
-                            )
-                        }
-                        Text("${song.bpm}", style = MaterialTheme.typography.labelLarge)
+                    StageDivider()
+                    TextButton(onClick = { touch(); onAdjust() }) {
+                        Icon(Icons.Filled.Tune, contentDescription = null)
+                        Text("Ajustes", modifier = Modifier.padding(start = 4.dp))
                     }
                 }
             }
@@ -1074,12 +1072,12 @@ private fun StageMode(
     }
 }
 
-/** Alterna 1, 2 e 3 colunas; mostra quantas estão em uso. */
+/** Número grande da contagem antes da rolagem. */
 @Composable
-private fun ColumnsButton(columns: Int, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
-        Icon(Icons.Filled.ViewColumn, contentDescription = "Colunas")
-        Text("$columns", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+private fun CountIn(count: Int, modifier: Modifier) {
+    if (count == 0) return
+    Surface(modifier.size(140.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+        Box(contentAlignment = Alignment.Center) { Text("$count", style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -1098,16 +1096,17 @@ private fun ControlDivider(horizontal: androidx.compose.ui.unit.Dp = 12.dp) {
     )
 }
 
-/** Iniciar ou pausar a rolagem e ajustar a velocidade. */
+/** Iniciar ou pausar a rolagem e ajustar a velocidade (sem ela no celular, onde fica nos Ajustes). */
 @Composable
-private fun ScrollControls(speed: Float, scrolling: Boolean, onToggle: () -> Unit, onSpeed: (Float) -> Unit) {
-    IconButton(onClick = { onSpeed(-1f) }) { Icon(Icons.Filled.Remove, contentDescription = "Rolagem mais lenta") }
+private fun ScrollControls(speed: Float?, scrolling: Boolean, onToggle: () -> Unit, onSpeed: (Float) -> Unit) {
+    if (speed != null) IconButton(onClick = { onSpeed(-1f) }) { Icon(Icons.Filled.Remove, contentDescription = "Rolagem mais lenta") }
     FilledIconButton(onClick = onToggle) {
         Icon(
             if (scrolling) Icons.Filled.Pause else Icons.Filled.PlayArrow,
             contentDescription = if (scrolling) "Pausar rolagem" else "Iniciar rolagem",
         )
     }
+    if (speed == null) return
     IconButton(onClick = { onSpeed(1f) }) { Icon(Icons.Filled.Add, contentDescription = "Rolagem mais rápida") }
     Text("Vel. ${speed.toInt()}", style = MaterialTheme.typography.labelLarge)
 }

@@ -1,5 +1,8 @@
 package com.augusto.cifras.presentation.library
 
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 import com.augusto.cifras.presentation.setlists.SetlistAdder
 import com.augusto.cifras.data.repository.Deletions
 import androidx.lifecycle.ViewModel
@@ -68,6 +71,9 @@ class LibraryViewModel(
     val allSetlists: StateFlow<List<Setlist>> = setlists.observeSetlists()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** O dia de hoje; muda à meia-noite mesmo com o app aberto. */
+    private val days = flow { while (true) { emit(today()); delay(60_000) } }.distinctUntilChanged()
+
     private val filters = MutableStateFlow(LibraryFilters())
     private val currentFolder = MutableStateFlow<String?>(null)
 
@@ -86,8 +92,8 @@ class LibraryViewModel(
         },
         groupRepo?.observeAll() ?: kotlinx.coroutines.flow.flowOf(emptyList()),
         allSetlists,
-    ) { src, g, sl ->
-        val day = today()
+        days,
+    ) { src, g, sl, day ->
         src.copy(
             groups = g,
             upcomingEvents = LibrarySearch.upcomingEvents(sl, day),

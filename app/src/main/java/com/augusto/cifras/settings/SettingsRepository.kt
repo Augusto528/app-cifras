@@ -124,6 +124,8 @@ data class AppSettings(
     val sheetColumns: Int = 1,
     /** Metrônomo com clique; desligado, só o pulso visual. */
     val metronomeSound: Boolean = true,
+    /** Conta um compasso antes de a rolagem sair do começo da música. */
+    val countIn: Boolean = true,
     val pedal: PedalConfig = PedalConfig(),
     /** Mostrar graus (I, IV, V…) no lugar dos acordes. */
     val showDegrees: Boolean = false,
@@ -181,6 +183,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_CHORD_STRIP = booleanPreferencesKey("show_chord_strip")
         val SHEET_COLUMNS = intPreferencesKey("sheet_columns")
         val METRONOME_SOUND = booleanPreferencesKey("metronome_sound")
+        val COUNT_IN = booleanPreferencesKey("count_in")
         val PEDAL_KEYS = stringPreferencesKey("pedal_keys")
         val PEDAL_HOLD = booleanPreferencesKey("pedal_hold_changes_song")
         val PEDAL_TURN = intPreferencesKey("pedal_turn_percent")
@@ -269,6 +272,7 @@ class SettingsRepository(private val context: Context) {
             showChordStrip = prefs[Keys.SHOW_CHORD_STRIP] ?: true,
             sheetColumns = (prefs[Keys.SHEET_COLUMNS] ?: 1).coerceIn(1, AppSettings.MAX_COLUMNS),
             metronomeSound = prefs[Keys.METRONOME_SOUND] ?: true,
+            countIn = prefs[Keys.COUNT_IN] ?: true,
             pedal = PedalConfig(
                 keys = PedalConfig.decodeKeys(prefs[Keys.PEDAL_KEYS]),
                 holdChangesSong = prefs[Keys.PEDAL_HOLD] ?: false,
@@ -300,6 +304,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setChordInstrument(value: ChordInstrument) = put(Keys.CHORD_INSTRUMENT, value.name)
     suspend fun setSheetColumns(value: Int) {
         context.dataStore.edit { it[Keys.SHEET_COLUMNS] = value.coerceIn(1, AppSettings.MAX_COLUMNS) }
+    }
+
+    suspend fun setCountIn(value: Boolean) {
+        context.dataStore.edit { it[Keys.COUNT_IN] = value }
     }
 
     suspend fun setMetronomeSound(value: Boolean) {

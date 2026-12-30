@@ -5,8 +5,10 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
 /** Como a cifra estava antes de uma edição, para poder voltar. */
+@Serializable
 @Entity(
     tableName = "song_history",
     foreignKeys = [
@@ -26,6 +28,7 @@ data class SongHistoryEntity(
 )
 
 /** Separador da tela inicial ("Louvor", "Natal"): agrupa cifras e pode ser recolhido. */
+@Serializable
 @Entity(tableName = "library_groups")
 data class LibraryGroupEntity(
     @PrimaryKey val id: String,

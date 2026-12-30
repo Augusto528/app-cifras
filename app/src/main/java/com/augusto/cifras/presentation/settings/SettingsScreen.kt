@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.SwapVert
@@ -310,6 +311,18 @@ fun SettingsScreen(onBack: () -> Unit) {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                Option("Contagem antes da rolagem") {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Switch(
+                                            checked = settings.countIn,
+                                            onCheckedChange = { v -> scope.launch { repo.setCountIn(v) } },
+                                        )
+                                        Text(
+                                            if (settings.countIn) "Conta 1, 2, 3, 4 no andamento da música, no começo dela" else "A rolagem começa na hora",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
                                 Option("Pedal e laterais da tela") {
                                     Text(
                                         "No modo palco, tocar na lateral esquerda ou direita vira a página. Os botões do pedal se configuram na área Pedal.",
@@ -357,6 +370,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         SettingsArea.PEDAL -> PedalSection(settings.pedal, repo)
                         SettingsArea.SINCRONIZACAO -> SyncSection()
                         SettingsArea.BACKUP -> BackupSection()
+                        SettingsArea.LIXEIRA -> TrashSection()
                         SettingsArea.ATUALIZACAO -> UpdateSection()
                     }
                     Spacer(Modifier.height(32.dp))
@@ -403,6 +417,7 @@ private enum class SettingsArea(val label: String, val icon: ImageVector, val st
     PEDAL("Pedal", Icons.Filled.Keyboard, stageOnly = true),
     SINCRONIZACAO("Sincronização", Icons.Filled.CloudSync),
     BACKUP("Backup e restauração", Icons.Filled.Backup),
+    LIXEIRA("Lixeira", Icons.Filled.Delete),
     ATUALIZACAO("Atualização", Icons.Filled.SystemUpdate),
 }
 

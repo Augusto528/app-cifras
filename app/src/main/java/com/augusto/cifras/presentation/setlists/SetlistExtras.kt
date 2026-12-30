@@ -49,7 +49,7 @@ fun EventDateDialog(initial: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Un
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            Button(onClick = { onPick(state.selectedDateMillis?.let { Math.floorDiv(it, DAY_MS) }) }) { Text("OK") }
+            Button(onClick = { onPick(state.selectedDateMillis?.let { Math.floorDiv(it, DAY_MS) }) }, enabled = state.selectedDateMillis != null) { Text("OK") }
         },
         dismissButton = {
             Row {

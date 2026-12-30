@@ -32,6 +32,12 @@ class PageTextExtractorTest {
     }
 
     @Test
+    fun sharpKeyKeepsTheSharp() {
+        val raw = scriptResult("O Pato", "", "tom: F#", "F#       C#\nO pato vinha", "")
+        assertEquals("F#", TextImporter.import(PageTextExtractor.toImportText(raw)!!).key)
+    }
+
+    @Test
     fun siteAdIsNotTheArtist() {
         val raw = scriptResult("Maria e o Anjo", "Mais praticidade no app do Cifra Club", "tom: A", "A        E\nMaria e o anjo", "")
         assertEquals("", TextImporter.import(PageTextExtractor.toImportText(raw)!!).artist)

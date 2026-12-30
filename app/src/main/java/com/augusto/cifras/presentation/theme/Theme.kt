@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.theme
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -38,6 +39,9 @@ fun accentShade(argb: Long, dark: Boolean): Color {
     val base = Color(argb)
     return if (dark) lerp(base, Color.White, 0.35f) else base
 }
+
+/** Preto ou branco, o que se lê melhor sobre [background] (a cor pode ser qualquer uma da roda). */
+fun textOn(background: Color): Color = if (background.luminance() > 0.4f) Color.Black else Color.White
 
 /** Se o app está no tema escuro (para quem precisa refazer as cores, como a seção de partituras). */
 val LocalDarkTheme = staticCompositionLocalOf { false }
@@ -116,7 +120,7 @@ private fun buildScheme(accentArgb: Long, dark: Boolean) = if (dark) {
     val primary = Color(accent.argb)
     lightColorScheme(
         primary = primary,
-        onPrimary = Color.White,
+        onPrimary = textOn(primary),
         primaryContainer = lerp(primary, Color.White, 0.8f),
         onPrimaryContainer = lerp(primary, Color.Black, 0.7f),
         secondaryContainer = lerp(primary, Color.White, 0.88f),

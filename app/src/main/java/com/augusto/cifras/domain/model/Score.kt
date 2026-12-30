@@ -26,4 +26,9 @@ data class Score(
     val isFavorite: Boolean = false,
     /** Separador da tela inicial (nulo = "Outras"). */
     val groupId: String? = null,
-)
+    /** Páginas (a partir de 0) na ordem em que são tocadas, com repetições; vazia = a ordem do PDF. */
+    val pageOrder: List<Int> = emptyList(),
+) {
+    /** Páginas a mostrar, num PDF com [pages] páginas. */
+    fun playOrder(pages: Int): List<Int> = pageOrder.filter { it in 0 until pages }.ifEmpty { (0 until pages).toList() }
+}

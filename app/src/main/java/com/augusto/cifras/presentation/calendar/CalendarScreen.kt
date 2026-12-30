@@ -1,5 +1,6 @@
 package com.augusto.cifras.presentation.calendar
 
+import com.augusto.cifras.presentation.theme.textOn
 import androidx.compose.material3.Button
 import com.augusto.cifras.presentation.components.CardShape
 import com.augusto.cifras.domain.model.SetlistGroups
@@ -344,7 +345,7 @@ private fun DayCell(
                 events.take(3).forEach { e ->
                     Surface(
                         color = state.colorOf(e).copy(alpha = if (inMonth) 1f else 0.4f),
-                        contentColor = Color.White,
+                        contentColor = textOn(state.colorOf(e)),
                         shape = RoundedCornerShape(4.dp),
                         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                     ) {

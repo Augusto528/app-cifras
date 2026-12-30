@@ -44,7 +44,7 @@ object ChordSheetTextParser {
         "^\\s*(intro(?:dução|ducao)?|solo|riff|final|interlúdio|interludio|instrumental|ponte|refrão|refrao|base|outro)\\s*[:\\-–]\\s*(.+)$",
         RegexOption.IGNORE_CASE,
     )
-    private val KEY_LINE = Regex("^\\s*tom\\s*:\\s*([A-G][#b♯♭]?m?)\\b.*$", RegexOption.IGNORE_CASE)
+    private val KEY_LINE = Regex("^\\s*tom\\s*:\\s*([A-G][#b♯♭]?m?)(?![\\w#♯♭]).*$", RegexOption.IGNORE_CASE)
     private val CAPO_LINE = Regex(
         "^\\s*capo(?:traste)?\\s*(?:na|no|:)?\\s*(\\d{1,2})\\s*(?:ª|a|º)?\\s*(?:casa|traste)?.*$",
         RegexOption.IGNORE_CASE,

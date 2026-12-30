@@ -166,6 +166,7 @@ fun BpmDialog(current: Int?, onSave: (Int?) -> Unit, onDismiss: () -> Unit) {
                     value = text,
                     onValueChange = { text = it.filter(Char::isDigit).take(3) },
                     label = { Text("Batidas por minuto") },
+                    supportingText = { Text("De 20 a 300") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -186,7 +187,8 @@ fun BpmDialog(current: Int?, onSave: (Int?) -> Unit, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(text.toIntOrNull()?.takeIf { it in 20..300 }) }) { Text("Salvar") }
+            val bpm = text.toIntOrNull()?.takeIf { it in 20..300 }
+            Button(onClick = { onSave(bpm) }, enabled = bpm != null || text.isEmpty()) { Text("Salvar") }
         },
         dismissButton = {
             Row {
@@ -247,6 +249,7 @@ fun rememberMetronomeBeat(running: Boolean, bpm: Int?, sound: Boolean): Int {
     DisposableEffect(Unit) { onDispose { tone?.release() } }
     LaunchedEffect(running, bpm) {
         if (!running || bpm == null || bpm <= 0) return@LaunchedEffect
+        beat = 0 // Ligar de novo começa pelo tempo forte.
         val interval = 60_000L / bpm
         var next = System.currentTimeMillis()
         while (true) {

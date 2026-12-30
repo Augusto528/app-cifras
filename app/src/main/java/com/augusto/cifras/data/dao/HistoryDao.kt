@@ -17,6 +17,9 @@ interface HistoryDao {
     @Query("SELECT * FROM song_history WHERE id = :id")
     suspend fun get(id: Long): SongHistoryEntity?
 
+    @Query("SELECT * FROM song_history WHERE song_id = :songId")
+    suspend fun getOf(songId: String): List<SongHistoryEntity>
+
     /** Guarda só as [keep] edições mais recentes de cada música. */
     @Query(
         "DELETE FROM song_history WHERE song_id = :songId AND id NOT IN " +

@@ -47,8 +47,8 @@ object GenericWebSource : ChordSheetSource {
 
 /** "joao-gilberto" vira "Joao Gilberto". Acentos não estão no endereço; o usuário pode corrigir na prévia. */
 internal fun slugToTitle(slug: String): String =
-    java.net.URLDecoder.decode(slug, "UTF-8")
-        .replace('-', ' ')
+    // O endereço já chega decodificado (URI.path); decodificar de novo quebraria com um "%" no nome.
+    slug.replace('-', ' ')
         .trim()
         .split(Regex("\\s+"))
         .joinToString(" ") { word ->

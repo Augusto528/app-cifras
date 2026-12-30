@@ -57,4 +57,12 @@ class SectionFoldingTest {
         assertEquals(emptySet<Int>(), SectionFolding.decode(null))
         assertEquals(setOf(2), SectionFolding.decode("x,2,-1,"))
     }
+
+    @Test
+    fun renamedLabelIsStillReadAsALabel() {
+        val content = com.augusto.cifras.importer.text.ChordSheetTextParser.parse("[Refrão]\nG  D\nletra").content
+        val renamed = SectionFolding.rename(content, 0, "Refrão [2x] " + "muito ".repeat(10))
+        val text = com.augusto.cifras.importer.text.ChordSheetFormatter.format(renamed)
+        assertEquals(renamed.sections[0].label, com.augusto.cifras.importer.text.ChordSheetTextParser.parse(text).content.sections[0].label)
+    }
 }

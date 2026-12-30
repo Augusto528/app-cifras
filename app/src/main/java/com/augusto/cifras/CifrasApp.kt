@@ -31,6 +31,8 @@ class CifrasApp : Application() {
 
 /** Injeção de dependências manual: um único lugar cria e compartilha as dependências. */
 class AppContainer(private val context: Context) {
+    val filesDir: java.io.File get() = context.filesDir
+
     val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private val database: AppDatabase by lazy { AppDatabase.build(context) }

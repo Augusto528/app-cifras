@@ -86,4 +86,10 @@ class TransposerTest {
         assertEquals(6, Transposer.normalizeSteps(6))
         assertEquals(-5, Transposer.normalizeSteps(-5))
     }
+
+    @Test
+    fun keyWithoutTranspositionStaysAsWritten() {
+        assertEquals("Gb", Transposer.transposeKey("Gb", 0, AccidentalPreference.AUTO))
+        assertEquals("D#m", Transposer.transposeKey("D#m", 12, AccidentalPreference.FLATS))
+    }
 }

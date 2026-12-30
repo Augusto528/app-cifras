@@ -414,6 +414,11 @@ class SongViewerViewModel(
         viewModelScope.launch { scores.setLastPage(score.id, page) }
     }
 
+    fun setScoreOrder(order: List<Int>) {
+        val score = uiState.value.score ?: return
+        viewModelScope.launch { scores.setPageOrder(score.id, order) }
+    }
+
     fun setScoreCrop(crop: Boolean) {
         val score = uiState.value.score ?: return
         viewModelScope.launch { scores.setCropMargins(score.id, crop) }
