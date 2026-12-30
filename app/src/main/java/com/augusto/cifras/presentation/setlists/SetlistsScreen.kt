@@ -85,7 +85,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.augusto.cifras.appContainer
+import com.augusto.cifras.data.sync.SetlistShare
 import com.augusto.cifras.domain.model.Setlist
+import androidx.compose.material.icons.filled.QrCodeScanner
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,7 +114,9 @@ fun SetlistsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var importMessage by remember { mutableStateOf<String?>(null) }
-    val importFile = rememberRestorePicker(onBusy = {}, onMessage = { importMessage = it }, resultTitle = "Repertório importado")
+    var loadFrom by remember { mutableStateOf<((() -> java.io.InputStream?) -> Unit)?>(null) }
+    var importMenu by remember { mutableStateOf(false) }
+    val importFile = rememberRestorePicker(onBusy = {}, onMessage = { importMessage = it }, resultTitle = "Repertório importado", onLoader = { loadFrom = it })
     LaunchedEffect(importMessage) {
         importMessage?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
@@ -127,7 +131,30 @@ fun SetlistsScreen(
                 title = { Text("Repertórios", fontWeight = FontWeight.SemiBold) },
                 actions = {
                     IconButton(onClick = onOpenCalendar) { Icon(Icons.Filled.CalendarMonth, contentDescription = "Calendário") }
-                    IconButton(onClick = importFile) { Icon(Icons.Filled.FileOpen, contentDescription = "Importar repertório recebido") }
+                    Box {
+                        IconButton(onClick = { importMenu = true }) { Icon(Icons.Filled.FileOpen, contentDescription = "Importar repertório recebido") }
+                        DropdownMenu(expanded = importMenu, onDismissRequest = { importMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Abrir arquivo") },
+                                leadingIcon = { Icon(Icons.Filled.FileOpen, contentDescription = null) },
+                                onClick = { importMenu = false; importFile() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Ler QR code") },
+                                leadingIcon = { Icon(Icons.Filled.QrCodeScanner, contentDescription = null) },
+                                onClick = {
+                                    importMenu = false
+                                    scanSetlist(context) { code ->
+                                        loadFrom?.invoke {
+                                            val file = java.io.File(context.cacheDir, "recebido.zip")
+                                            SetlistShare.receive(code, file)
+                                            file.inputStream()
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    }
                     SettingsAction(onOpenSettings)
                 },
             )

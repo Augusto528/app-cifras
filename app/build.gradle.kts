@@ -80,6 +80,10 @@ dependencies {
     // Autorização do Google Drive para a sincronização entre aparelhos.
     implementation(libs.play.services.auth)
 
+    // Repertório por QR code: desenhar (zxing) e ler (leitor do Google Play, sem permissão de câmera).
+    implementation(libs.zxing.core)
+    implementation(libs.play.services.code.scanner)
+
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)

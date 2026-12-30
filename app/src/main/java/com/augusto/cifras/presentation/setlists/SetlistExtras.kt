@@ -67,13 +67,7 @@ fun EventDateDialog(initial: Long?, onDismiss: () -> Unit, onPick: (Long?) -> Un
  * as cifras e as partituras dele. No outro aparelho, "Importar" na tela de repertórios abre o arquivo.
  */
 suspend fun shareSetlist(context: Context, backup: BackupRepository, setlistId: String, name: String) {
-    val file = runCatching {
-        withContext(Dispatchers.IO) {
-            val dir = File(context.cacheDir, "exports").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
-            val safe = name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "repertorio" }
-            File(dir, "Repertório - $safe.zip").also { f -> f.outputStream().use { backup.exportTo(it, onlySetlist = setlistId) } }
-        }
-    }.getOrNull()
+    val file = setlistFile(context, backup, setlistId, name)
     if (file == null) {
         Toast.makeText(context, "Não foi possível preparar o arquivo.", Toast.LENGTH_SHORT).show()
         return
@@ -86,3 +80,12 @@ suspend fun shareSetlist(context: Context, backup: BackupRepository, setlistId: 
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, "Compartilhar repertório"))
 }
+
+/** O .zip do repertório, na pasta temporária; nulo se não deu para gravar. */
+internal suspend fun setlistFile(context: Context, backup: BackupRepository, setlistId: String, name: String): File? = runCatching {
+    withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "exports").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val safe = name.replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "repertorio" }
+        File(dir, "Repertório - $safe.zip").also { f -> f.outputStream().use { backup.exportTo(it, onlySetlist = setlistId) } }
+    }
+}.getOrNull()

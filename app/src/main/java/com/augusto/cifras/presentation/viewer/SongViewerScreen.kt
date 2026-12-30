@@ -100,6 +100,7 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -196,6 +197,7 @@ fun SongViewerScreen(
     var moreMenu by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var linkingScore by remember { mutableStateOf(false) }
+    var tuning by remember { mutableStateOf(false) }
     var pickingStatus by remember { mutableStateOf(false) }
     var showingHistory by remember { mutableStateOf(false) }
     var showingEvents by remember { mutableStateOf(false) }
@@ -531,7 +533,7 @@ fun SongViewerScreen(
                         Box {
                             IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "Mais opções") }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-                                if ((narrow && (state.hasLinked || (listenUrl != null && online))) || presenter) MenuGroup("Tocar", first = true)
+                                MenuGroup("Tocar", first = true)
                                 if (narrow && state.hasLinked) DropdownMenuItem(
                                     text = { Text("Ver a partitura") },
                                     leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
@@ -547,7 +549,12 @@ fun SongViewerScreen(
                                     leadingIcon = { Icon(Icons.Filled.Wifi, contentDescription = null) },
                                     onClick = { moreMenu = false; syncDialog = true },
                                 )
-                                MenuGroup("Organizar", first = !narrow && !presenter)
+                                DropdownMenuItem(
+                                    text = { Text("Afinador") },
+                                    leadingIcon = { Icon(Icons.Filled.GraphicEq, contentDescription = null) },
+                                    onClick = { moreMenu = false; scrolling = false; tuning = true },
+                                )
+                                MenuGroup("Organizar")
                                 if (narrow) DropdownMenuItem(
                                     text = { Text("Adicionar a um repertório") },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
@@ -738,6 +745,7 @@ fun SongViewerScreen(
             onDismiss = { linkingScore = false },
         )
     }
+    if (tuning) com.augusto.cifras.presentation.chords.TunerDialog(onDismiss = { tuning = false })
     if (pickingStatus && song != null) {
         StudyStatusDialog(song.studyStatus, onPick = { viewModel.setStudyStatus(it); pickingStatus = false }, onDismiss = { pickingStatus = false })
     }

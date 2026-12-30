@@ -93,7 +93,7 @@ internal fun SyncContent(
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Deixa cifras, partituras, repertórios, pastas e ensaios iguais nos seus aparelhos, pelo seu Google Drive. " +
+            "Deixa cifras, partituras, repertórios, pastas, ensaios e gravações iguais nos seus aparelhos, pelo seu Google Drive. " +
                 "Ligue nos dois com a mesma conta. Sem internet o app funciona igual e junta tudo depois.",
             style = MaterialTheme.typography.bodyMedium,
             color = quiet,
@@ -113,8 +113,8 @@ internal fun SyncContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = quiet,
                 )
-                if (status.pendingPdfs > 0) Text(
-                    (if (status.pendingPdfs == 1) "1 partitura espera" else "${status.pendingPdfs} partituras esperam") +
+                if (status.pendingFiles > 0) Text(
+                    (if (status.pendingFiles == 1) "1 arquivo espera" else "${status.pendingFiles} arquivos esperam") +
                         " o Wi-Fi. \"Sincronizar agora\" usa os dados móveis.",
                     style = MaterialTheme.typography.bodyMedium,
                 )

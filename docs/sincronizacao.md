@@ -44,7 +44,8 @@ cadastre a nova do mesmo jeito.
   vale a mais recente.
 - Excluir num aparelho exclui no outro. Editar depois da exclusão traz o item de volta.
 - Os PDFs das partituras só passam no Wi-Fi, ou ao tocar em "Sincronizar agora".
-- **Não** sincronizam: gravações de ensaio, áudios ligados às músicas, histórico de edições,
+- Gravações de ensaio passam pelo Wi-Fi, como os PDFs. Apagar uma num aparelho apaga no outro.
+- **Não** sincronizam: áudios ligados às músicas, histórico de edições,
   preferências e cores do app.
 - Os arquivos ficam numa área reservada do app no seu Drive. O app não consegue ver nem mudar os seus
   outros arquivos.

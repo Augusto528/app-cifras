@@ -13,6 +13,8 @@ serialization = "1.13.0"
 junit = "4.13.2"
 mlkitText = "16.0.1"
 playServicesAuth = "22.0.0"
+codeScanner = "16.1.0"
+zxing = "3.6.0"
 robolectric = "4.18.1"
 
 [libraries]
@@ -34,6 +36,8 @@ compose-material-icons-extended = { module = "androidx.compose.material:material
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
+play-services-code-scanner = { module = "com.google.android.gms:play-services-code-scanner", version.ref = "codeScanner" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
